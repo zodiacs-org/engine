@@ -228,11 +228,14 @@ rules live here once.
   stops or parentheses.
 - One git worktree per job, branched from `origin/main`. Never edit another
   job's worktree.
-- The open pull requests are the shared task board, because every session
-  can read them (the old board at `/workspace/orchestra/` lived on one
-  machine, and cloud sessions could not see it). Open your draft pull request
-  as soon as you know which files the job changes, and list those files in
-  its description.
+- The shared task board is the Linear project "Job board: who is changing
+  what" (team ZOD), because every session can reach it (the old board at
+  `/workspace/orchestra/` lived on one machine, and cloud sessions could not
+  see it). Before editing, give the job a ticket there that names the branch
+  and the files it will change; keep its status current (In Progress, In
+  Review with the pull request linked, Done or Canceled). Open your draft
+  pull request as soon as you know which files the job changes, list those
+  files in its description, and name the ticket (ZOD-NNN) in it.
 - Before editing, list the open pull requests that change the same files:
   from this checkout, run zodiacs-org/site's read-only
   `scripts/pr-overlaps.mjs` with `PR_OVERLAPS_REPO=zodiacs-org/engine`
