@@ -36,7 +36,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, resolve, sep } from "node:path";
+import { basename, dirname, join, posix, resolve, sep, win32 } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -53,6 +53,7 @@ import {
   Refusal,
   buildMinimal,
   byBytes,
+  directlyIn,
   c04Status,
   crc32,
   forbiddenFindings,
@@ -69,6 +70,7 @@ import {
   sourceFromArchive,
   sourceFromTag,
   strictVersion,
+  validTagName,
   verifyBundle,
   writeTar
 } from "./pack-tropical-minimal.mjs";
@@ -85,8 +87,8 @@ const archiveOf = (version) => at(`artifacts/${CARRIED.find((entry) => entry.ver
 /** The golden package of 3.0.0: the SHA-256 and size of its tarball, the same on every host and supported Node. */
 const GOLDEN_TARBALL_SHA256 = "5fa9d62b2f330aac22f6942ee3256fe5e78e6973766f3af3d5e805524e981cbe";
 const GOLDEN_TARBALL_BYTES = 901_208;
-/** And of its detached manifest, which carries the data inventory (from the review of 8363d4b7, with the timing tables from that of 48e39ffa). */
-const GOLDEN_MANIFEST_SHA256 = "faffab916c1c3d740df94ca626d0f7f19615d6e4e759e739a5b853914e15b205";
+/** And of its detached manifest, which carries the data inventory (from the review of 8363d4b7; the timing tables from that of 48e39ffa; the day rulers, the dasha periods and the later transitions from that of 6d410b96). */
+const GOLDEN_MANIFEST_SHA256 = "1ee3ba4b35961057eb96d418e5c72b7a2855d4fff0f1a1de248b034b49bafdc7";
 
 /** The audit's 3.0.0 inventory (ZOD-456): 14 entry pairs, the four lite parts, 24 of the 26 chunks, ten shared declarations and 16 shards. */
 const ENTRY_FILES = ["index", "conventions", "core", "crossings", "deltat", "geo", "houses-extra", "lite", "receipt", "sky", "techniques", "time", "timing", "window"];
@@ -792,6 +794,7 @@ describe("git fixtures: repositories that borrow this one's objects", () => {
   let head;
   let registry;
   let archiveBytes;
+  let orphan;
   const receiptName = RECORD.file.replace(/\.tgz$/u, ".sha256");
   /** The receipt of `record`, with its one LF line ending, made here rather than read from a working tree that may have CRLF. */
   const receiptOf = (record) => `${record.sha256}  ${record.file}\n`;
@@ -848,7 +851,7 @@ describe("git fixtures: repositories that borrow this one's objects", () => {
     mkdirSync(empty);
     gitIn(empty, ["-c", "init.defaultBranch=main", "init", "-q"]);
 
-    tagged("v3.0.0-test", tagFiles());
+    tagged("v3.0.0", tagFiles());
     tagged("v3.0.0-other-notice", tagFiles({ notice: Buffer.concat([upstream.get("package/NOTICE"), Buffer.from("\n")]) }));
     tagged("v9.9.9-test", tagFiles({ pkg: JSON.stringify({ name: "@zodiacs/engine", version: "9.9.9" }) }));
     tagged("v3.0.0-bad-receipt", tagFiles({ receipt: `${"0".repeat(64)}  ${RECORD.file}\n` }));
@@ -864,7 +867,7 @@ describe("git fixtures: repositories that borrow this one's objects", () => {
     const named = commit({ "package.json": upstream.get("package/package.json") });
     tagged("v3.0.0-other-source", tagFiles({ registryText: registryWith((archives) => (entry3(archives).sourceCommit = named)) }), [named]);
     tagged("v3.0.0-no-source", tagFiles({ registryText: registryWith((archives) => (entry3(archives).sourceCommit = "0".repeat(40))) }));
-    const orphan = commit({ "package.json": upstream.get("package/package.json") }, []);
+    orphan = commit({ "package.json": upstream.get("package/package.json") }, []);
     tagged("v3.0.0-orphan-source", tagFiles({ registryText: registryWith((archives) => (entry3(archives).sourceCommit = orphan)) }));
     const older = CARRIED.find((item) => item.version === "2.1.0").sourceCommit;
     tagged("v3.0.0-older-source", tagFiles({ registryText: registryWith((archives) => (entry3(archives).sourceCommit = older)) }));
@@ -885,17 +888,17 @@ describe("git fixtures: repositories that borrow this one's objects", () => {
   }, TIMEOUT);
 
   it("reads a tag's archive, receipt and record from git objects alone, and builds the package the archive builds", async () => {
-    const found = sourceFromTag("v3.0.0-test", { repo, checkout: repo });
+    const found = sourceFromTag("v3.0.0", { repo, checkout: repo });
     expect(found.bytes.equals(readFileSync(ARCHIVE))).toBe(true);
     expect(found.commit).toBe(RECORD.sourceCommit);
-    expect(found.tag).toBe("v3.0.0-test");
+    expect(found.tag).toBe("v3.0.0");
     const out = join(temp, "from-tag");
-    const result = await cli(["--tag", "v3.0.0-test", "--out", out], { root: repo });
+    const result = await cli(["--tag", "v3.0.0", "--out", out], { root: repo });
     expect(result.code, result.stderr).toBe(0);
     expect(readFileSync(join(out, built.tarballName)).equals(built.tarball)).toBe(true);
     const manifest = JSON.parse(readFileSync(join(out, "MANIFEST.json"), "utf8"));
     expect(manifestProblems(manifest)).toEqual([]);
-    expect(manifest).toEqual({ ...built.manifest, source: { ...built.manifest.source, tag: "v3.0.0-test" } });
+    expect(manifest).toEqual({ ...built.manifest, source: { ...built.manifest.source, tag: "v3.0.0" } });
     expect(verifyBundle(join(out, "MANIFEST.json"))).toEqual([]);
   }, TIMEOUT);
 
@@ -962,7 +965,43 @@ describe("git fixtures: repositories that borrow this one's objects", () => {
       expect(() => sourceFromTag("v3.0.0-older-source", { repo, checkout })).toThrow(/whose package\.json names @zodiacs\/engine@2\.1\.0/u);
     }
     // And the record itself, read with no committed registry to compare with, still names its true source.
-    expect(sourceFromTag("v3.0.0-test", { repo, checkout: empty }).commit).toBe(RECORD.sourceCommit);
+    expect(sourceFromTag("v3.0.0", { repo, checkout: empty }).commit).toBe(RECORD.sourceCommit);
+  }, TIMEOUT);
+
+  it("[P2] decides a source commit's ancestry from the commit objects, not from grafts", () => {
+    const tagCommit = git(["rev-parse", "v3.0.0-orphan-source^{commit}"]);
+    const grafts = join(repo, ".git", "info", "grafts");
+    mkdirSync(dirname(grafts), { recursive: true });
+    // A graft that gives the tag's commit the orphan as a second parent: git honours it unless told not to.
+    writeFileSync(grafts, `${tagCommit} ${head} ${orphan}\n`);
+    try {
+      expect(() => gitIn(repo, ["-c", "advice.graftFileDeprecated=false", "merge-base", "--is-ancestor", orphan, tagCommit], undefined)).not.toThrow();
+      expect(() => sourceFromTag("v3.0.0-orphan-source", { repo, checkout: empty })).toThrow(/which is not in the history of [0-9a-f]{40}/u);
+    } finally {
+      rmSync(grafts, { force: true });
+    }
+  }, TIMEOUT);
+
+  it("[P2] refuses a checkout whose HEAD lists artifacts/archives.json but whose blob cannot be read, and skips only an absent one", async () => {
+    const broken = join(temp, "broken-repo");
+    mkdirSync(broken);
+    gitIn(broken, ["-c", "init.defaultBranch=main", "init", "-q"]);
+    const lost = "1234567890abcdef1234567890abcdef12345678";
+    const artifacts = gitIn(broken, ["mktree", "--missing"], `100644 blob ${lost}\tarchives.json\n`).toString("utf8").trim();
+    const top = gitIn(broken, ["mktree"], `040000 tree ${artifacts}\tartifacts\n`).toString("utf8").trim();
+    gitIn(broken, ["update-ref", "refs/heads/main", gitIn(broken, ["commit-tree", top, "-m", "incomplete"]).toString("utf8").trim()]);
+    const unreadable = /cannot read artifacts\/archives\.json at HEAD in .*, which HEAD's tree lists as 1234567890abcdef1234567890abcdef12345678/u;
+    expect(() => sourceFromTag("v3.0.0", { repo, checkout: broken })).toThrow(unreadable);
+    const result = await cli(["--archive", ARCHIVE, "--out", join(temp, "broken-out")], { root: broken });
+    expect(result.code).toBe(1);
+    expect(result.stderr).toMatch(unreadable);
+    // An unborn HEAD, or a HEAD whose tree has no such path, has no registry to compare with.
+    const bare = join(temp, "no-registry-repo");
+    mkdirSync(bare);
+    gitIn(bare, ["-c", "init.defaultBranch=main", "init", "-q"]);
+    const readme = gitIn(bare, ["mktree"], `100644 blob ${gitIn(bare, ["hash-object", "-w", "--stdin"], "a repository without a registry\n").toString("utf8").trim()}\tREADME\n`).toString("utf8").trim();
+    gitIn(bare, ["update-ref", "refs/heads/main", gitIn(bare, ["commit-tree", readme, "-m", "no registry"]).toString("utf8").trim()]);
+    for (const checkout of [empty, bare]) expect(sourceFromTag("v3.0.0", { repo, checkout }).commit, checkout).toBe(RECORD.sourceCommit);
   }, TIMEOUT);
 
   it("[P3] refuses a tag that carries a version HEAD records only as withdrawn", () => {
@@ -1058,8 +1097,9 @@ describe("review findings of 8363d4b7", () => {
         pair.manifest.tarball.bytes = pair.tarball.length;
         pair.manifest.tarball.sha256 = sha256(pair.tarball);
       });
-      expect(grown).toMatch(/the tarball holds members the manifest does not list: package\/dist\/zz-extra\.js/u);
-      expect(grown).toMatch(/the files list of the package\.json inside is not the tarball's other members/u);
+      // A grown tarball is not the reviewed build: refused on its digest, before it is unpacked (review of 6d410b96).
+      expect(grown).toMatch(/the tarball \(SHA-256 [0-9a-f]{64}\) is not the reviewed build of that archive/u);
+      expect(grown).not.toMatch(/holds members|does not unpack/u);
       expect(problems((pair) => (pair.text = `${JSON.stringify(pair.manifest)}\n`))).toMatch(/not in its canonical form/u);
       expect(problems((pair) => (pair.text = "{"))).toMatch(/is not JSON/u);
     });
@@ -1127,10 +1167,10 @@ describe("review findings of 8363d4b7", () => {
   it("[P2] reports the audited data inventory in the manifest, bound to the bytes, and validates it strictly", () => {
     const { dataInventory } = built.manifest;
     expect(dataInventory.retained.map((item) => item.id)).toEqual([
-      "delta-t-table", "time-scale-tables", "iau-2000b-nutation", "tzdb-2026f-zone-histories", "host-zone-probes", "gregorian-adoption", "essential-dignities",
-      "hellenistic-timing-tables", "sky-constants"
+      "delta-t-table", "time-scale-tables", "iau-2000b-nutation", "tzdb-2026f-zone-histories", "tzdb-2026f-later-transitions", "host-zone-probes",
+      "gregorian-adoption", "essential-dignities", "hellenistic-timing-tables", "planetary-day-rulers", "sky-constants"
     ]);
-    expect(dataInventory.omitted.map((item) => item.id)).toEqual(["de440-pack", "minor-body-tables", "ayanamsa-star-values", "jpl-near-sun-rule"]);
+    expect(dataInventory.omitted.map((item) => item.id)).toEqual(["de440-pack", "minor-body-tables", "ayanamsa-star-values", "vedic-dasha-periods", "jpl-near-sun-rule"]);
     for (const item of dataInventory.retained) {
       expect(item.status).toBe("retained");
       for (const file of item.files) expect(minimal.has(file), `${item.id}: ${file}`).toBe(true);
@@ -1322,8 +1362,15 @@ describe("review findings of 48e39ffa", () => {
     const result = await cli(["--archive", ARCHIVE, "--out", out]);
     expect(result.code, result.stderr).toBe(0);
     expect(readFileSync(join(out, built.tarballName)).equals(built.tarball)).toBe(true);
-    expect(readdirSync(join(temp, "review2")).filter((name) => name.endsWith("new"))).toEqual([`${backslash}new`]);
-    expect(readdirSync(join(temp, "review2", `${backslash}new`))).toEqual([`${backslash}deeper`]);
+    if (process.platform === "win32") {
+      // On Windows a backslash is a separator, so the native components are "new" and "deeper" (review of 6d410b96).
+      expect(readdirSync(join(temp, "review2")).filter((name) => name.endsWith("new"))).toEqual(["new"]);
+      expect(readdirSync(join(temp, "review2", "new"))).toEqual(["deeper"]);
+    } else {
+      // On POSIX it is a character of the name.
+      expect(readdirSync(join(temp, "review2")).filter((name) => name.endsWith("new"))).toEqual([`${backslash}new`]);
+      expect(readdirSync(join(temp, "review2", `${backslash}new`))).toEqual([`${backslash}deeper`]);
+    }
   });
 
   it("[P3] ends a // comment at LINE SEPARATOR and PARAGRAPH SEPARATOR, so the import after one is followed", () => {
@@ -1338,4 +1385,136 @@ describe("review findings of 48e39ffa", () => {
     // In a string a separator is a character, as ECMAScript 2019 allows.
     expect(moduleSpecifiers(`var s = "a${String.fromCharCode(0x2028)}b"; import "./x.js";`)).toEqual({ static: ["./x.js"], dynamic: [], problems: [] });
   });
+});
+
+describe("review findings of 6d410b96", () => {
+  let pair;
+  beforeAll(async () => {
+    const out = join(temp, "review3", "good");
+    expect((await cli(["--archive", ARCHIVE, "--out", out])).code).toBe(0);
+    pair = { manifest: JSON.parse(readFileSync(join(out, "MANIFEST.json"), "utf8")), tarball: readFileSync(join(out, built.tarballName)) };
+  }, TIMEOUT);
+  let copies = 0;
+  /** `manifest` and `tarball` (none for null) written as a delivered pair in a directory of their own: the manifest's path. */
+  const deliver = (manifest, tarball) => {
+    const directory = join(temp, "review3", `copy-${(copies += 1)}`);
+    mkdirSync(directory, { recursive: true });
+    writeFileSync(join(directory, "MANIFEST.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+    if (tarball) writeFileSync(join(directory, built.tarballName), tarball);
+    return join(directory, "MANIFEST.json");
+  };
+  const withTag = (tag) => {
+    const manifest = structuredClone(pair.manifest);
+    manifest.source.tag = tag;
+    return manifest;
+  };
+
+  it("[P2] accepts only the audited tag, a valid tag name, in --verify and in the build", () => {
+    expect(REVIEWED_ARCHIVES[RECORD.sha256].expectedTag).toBe("v3.0.0");
+    expect(verifyBundle(deliver(withTag("v3.0.0"), pair.tarball))).toEqual([]);
+    expect(verifyBundle(deliver(withTag("v2.1.0"), pair.tarball))).toEqual([
+      "the manifest's source.tag v2.1.0 is not the tag the audit names for that archive, v3.0.0 (--verify does not read git, so it accepts no other)"
+    ]);
+    for (const tag of ["-v3.0.0", "v3..0", "v3.0.0.lock", "v3.0.0/", ""]) {
+      expect(validTagName(tag), tag).toBe(false);
+      expect(manifestProblems(withTag(tag)), tag).toContain("source.tag is null or a tag name --tag accepts");
+    }
+    expect(validTagName("v3.0.0")).toBe(true);
+    const refusal = (() => {
+      try {
+        buildMinimal({ members: upstream, source: { ...source, tag: "v2.1.0" } });
+      } catch (error) {
+        return error;
+      }
+      return null;
+    })();
+    expect(refusal).toBeInstanceOf(Refusal);
+    expect(refusal.code).toBe(1);
+    expect(refusal.message).toContain("the tag v2.1.0 is not the tag the audit of 3.0.0 names for zodiacs-engine-3.0.0.tgz, v3.0.0");
+  });
+
+  it("[P2] refuses a delivery that is not the reviewed build before decompressing it, and an unaudited one before reading it", () => {
+    // Bytes that are not gzip at all, under a manifest rewritten to match them: refused on the digest, never inflated.
+    const junk = Buffer.from("not gzip, and never inflated\n");
+    const rewritten = structuredClone(pair.manifest);
+    rewritten.tarball.bytes = junk.length;
+    rewritten.tarball.sha256 = sha256(junk);
+    expect(verifyBundle(deliver(rewritten, junk))).toEqual([
+      `the tarball (SHA-256 ${sha256(junk)}) is not the reviewed build of that archive, ${GOLDEN_TARBALL_SHA256}: its generated files or its upstream files differ`
+    ]);
+    // A size other than the manifest's is refused from the file's size alone.
+    expect(verifyBundle(deliver(pair.manifest, Buffer.concat([pair.tarball, Buffer.alloc(512)])))).toEqual([
+      `the tarball is ${pair.tarball.length + 512} bytes, and the manifest says ${pair.tarball.length}`
+    ]);
+    // A source archive with no audit: refused before the tarball, which is not even there, is looked for.
+    const unaudited = structuredClone(pair.manifest);
+    unaudited.source.archiveSha256 = "ab".repeat(32);
+    expect(verifyBundle(deliver(unaudited, null))).toEqual([`the manifest's source archive (SHA-256 ${"ab".repeat(32)}) has no exclusion audit in REVIEWED_ARCHIVES`]);
+  });
+
+  it("[P2] reports the day rulers kept in dist/sky.js, the dasha periods left out with dist/vedic.js, and the causes of transitions from 1970", () => {
+    const { retained, omitted } = built.manifest.dataInventory;
+    const rulers = retained.find((item) => item.id === "planetary-day-rulers");
+    expect(rulers).toMatchObject({ status: "retained", files: ["package/dist/sky.js"] });
+    expect(rulers.scope).toContain("PLANETARY_DAY_RULERS");
+    expect(rulers.licence).toMatch(/Chaucer[\s\S]*Cassius Dio's Roman History 37\.18-19/u);
+    expect(text(minimal, "dist/sky.js")).toContain("var PLANETARY_DAY_RULERS =");
+    expect(text(upstream, "LICENSING.md")).toContain("Its planetary hours follow Chaucer's *Treatise on the Astrolabe* (c. 1391)\nand, for the rulers of the days, Cassius Dio's *Roman History* 37.18-19,");
+    const dashas = omitted.find((item) => item.id === "vedic-dasha-periods");
+    expect(dashas).toMatchObject({ status: "excluded", files: ["package/dist/vedic.js"] });
+    expect(dashas.scope).toMatch(/VIMSHOTTARI_YEARS, ASHTOTTARI_YEARS/u);
+    for (const name of ["var VIMSHOTTARI_YEARS =", "var ASHTOTTARI_YEARS ="]) expect(text(upstream, "dist/vedic.js"), name).toContain(name);
+    expect(minimal.has("package/dist/vedic.js")).toBe(false);
+    const later = retained.find((item) => item.id === "tzdb-2026f-later-transitions");
+    expect(later).toMatchObject({ status: "retained", files: ["package/dist/chunk-ETZONQFT.js"] });
+    expect(later.scope).toContain("from 1970");
+    expect(text(minimal, "dist/chunk-ETZONQFT.js")).toContain("var LATER_CAUSES =");
+    expect(text(minimal, "dist/chunk-ETZONQFT.js")).toContain('var CAUSES = { d: "dst", l: "legal-change", x: "date-line" };');
+    // Each marker is checked against the bytes: a dasha table gone from the omitted file, or the causes from the kept chunk, is refused.
+    const noAshtottari = withMember(upstream, "dist/vedic.js", text(upstream, "dist/vedic.js").replace("var ASHTOTTARI_YEARS =", "var ASHTOTTARI_RENAMED ="));
+    expect(() => buildMinimal({ members: noAshtottari, source })).toThrow(/package\/dist\/vedic\.js of the archive should hold the excluded dataset vedic-dasha-periods \("var ASHTOTTARI_YEARS ="\)/u);
+    const noCauses = withMember(upstream, "dist/chunk-ETZONQFT.js", text(upstream, "dist/chunk-ETZONQFT.js").replace("var LATER_CAUSES =", "var LATER_RENAMED ="));
+    expect(() => buildMinimal({ members: noCauses, source, reviewedArchives: auditedFor(noCauses) }))
+      .toThrow(/package\/dist\/chunk-ETZONQFT\.js should hold the retained dataset tzdb-2026f-later-transitions \("var LATER_CAUSES ="\)/u);
+  });
+
+  it("[P2] reads every ECMAScript white space between import and its specifier, so the import is followed", () => {
+    for (const code of [0x2003, 0x3000, 0x1680, 0x00a0, 0xfeff, 0x202f, 0x205f, 0x2000, 0x200a]) {
+      const ws = String.fromCharCode(code);
+      expect(moduleSpecifiers(`import${ws}"./dep.js";`), code.toString(16)).toEqual({ static: ["./dep.js"], dynamic: [], problems: [] });
+      expect(moduleSpecifiers(`export${ws}*${ws}from${ws}"./re.js";`), code.toString(16)).toEqual({ static: ["./re.js"], dynamic: [], problems: [] });
+    }
+    const emSpace = String.fromCharCode(0x2003);
+    const planted = withMember(upstream, "dist/chunk-RMBWKZI2.js", Buffer.concat([upstream.get("package/dist/chunk-RMBWKZI2.js"), Buffer.from(`import${emSpace}"./zz-dep.js";\n`)]));
+    expect(() => planProfile(planted, JSON.parse(text(upstream, "package.json")))).toThrow(/dist\/chunk-RMBWKZI2\.js -> dist\/zz-dep\.js: dist\/zz-dep\.js is not in the archive/u);
+    // A name may still hold a letter outside ASCII.
+    expect(moduleSpecifiers(`const caf${String.fromCharCode(0xe9)} = 1; import "./x.js";`)).toEqual({ static: ["./x.js"], dynamic: [], problems: [] });
+  });
+
+  it("[P3] takes a file directly in a volume root as directly in it, by path components", () => {
+    const bs = String.fromCharCode(92);
+    expect(directlyIn(`D:${bs}`, `D:${bs}zodiacs-engine-tropical-minimal-3.0.0.tgz`, win32)).toBe(true);
+    expect(directlyIn(`D:${bs}`, `D:${bs}MANIFEST.json`, win32)).toBe(true);
+    expect(directlyIn(`D:${bs}out`, `D:${bs}out${bs}MANIFEST.json`, win32)).toBe(true);
+    expect(directlyIn(`D:${bs}out`, `D:${bs}out${bs}sub${bs}MANIFEST.json`, win32)).toBe(false);
+    expect(directlyIn("/", "/MANIFEST.json", posix)).toBe(true);
+    expect(directlyIn("/out", "/out/MANIFEST.json", posix)).toBe(true);
+    expect(directlyIn("/out", "/out/sub/MANIFEST.json", posix)).toBe(false);
+    expect(directlyIn("/out", "/other/MANIFEST.json", posix)).toBe(false);
+    expect(directlyIn("/out", "/out", posix)).toBe(false);
+  });
+
+  it("[P3] returns exit 1 with a refusal, not an exception, when the output directory cannot be created", async () => {
+    const file = join(temp, "review3", "a-file");
+    writeFileSync(file, "a file, not a directory\n");
+    const out = join(file, "out");
+    const result = await cli(["--archive", ARCHIVE, "--out", out]);
+    expect(result.code).toBe(1);
+    expect(result.stderr).toMatch(/cannot create the output directory .*a-file.out \(ENOTDIR\)/u);
+    const child = spawnScript(["--archive", ARCHIVE, "--out", out]);
+    expect(child.status).toBe(1);
+    expect(child.stderr).toMatch(/^pack-tropical-minimal: cannot create the output directory/u);
+    expect(child.stderr).not.toMatch(/\n\s+at /u);
+    expect(readFileSync(file, "utf8")).toBe("a file, not a directory\n");
+  }, TIMEOUT);
 });

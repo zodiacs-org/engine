@@ -76,7 +76,8 @@
 // decides its bytes.
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, rmdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { devNull } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
@@ -283,16 +284,21 @@ export const C04_FREE_ARCHIVES = Object.freeze({});
 
 /**
  * A dataset of the inventory, frozen, with its files under package/ and its
- * marker: one string every file holds, or one string for each file.
+ * marker: a string or a list of strings that every file holds, or one of
+ * those for each file.
  */
 const dataset = (id, status, name, scope, licence, files, marker) =>
   Object.freeze({
     id, dataset: name, scope, licence, status,
     files: Object.freeze(files.map((file) => `package/${file}`)),
-    marker: typeof marker === "string" ? marker : Object.freeze(Object.fromEntries(Object.entries(marker).map(([file, text]) => [`package/${file}`, text])))
+    marker: typeof marker === "string" || Array.isArray(marker) ? marker
+      : Object.freeze(Object.fromEntries(Object.entries(marker).map(([file, text]) => [`package/${file}`, text])))
   });
-/** What `item`'s file `path` holds upstream that marks the dataset. */
-const markerOf = (item, path) => (typeof item.marker === "string" ? item.marker : item.marker[path]);
+/** What `item`'s file `path` holds upstream that marks the dataset, as a list: each string must be there. */
+const markersOf = (item, path) => {
+  const marker = typeof item.marker === "string" || Array.isArray(item.marker) ? item.marker : item.marker[path];
+  return Array.isArray(marker) ? marker : [marker];
+};
 
 /**
  * The exclusion audit, per archive by SHA-256: `retained`, the count, total
@@ -301,7 +307,9 @@ const markerOf = (item, path) => (typeof item.marker === "string" ? item.marker 
  * inventory the manifest reports, each dataset with the files that hold it
  * and a `marker` that each of those files holds upstream (the module's
  * banner, or the one constant); `expectedCommit`, the source commit
- * artifacts/archives.json records for the archive; and
+ * artifacts/archives.json records for the archive; `expectedTag`, the one
+ * tag a manifest of it may name (the tag is checked against git only by
+ * --tag, so --verify accepts no other); and
  * `expectedTarballSha256`, the SHA-256 of the package this script builds
  * from it, so that the reviewed build, generated files included, is the only
  * one --verify accepts. An archive not listed here, or whose kept files,
@@ -315,6 +323,7 @@ export const REVIEWED_ARCHIVES = Object.freeze({
     version: "3.0.0",
     expectedCommit: "2e4310ff42d4bc85cb5e33a5a4d9f3295fd36322",
     expectedTarballSha256: "5fa9d62b2f330aac22f6942ee3256fe5e78e6973766f3af3d5e805524e981cbe",
+    expectedTag: "v3.0.0",
     retained: Object.freeze({ files: 83, bytes: 785_809, digest: "c29b0ee5fb98568c5750874dd47a62fa79ed7088d7c266f3afca2e002e548eaa" }),
     omitted: Object.freeze([
       "CHANGELOG.md", "README.md", "dist/ayanamsa-DZTI8P1P.d.ts", "dist/calc.d.ts", "dist/calc.js", "dist/chunk-ID5EAAFY.js", "dist/chunk-VPDIH5FF.js",
@@ -343,6 +352,10 @@ export const REVIEWED_ARCHIVES = Object.freeze({
           "08-OKEWSMIX", "09-5GB7FKLF", "10-GXHCIASR", "11-66EMKXFG", "12-YK3CZCIY", "13-UNZD3QIH", "14-4FQNGNZM", "15-5TA3B2WI"
         ].map((suffix) => `dist/tzdb-2026f-${suffix}.js`)],
         "// src/tzdb/tzdb-2026f"),
+      dataset("tzdb-2026f-later-transitions", "retained", "Causes of zone transitions from 1970",
+        "the zone transitions from 1970 that tzdata 2026f records as legal changes or date-line moves rather than daylight saving, packed as LATER_CAUSES",
+        "IANA Time Zone Database: in the public domain",
+        ["dist/chunk-ETZONQFT.js"], "var LATER_CAUSES ="),
       dataset("host-zone-probes", "retained", "Host time zone check table",
         "the spans in which tzdata 2021a or 2025c gives a different offset from 2026f, with 2026f's offsets",
         "IANA Time Zone Database releases 2021a, 2025c and 2026f: in the public domain",
@@ -359,6 +372,10 @@ export const REVIEWED_ARCHIVES = Object.freeze({
         "the firdaria's period lengths (FIRDARIA_YEARS) and day and night sequences, Valens's minor years of the signs for zodiacal releasing (VALENS_MINOR_YEARS), and the traditional rulers and Chaldean order the timing entry uses",
         "from the classical texts that docs/timing-hellenistic.md cites, as the upstream LICENSING.md, Timing and Vedic values, records",
         ["dist/chunk-A3U2ZS2W.js", "dist/timing.js"], { "dist/chunk-A3U2ZS2W.js": "var CHALDEAN_ORDER =", "dist/timing.js": "var VALENS_MINOR_YEARS =" }),
+      dataset("planetary-day-rulers", "retained", "Rulers of the days for the planetary hours",
+        "the rulers of the seven days (PLANETARY_DAY_RULERS) from which the sky entry's planetary hours run",
+        "Chaucer's Treatise on the Astrolabe (c. 1391) and Cassius Dio's Roman History 37.18-19, works in the public domain, as the upstream LICENSING.md, Sky values, records",
+        ["dist/sky.js"], "var PLANETARY_DAY_RULERS ="),
       dataset("sky-constants", "retained", "Rise, set and transit constants",
         "34' of refraction (USNO), the Moon's mean radius (IAU WG 2015), the Sun's radius, the astronomical unit (IAU 2012 B2) and the WGS84 ellipsoid",
         "published constants, cited in NOTICE",
@@ -375,6 +392,10 @@ export const REVIEWED_ARCHIVES = Object.freeze({
         "22 published values for Spica, zeta Psc A, delta Cnc and Sgr A* (Hipparcos new reduction, SIMBAD, Gontcharov 2006, Famaey et al. 2005, Reid and Brunthaler 2004)",
         "open questions on CDS and ESA terms for commercial use, and no terms read for Reid and Brunthaler (upstream LICENSING.md, Timing and Vedic values)",
         ["dist/chunk-ID5EAAFY.js"], "// src/vedic/ayanamsa.ts"),
+      dataset("vedic-dasha-periods", "excluded", "Vimshottari and Ashtottari dasha periods",
+        "the period years and lords of the Vimshottari and Ashtottari dashas (VIMSHOTTARI_YEARS, ASHTOTTARI_YEARS) of the vedic entry",
+        "from the classical texts that docs/vedic.md cites, as the upstream LICENSING.md, Timing and Vedic values, records",
+        ["dist/vedic.js"], ["var VIMSHOTTARI_YEARS =", "var ASHTOTTARI_YEARS ="]),
       dataset("jpl-near-sun-rule", "excluded", "NASA JPL Horizons rule behind the Sun's disc",
         "the rule for light from a planet behind the Sun's disc and the Sun's radius it takes, which the upstream NOTICE credits to NASA JPL",
         "a convention and a published constant, not data (upstream LICENSING.md, DE440 pack)",
@@ -540,7 +561,9 @@ export function readArchive(bytes) {
 const REGEX_AFTER = new Set(["return", "typeof", "instanceof", "in", "of", "new", "delete", "void", "throw", "case", "do", "else", "yield", "await", "extends"]);
 const ID_START = /[A-Za-z_$]/u;
 const ID_PART = /[A-Za-z0-9_$]/u;
-const isSpace = (code) => code === 0x20 || (code >= 0x09 && code <= 0x0d) || code === 0xa0 || code === 0xfeff || code === 0x2028 || code === 0x2029;
+/** ECMAScript's WhiteSpace and LineTerminator: TAB, VT, FF, SP, NBSP, ZWNBSP, every Zs space, LF, CR, LS and PS (JavaScript's \\s). */
+const SPACE = /^\s$/u;
+const isSpace = (code) => SPACE.test(String.fromCharCode(code));
 /** ECMAScript's four line terminators: LF, CR, LINE SEPARATOR and PARAGRAPH SEPARATOR. A // comment ends at any of them. */
 const isLineEnd = (code) => code === 0x0a || code === 0x0d || code === 0x2028 || code === 0x2029;
 
@@ -1046,7 +1069,7 @@ export function manifestProblems(manifest) {
   expect(source?.name === UPSTREAM_NAME, `source.name is ${UPSTREAM_NAME}`);
   const strict = strictVersion(source?.version);
   expect(strict, "source.version is a strict semantic version (artifacts/README.md)");
-  expect(source?.tag === null || (typeof source?.tag === "string" && source.tag.length > 0), "source.tag is null or a tag");
+  expect(source?.tag === null || validTagName(source?.tag), "source.tag is null or a tag name --tag accepts");
   expect(typeof source?.commit === "string" && HEX40.test(source.commit), "source.commit is a 40-digit commit");
   expect(typeof source?.archiveSha256 === "string" && HEX64.test(source.archiveSha256), "source.archiveSha256 is a SHA-256");
   expect(keysAre(manifest.package, ["name", "version"]) && manifest.package.name === PACKAGE_NAME && manifest.package.version === source?.version,
@@ -1156,6 +1179,9 @@ export function buildMinimal({ members, source, reviews = REVIEWS, c04Registry =
     throw new Refusal(3, `the archive ${source.archiveFile} (SHA-256 ${source.archiveSha256}) has no exclusion audit in REVIEWED_ARCHIVES in scripts/pack-tropical-minimal.mjs: ` +
       "the content probes cannot prove that another build leaves out every excluded value, so audit the files it keeps and leaves out and its data inventory, and add them, after review");
   }
+  if ((source.tag ?? null) !== null && source.tag !== audit.expectedTag) {
+    throw new Refusal(1, `the tag ${source.tag} is not the tag the audit of ${audit.version} names for ${source.archiveFile}, ${audit.expectedTag}`);
+  }
   if (source.commit !== audit.expectedCommit) {
     throw new Refusal(1, `the source commit ${source.commit} is not the commit the audit of ${audit.version} records for ${source.archiveFile}, ${audit.expectedCommit}`);
   }
@@ -1218,9 +1244,9 @@ export function buildMinimal({ members, source, reviews = REVIEWS, c04Registry =
   for (const item of audit.datasets) {
     for (const path of item.files) {
       if (item.status === "retained") {
-        if (!outputFiles.get(path)?.includes(markerOf(item, path))) leaks.push(`${path} should hold the retained dataset ${item.id} (${JSON.stringify(markerOf(item, path))})`);
+        for (const marker of markersOf(item, path)) if (!outputFiles.get(path)?.includes(marker)) leaks.push(`${path} should hold the retained dataset ${item.id} (${JSON.stringify(marker)})`);
       } else {
-        if (!members.get(path)?.includes(markerOf(item, path))) leaks.push(`${path} of the archive should hold the excluded dataset ${item.id} (${JSON.stringify(markerOf(item, path))})`);
+        for (const marker of markersOf(item, path)) if (!members.get(path)?.includes(marker)) leaks.push(`${path} of the archive should hold the excluded dataset ${item.id} (${JSON.stringify(marker)})`);
         if (outputFiles.has(path)) leaks.push(`${path} holds the excluded dataset ${item.id}, and the package would keep it`);
       }
     }
@@ -1260,7 +1286,12 @@ export function buildMinimal({ members, source, reviews = REVIEWS, c04Registry =
 
 /**
  * A delivered MANIFEST.json checked against the tarball it names, which is
- * read beside it unless `tarballPath` is given: the manifest's text is its
+ * read beside it unless `tarballPath` is given. The manifest alone is
+ * checked first against the audit of the archive it names (version, source
+ * commit, tag, data inventory), and the tarball's size and SHA-256 against
+ * the manifest and the audit's reviewed build before it is decompressed, so
+ * a delivery that is not that build is refused without inflating it. Then:
+ * the manifest's text is its
  * canonical form and passes manifestProblems; the tarball has its size and
  * SHA-256; it unpacks strictly (readTar) into exactly the members the
  * manifest lists, in order, each with its size and SHA-256; the package.json
@@ -1290,15 +1321,38 @@ export function verifyBundle(manifestPath, { tarballPath, reviewedArchives = REV
   if (shape.length > 0) return shape.map((problem) => `the manifest: ${problem}`);
   if (text !== `${JSON.stringify(manifest, null, 2)}\n`) problems.push("the manifest is not in its canonical form (JSON with two-space indentation and one trailing LF)");
 
+  // The audit first, and the trusted digest before any decompression: a delivery that is not the reviewed
+  // build is refused without inflating it.
+  const audit = reviewedArchives[manifest.source.archiveSha256];
+  if (!audit) return [...problems, `the manifest's source archive (SHA-256 ${manifest.source.archiveSha256}) has no exclusion audit in REVIEWED_ARCHIVES`];
+  if (audit.version !== manifest.source.version) problems.push(`the audit of that archive is of ${audit.version}, not ${manifest.source.version}`);
+  if (manifest.source.commit !== audit.expectedCommit) {
+    problems.push(`the manifest's source.commit ${manifest.source.commit} is not the commit artifacts/archives.json records for that archive, ${audit.expectedCommit}`);
+  }
+  if (manifest.source.tag !== null && manifest.source.tag !== audit.expectedTag) {
+    problems.push(`the manifest's source.tag ${manifest.source.tag} is not the tag the audit names for that archive, ${audit.expectedTag} (--verify does not read git, so it accepts no other)`);
+  }
+  if (canonical(manifest.dataInventory) !== canonical(dataInventoryOf(audit.datasets))) problems.push("the manifest's data inventory is not the audited one");
+
   const path = tarballPath ?? join(dirname(manifestPath), manifest.tarball.name);
+  let size;
+  try {
+    size = statSync(path).size;
+  } catch (error) {
+    return [...problems, `cannot read the tarball ${path} (${error.code ?? error.message})`];
+  }
+  if (size !== manifest.tarball.bytes) return [...problems, `the tarball is ${size} bytes, and the manifest says ${manifest.tarball.bytes}`];
   let tarball;
   try {
     tarball = readFileSync(path);
   } catch (error) {
     return [...problems, `cannot read the tarball ${path} (${error.code ?? error.message})`];
   }
-  if (tarball.length !== manifest.tarball.bytes) problems.push(`the tarball is ${tarball.length} bytes, and the manifest says ${manifest.tarball.bytes}`);
-  if (sha256(tarball) !== manifest.tarball.sha256) problems.push(`the tarball's SHA-256 is ${sha256(tarball)}, and the manifest says ${manifest.tarball.sha256}`);
+  const digest = sha256(tarball);
+  if (digest !== manifest.tarball.sha256) problems.push(`the tarball's SHA-256 is ${digest}, and the manifest says ${manifest.tarball.sha256}`);
+  if (manifest.tarball.sha256 !== audit.expectedTarballSha256 || digest !== audit.expectedTarballSha256) {
+    return [...problems, `the tarball (SHA-256 ${digest}) is not the reviewed build of that archive, ${audit.expectedTarballSha256}: its generated files or its upstream files differ`];
+  }
   let members;
   try {
     members = readArchive(tarball);
@@ -1331,22 +1385,8 @@ export function verifyBundle(manifestPath, { tarballPath, reviewedArchives = REV
   if (JSON.stringify(Object.keys(inner?.exports ?? {}).sort(byBytes)) !== JSON.stringify(manifest.exports)) problems.push("the package.json inside exports other entry points than the manifest lists");
   const innerFiles = [...members.keys()].filter((name) => name !== "package/package.json").map((name) => name.slice("package/".length));
   if (JSON.stringify(inner?.files) !== JSON.stringify(innerFiles)) problems.push("the files list of the package.json inside is not the tarball's other members");
-
-  const audit = reviewedArchives[manifest.source.archiveSha256];
-  if (!audit) {
-    problems.push(`the manifest's source archive (SHA-256 ${manifest.source.archiveSha256}) has no exclusion audit in REVIEWED_ARCHIVES`);
-  } else {
-    if (audit.version !== manifest.source.version) problems.push(`the audit of that archive is of ${audit.version}, not ${manifest.source.version}`);
-    if (manifest.source.commit !== audit.expectedCommit) {
-      problems.push(`the manifest's source.commit ${manifest.source.commit} is not the commit artifacts/archives.json records for that archive, ${audit.expectedCommit}`);
-    }
-    if (manifest.tarball.sha256 !== audit.expectedTarballSha256 || sha256(tarball) !== audit.expectedTarballSha256) {
-      problems.push(`the tarball (SHA-256 ${sha256(tarball)}) is not the reviewed build of that archive, ${audit.expectedTarballSha256}: its generated files or its upstream files differ`);
-    }
-    if (canonical(manifest.dataInventory) !== canonical(dataInventoryOf(audit.datasets))) problems.push("the manifest's data inventory is not the audited one");
-    const upstream = manifest.files.filter((file) => file.origin === "upstream" && members.has(file.path)).map((file) => file.path);
-    if (canonical(retainedAudit(members, upstream)) !== canonical(audit.retained)) problems.push("the tarball's upstream files are not the audited ones");
-  }
+  const upstream = manifest.files.filter((file) => file.origin === "upstream" && members.has(file.path)).map((file) => file.path);
+  if (canonical(retainedAudit(members, upstream)) !== canonical(audit.retained)) problems.push("the tarball's upstream files are not the audited ones");
   for (const finding of forbiddenFindings(members)) problems.push(`${finding.path} holds ${finding.what} (${finding.marker})`);
   if (manifest.c04 === "absent-verified") {
     const c04 = c04Status({ files: members, archiveSha256: manifest.source.archiveSha256 });
@@ -1357,18 +1397,50 @@ export function verifyBundle(manifestPath, { tarballPath, reviewedArchives = REV
 
 // ---------------------------------------------------------------- the source
 
-/** git in `repo`, with no GIT_* variable of the caller's and replace refs ignored: its stdout as bytes. */
+/**
+ * git in `repo`, as scripts/verify-archive-binding.mjs runs it: no GIT_*
+ * variable of the caller's but the two that make it ignore grafts
+ * (GIT_GRAFT_FILE) and replace refs (GIT_NO_REPLACE_OBJECTS), hooks off, and
+ * the commit-graph file unread, so that ancestry is what the commit objects
+ * themselves record. Its stdout as bytes.
+ */
 function git(repo, ...args) {
-  const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_")));
-  return execFileSync("git", ["--no-replace-objects", "-C", repo, ...args], { env, maxBuffer: 256 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
+  const env = {
+    ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))),
+    GIT_GRAFT_FILE: devNull,
+    GIT_NO_REPLACE_OBJECTS: "1"
+  };
+  return execFileSync("git", ["--no-replace-objects", "-c", `core.hooksPath=${devNull}`, "-c", "core.commitGraph=false", "-C", repo, ...args],
+    { env, maxBuffer: 256 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
 }
 
-/** artifacts/archives.json as committed at HEAD of `root`, as bytes, or null where there is no HEAD or no such file. */
+/**
+ * artifacts/archives.json as committed at HEAD of `root`, as bytes; null only
+ * where HEAD is unborn (or `root` is no repository) or HEAD's tree has no such
+ * path. A path HEAD's tree lists whose blob cannot be read, as in an
+ * incomplete clone, is a Refusal, never a null: a missing registry would let
+ * a tag's record pass unchecked.
+ */
 function committedRegistry(root) {
   try {
-    return git(root, "show", "HEAD:artifacts/archives.json");
+    git(root, "rev-parse", "--verify", "--quiet", "HEAD^{commit}");
   } catch {
     return null;
+  }
+  let listing;
+  try {
+    listing = git(root, "ls-tree", "-z", "HEAD", "--", "artifacts/archives.json").toString("utf8");
+  } catch (error) {
+    throw new Refusal(1, `cannot list artifacts/archives.json in HEAD's tree in ${root} (${String(error.stderr ?? error.message).trim()})`);
+  }
+  const entry = listing.split("\0").find((line) => line.endsWith("\tartifacts/archives.json"));
+  if (!entry) return null;
+  const match = /^100644 blob ([0-9a-f]{40,64})\t/u.exec(entry);
+  if (!match) throw new Refusal(1, `artifacts/archives.json in HEAD's tree in ${root} is not a regular file (${entry.split("\t")[0]})`);
+  try {
+    return git(root, "cat-file", "blob", match[1]);
+  } catch (error) {
+    throw new Refusal(1, `cannot read artifacts/archives.json at HEAD in ${root}, which HEAD's tree lists as ${match[1]} (${String(error.stderr ?? error.message).trim()})`);
   }
 }
 
@@ -1459,6 +1531,11 @@ export function sourceFromArchive(path, { root = ROOT } = {}) {
   return { bytes, record, tag: null, commit: record.sourceCommit, tree: null };
 }
 
+/** A tag name this script reads: what --tag accepts, and what a manifest's source.tag may be. */
+export function validTagName(tag) {
+  return typeof tag === "string" && /^[A-Za-z0-9][A-Za-z0-9._/-]*$/u.test(tag) && !tag.includes("..") && !tag.includes("//") && !tag.endsWith("/") && !tag.endsWith(".lock");
+}
+
 /** The files of a tag's tree that must be the archive's own. */
 const TREE_FILES = Object.freeze(["package.json", "LICENSE", "NOTICE", "LICENSING.md"]);
 
@@ -1472,7 +1549,7 @@ const TREE_FILES = Object.freeze(["package.json", "LICENSE", "NOTICE", "LICENSIN
  * this entry, field for field.
  */
 export function sourceFromTag(tag, { repo = ROOT, checkout = ROOT } = {}) {
-  if (typeof tag !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._/-]*$/u.test(tag) || tag.includes("..") || tag.includes("//") || tag.endsWith("/") || tag.endsWith(".lock")) {
+  if (!validTagName(tag)) {
     throw new Refusal(2, `${JSON.stringify(tag)} is not a tag name this script reads`);
   }
   let commit;
@@ -1596,13 +1673,23 @@ function c04Refusal(c04, version, archiveSha256) {
     `${found.length > 0 ? `\nMarkers found:\n- ${found.join("\n- ")}` : "\nNo marker was found."}\n${registry}.`);
 }
 
-/** Whether something, even a dangling symbolic link, is at `path`. */
+/**
+ * Whether `file` is directly in the directory `out`, by path components (with
+ * `paths`, node:path's functions by default), so that a root that ends in a
+ * separator, such as / or D:\\, counts.
+ */
+export function directlyIn(out, file, paths = { basename, dirname, join }) {
+  const name = paths.basename(file);
+  return name !== "" && name !== "." && name !== ".." && paths.dirname(file) === out && paths.join(out, name) === file;
+}
+
+/** Whether something, even a dangling symbolic link, is at `path`; not where a component of it is a file (ENOTDIR), which mkdir then reports. */
 function occupied(path) {
   try {
     lstatSync(path);
     return true;
   } catch (error) {
-    if (error.code === "ENOENT") return false;
+    if (error.code === "ENOENT" || error.code === "ENOTDIR") return false;
     throw new Refusal(2, `cannot use ${path} (${error.code ?? error.message})`);
   }
 }
@@ -1618,10 +1705,15 @@ function occupied(path) {
  */
 function writeOutputs(out, outputs, writeTo) {
   for (const [path] of outputs) {
-    if (dirname(path) !== out || basename(path) !== path.slice(out.length + 1)) throw new Refusal(1, `${path} is not a file directly in ${out}`);
+    if (!directlyIn(out, path)) throw new Refusal(1, `${path} is not a file directly in ${out}`);
     if (occupied(path)) throw new Refusal(2, `${path} exists; write to a new --out directory`);
   }
-  const made = mkdirSync(out, { recursive: true });
+  let made;
+  try {
+    made = mkdirSync(out, { recursive: true });
+  } catch (error) {
+    throw new Refusal(1, `cannot create the output directory ${out} (${error.code ?? error.message})`);
+  }
   const written = [];
   try {
     for (const [path, bytes] of outputs) {
