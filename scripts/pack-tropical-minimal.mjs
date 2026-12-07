@@ -18,10 +18,10 @@
 // be a strict semantic version (artifacts/README.md), and the entry's
 // sourceCommit must be a commit of this repository that names that version
 // in its package.json and is in the history of HEAD (--archive) or of the
-// tag (--tag); the manifest records it as source.commit. DIR is an absolute
-// directory outside this checkout; the script writes two files into it,
-// refuses to overwrite either, and removes what it wrote if the second write
-// fails:
+// tag (--tag); the manifest records it as source.commit. DIR is a dedicated
+// absolute directory outside this checkout that untrusted processes cannot
+// mutate concurrently; the script writes two files into it, refuses to
+// overwrite either, and removes what it wrote if writing fails:
 //
 //   zodiacs-engine-tropical-minimal-<version>.tgz  the package
 //   MANIFEST.json                                  its detached manifest
@@ -2115,7 +2115,7 @@ const USAGE = [
   "       node scripts/pack-tropical-minimal.mjs --verify MANIFEST",
   "  --tag TAG           the archive a tag of this repository carries",
   "  --archive TGZ       an archive that artifacts/archives.json at HEAD carries",
-  "  --out DIR           an absolute directory outside the checkout, for the tarball and MANIFEST.json",
+  "  --out DIR           a dedicated absolute directory outside the checkout (not concurrently mutated by untrusted processes), for the tarball and MANIFEST.json",
   "  --require-c04-free  exit 4 unless the package is established free of EOP 20 C04 values",
   "  --verify MANIFEST   check a delivered MANIFEST.json against the tarball it names beside it"
 ].join("\n");
@@ -2236,8 +2236,10 @@ function writeOutputs(out, outputs, writeTo, mkdir = mkdirSync, unlink = unlinkS
     } catch {}
   };
   try {
-    // Keep every output descriptor open through the post-write identity check and rollback (except right before
-    // unlink on Windows, where an open handle blocks deletion) so the filesystem cannot reuse a created inode.
+    // Keep every output descriptor open through the post-write identity check, and through rollback for failures
+    // before the close loop (except right before unlink on Windows, where an open handle blocks deletion) so the
+    // filesystem cannot reuse a created inode on those paths. On a close-time failure the closed descriptors have
+    // already been released.
     for (const [path, bytes] of outputs) {
       directoryUnchanged();
       const fd = openSync(path, CREATE_EXCLUSIVE, 0o644);
@@ -2280,8 +2282,8 @@ function writeOutputs(out, outputs, writeTo, mkdir = mkdirSync, unlink = unlinkS
     }
     // `stuck`: files this run made and could not remove. `untouched`: paths whose directory changed, whose identity
     // no longer matches, or whose identity lstat could not read, left alone and never called this run's. Standard
-    // Node.js fs has no atomic unlink-by-inode, so holding descriptors open prevents inode reuse while lstat runs,
-    // and --out must be a dedicated directory not mutated concurrently by untrusted processes.
+    // Node.js fs has no atomic unlink-by-inode; holding descriptors open prevents inode reuse during lstat on
+    // pre-close failures, and --out must be a dedicated directory not mutated concurrently by untrusted processes.
     const stuck = [];
     const untouched = [];
     for (const created of [...written].reverse()) {
