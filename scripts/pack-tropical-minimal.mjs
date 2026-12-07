@@ -76,9 +76,9 @@
 // decides its bytes.
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, rmdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { accessSync, closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, rmdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { devNull } from "node:os";
-import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 
@@ -309,7 +309,9 @@ const markersOf = (item, path) => {
  * banner, or the one constant); `expectedCommit`, the source commit
  * artifacts/archives.json records for the archive; `expectedTag`, the one
  * tag a manifest of it may name (the tag is checked against git only by
- * --tag, so --verify accepts no other); and
+ * --tag, so --verify accepts no other), and `expectedTagCommit`, the commit
+ * that tag peels to, which --tag requires, so a tag moved to another commit
+ * (with other build inputs) is refused; and
  * `expectedTarballSha256` and `expectedTarballBytes`, the SHA-256 and size of
  * the package this script builds
  * from it, so that the reviewed build, generated files included, is the only
@@ -325,6 +327,7 @@ export const REVIEWED_ARCHIVES = Object.freeze({
     expectedCommit: "2e4310ff42d4bc85cb5e33a5a4d9f3295fd36322",
     expectedTarballSha256: "5fa9d62b2f330aac22f6942ee3256fe5e78e6973766f3af3d5e805524e981cbe",
     expectedTag: "v3.0.0",
+    expectedTagCommit: "64ebb97b478da79301da47154413a03264cd97fd",
     expectedTarballBytes: 901_208,
     retained: Object.freeze({ files: 83, bytes: 785_809, digest: "c29b0ee5fb98568c5750874dd47a62fa79ed7088d7c266f3afca2e002e548eaa" }),
     omitted: Object.freeze([
@@ -338,6 +341,10 @@ export const REVIEWED_ARCHIVES = Object.freeze({
         "32 values of Table S15 of Stephenson, Morrison and Hohenkerk 2016, rounded to 0.01 s, and constants of its equations (4.1) and (5.1); from 1941, 91 values in 0.01 s from USNO (historic_deltat.data, tai-utc.dat) and IERS (EOP 20 C04, Bulletin A)",
         "Table S15: CC BY 4.0, credited in NOTICE; USNO files: US Government works; IERS data: LICENSING.md states only what the providers' pages say",
         ["dist/chunk-BHJXUY67.js"], "// src/deltat.ts"),
+      dataset("delta-t-uncertainty", "retained", "Delta T uncertainty band before 1956",
+        "the band of Delta T's uncertainty before 1956 (SIG, pairs of year and seconds, linear between), built from measured indicators; before 1620 an estimate, not a calibrated 1-sigma",
+        "Zodiacs.org's own band; its sources, licences and numbers are in docs/platform/evidence/deltat-2026-09-25/ of the Zodiacs site repository, as src/deltat.ts says",
+        ["dist/chunk-BHJXUY67.js"], "var SIG = ["),
       dataset("time-scale-tables", "retained", "TAI - UTC and UT1 - UTC tables",
         "the 28 changes of the IERS leap-second list (updated 2026-07-06, expiring 2027-06-28); UT1 - UTC for 1972 derived from IERS EOP 20 C04 (eopc04.1962-now of 2026-09-28) and from 1973-01-02 from IERS finals2000A.all (Bulletin A) of 2026-09-24",
         "leap-seconds.list: in the public domain, as its header states; finals2000A.all: Distribution Statement A, approved for public release; EOP 20 C04: no statement of terms or licence was found (LICENSING.md, IERS data)",
@@ -355,9 +362,14 @@ export const REVIEWED_ARCHIVES = Object.freeze({
         "published by Capitaine, Wallace and Chapront 2003 (A&A 412, 567-586), adopted by IAU 2006 Resolution B1, as the upstream NOTICE, Calculation entry, cites",
         ["dist/chunk-SCRO6HWB.js", "dist/receipt.js"], "84381.406 - 46.836769 * t - 1831e-7 * t * t + 20034e-7 * t ** 3"),
       dataset("iers-equinox-complementary-terms", "retained", "Complementary terms of the equation of the equinoxes",
-        "the two largest complementary terms, 2640.96 microarcseconds sin(Omega) and 63.52 microarcseconds sin(2 Omega), that the nutation module adds to the equation of the equinoxes",
+        "the two largest complementary terms, 2640.96 microarcseconds sin(Omega) and 63.52 microarcseconds sin(2 Omega), that the nutation module adds to the equation of the equinoxes; the time entry's declarations state them",
         "published in the IERS Conventions (2010), table 5.2e (IERS, https://www.iers.org/), as the upstream LICENSING.md, Nutation (IAU 2000B), records; cited in NOTICE",
-        ["dist/chunk-CV53HA7R.js"], ["264096e-8 * Math.sin(om)", "6352e-8 * Math.sin(2 * om)"]),
+        ["dist/chunk-CV53HA7R.js", "dist/time.d.ts"],
+        { "dist/chunk-CV53HA7R.js": ["264096e-8 * Math.sin(om)", "6352e-8 * Math.sin(2 * om)"], "dist/time.d.ts": ["table 5.2e, 2640.96", "and 63.52"] }),
+      dataset("earth-rotation-sidereal-time", "retained", "Earth rotation angle and sidereal-time polynomial",
+        "the Earth rotation angle from UT1 (0.779057273264 + 0.00273781191135448 per day) and the IAU 2006 polynomial of sidereal time on TT (from 4612.156534 arcseconds per Julian century) behind gastHours",
+        "term for term as astronomy-engine 2.1.19's sidereal_time computes them, under its MIT notice (upstream NOTICE, Astronomy Engine), as src/ephemeris.ts says",
+        ["dist/chunk-U2TDDX6E.js"], ["0.779057273264 + 0.00273781191135448 * time.ut", "1.3915817) * t + 4612.156534) * t"]),
       dataset("tzdb-2026f-zone-histories", "retained", "Zone histories before 1970",
         "compiled from the IANA Time Zone Database 2026f with backzone, America/Yellowknife from four backzone lines of 2025c; loaded in 16 shards",
         "IANA Time Zone Database: in the public domain",
@@ -391,9 +403,10 @@ export const REVIEWED_ARCHIVES = Object.freeze({
         "Chaucer's Treatise on the Astrolabe (c. 1391) and Cassius Dio's Roman History 37.18-19, works in the public domain, as the upstream LICENSING.md, Sky values, records",
         ["dist/sky.js"], "var PLANETARY_DAY_RULERS ="),
       dataset("sky-constants", "retained", "Rise, set and transit constants",
-        "34' of refraction (USNO), the Moon's mean radius (IAU WG 2015), the Sun's radius, the astronomical unit (IAU 2012 B2) and the WGS84 ellipsoid",
+        "34' of refraction (USNO), the Moon's mean radius (IAU WG 2015), the Sun's radius, the astronomical unit (IAU 2012 B2) and the WGS84 ellipsoid; the sky entry's declarations state the first three",
         "published constants, cited in NOTICE",
-        ["dist/sky.js"], "// src/sky/riseset.ts"),
+        ["dist/sky.d.ts", "dist/sky.js"],
+        { "dist/sky.d.ts": ["declare const STANDARD_REFRACTION_ARCMIN = 34;", "Sun: 696000;", "Moon: 1737.4;"], "dist/sky.js": "// src/sky/riseset.ts" }),
       dataset("de440-pack", "excluded", "DE440 pack de440-1790-2210.v2.zeph",
         "Chebyshev series that Zodiacs.org refitted from JPL's DE440, 1790 to 2210",
         "no licence asserted; shipping it rests on the owner's reading (upstream LICENSING.md, DE440 pack)",
@@ -1196,6 +1209,9 @@ export function buildMinimal({ members, source, reviews = REVIEWS, c04Registry =
   if ((source.tag ?? null) !== null && source.tag !== audit.expectedTag) {
     throw new Refusal(1, `the tag ${source.tag} is not the tag the audit of ${audit.version} names for ${source.archiveFile}, ${audit.expectedTag}`);
   }
+  if ((source.tag ?? null) !== null && source.tagCommit !== audit.expectedTagCommit) {
+    throw new Refusal(1, `the tag ${source.tag} peels to ${source.tagCommit}, not the commit the audit of ${audit.version} names for it, ${audit.expectedTagCommit}`);
+  }
   if (source.commit !== audit.expectedCommit) {
     throw new Refusal(1, `the source commit ${source.commit} is not the commit the audit of ${audit.version} records for ${source.archiveFile}, ${audit.expectedCommit}`);
   }
@@ -1456,31 +1472,79 @@ export function verifyBundle(manifestPath, { tarballPath, reviewedArchives = REV
 // ---------------------------------------------------------------- the source
 
 /**
- * git in `repo`, as scripts/verify-archive-binding.mjs runs it: no GIT_*
+ * git in `repo`, as scripts/verify-archive-binding.mjs runs it: the git
+ * gitExecutable finds outside the checkout, no GIT_*
  * variable of the caller's but the two that make it ignore grafts
  * (GIT_GRAFT_FILE) and replace refs (GIT_NO_REPLACE_OBJECTS), hooks off, and
  * the commit-graph file unread, so that ancestry is what the commit objects
  * themselves record. Its stdout as bytes.
  */
 function git(repo, ...args) {
-  const env = {
-    ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))),
-    GIT_GRAFT_FILE: devNull,
-    GIT_NO_REPLACE_OBJECTS: "1"
-  };
-  return execFileSync("git", ["--no-replace-objects", "-c", `core.hooksPath=${devNull}`, "-c", "core.commitGraph=false", "-C", repo, ...args],
-    { env, maxBuffer: 256 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] });
+  return gitWithInput(repo, undefined, ...args);
 }
 
-/** git in `repo` as `git` runs it, with `input` on its standard input. */
+const BIN_DIRECTORY = /[\\/]node_modules[\\/]\.bin[\\/]?$/u;
+const PATH_KEY = Object.keys(process.env).find((key) => key.toUpperCase() === "PATH") ?? "PATH";
+const realOr = (path) => {
+  try {
+    return realpathSync(path);
+  } catch {
+    return resolve(path);
+  }
+};
+const insideOf = (path, directory) => {
+  const rest = relative(directory, path);
+  return rest === "" || (rest !== ".." && !rest.startsWith(`..${sep}`) && !isAbsolute(rest));
+};
+
+/**
+ * The git to run, as scripts/verify-archive-binding.mjs finds it: the first
+ * executable named git on PATH (`path`) whose directory and real location are
+ * outside the checkout `checkout` and that is in no node_modules/.bin, with
+ * the PATH it was found on (relative entries, node_modules/.bin directories
+ * and the checkout's own left out), which git runs with. A git the checkout
+ * supplies never decides the registry, the tag or an ancestry.
+ */
+const FOUND_GIT = new Map();
+export function gitExecutable({ path = process.env[PATH_KEY] ?? "", checkout = ROOT } = {}) {
+  // Found once for each PATH and checkout: the lookup is the same until either changes.
+  const key = `${checkout}\0${path}`;
+  if (!FOUND_GIT.has(key)) FOUND_GIT.set(key, findGit(path, checkout));
+  return FOUND_GIT.get(key);
+}
+
+function findGit(path, checkout) {
+  const home = realOr(checkout);
+  const entries = path.split(delimiter)
+    .filter((entry) => entry !== "" && isAbsolute(entry) && !BIN_DIRECTORY.test(entry) && !insideOf(realOr(entry), home))
+    .filter((entry, index, list) => list.indexOf(entry) === index);
+  const names = process.platform === "win32"
+    ? ["git", ...(process.env.PATHEXT ?? ".EXE;.CMD").split(";").filter(Boolean).map((extension) => `git${extension}`)] : ["git"];
+  for (const directory of entries) {
+    for (const name of names) {
+      const candidate = join(directory, name);
+      try {
+        accessSync(candidate, constants.X_OK);
+        if (statSync(candidate).isFile() && !insideOf(realpathSync(candidate), home)) return { git: candidate, path: entries.join(delimiter) };
+      } catch {
+        // Not here.
+      }
+    }
+  }
+  throw new Refusal(1, "no git was found on PATH outside the checkout and outside every node_modules/.bin; the source checks run no other");
+}
+
+/** git in `repo` as `git` runs it, with `input` (if any) on its standard input. */
 function gitWithInput(repo, input, ...args) {
+  const found = gitExecutable();
   const env = {
-    ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))),
+    ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_") && key.toUpperCase() !== "PATH")),
+    [PATH_KEY]: found.path,
     GIT_GRAFT_FILE: devNull,
     GIT_NO_REPLACE_OBJECTS: "1"
   };
-  return execFileSync("git", ["--no-replace-objects", "-c", `core.hooksPath=${devNull}`, "-c", "core.commitGraph=false", "-C", repo, ...args],
-    { env, input, maxBuffer: 256 * 1024 * 1024, stdio: ["pipe", "pipe", "pipe"] });
+  return execFileSync(found.git, ["--no-replace-objects", "-c", `core.hooksPath=${devNull}`, "-c", "core.commitGraph=false", "-C", repo, ...args],
+    { env, input, maxBuffer: 256 * 1024 * 1024, stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"] });
 }
 
 /** The entries of `paths` in the tree of `treeish`, in one ls-tree: path -> { mode, type, oid }; a path the tree lacks is absent. */
@@ -1624,9 +1688,11 @@ export function sourceFromArchive(path, { root = ROOT } = {}) {
   const entries = carriedEntries(committed.toString("utf8"), where);
   const working = join(root, "artifacts", "archives.json");
   if (existsSync(working)) {
+    // Read as the delivery is: one nonblocking open, a regular file, at most MANIFEST_LIMIT bytes.
+    const workingText = readRegularFileBounded(working, MANIFEST_LIMIT, { label: "the working copy of artifacts/archives.json" }).bytes.toString("utf8");
     let same;
     try {
-      same = canonical(JSON.parse(readFileSync(working, "utf8"))) === canonical(JSON.parse(committed.toString("utf8")));
+      same = canonical(JSON.parse(workingText)) === canonical(JSON.parse(committed.toString("utf8")));
     } catch {
       same = false;
     }
@@ -1928,7 +1994,7 @@ export async function run(args, { stdout = process.stdout, stderr = process.stde
     }
     const built = buildMinimal({
       members,
-      source: { version: source.record.version, tag: source.tag, commit: source.commit, archiveSha256: source.record.sha256, archiveFile: source.record.file }
+      source: { version: source.record.version, tag: source.tag, tagCommit: source.tagCommit ?? null, commit: source.commit, archiveSha256: source.record.sha256, archiveFile: source.record.file }
     });
     if (options.requireC04Free && built.c04.status !== "absent-verified") throw c04Refusal(built.c04, source.record.version, source.record.sha256);
     const tarballPath = join(out, built.tarballName);

@@ -36,7 +36,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { basename, dirname, join, posix, resolve, sep, win32 } from "node:path";
+import { basename, delimiter, dirname, join, posix, resolve, sep, win32 } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -55,6 +55,7 @@ import {
   buildMinimal,
   byBytes,
   directlyIn,
+  gitExecutable,
   c04Status,
   crc32,
   forbiddenFindings,
@@ -90,8 +91,8 @@ const archiveOf = (version) => at(`artifacts/${CARRIED.find((entry) => entry.ver
 /** The golden package of 3.0.0: the SHA-256 and size of its tarball, the same on every host and supported Node. */
 const GOLDEN_TARBALL_SHA256 = "5fa9d62b2f330aac22f6942ee3256fe5e78e6973766f3af3d5e805524e981cbe";
 const GOLDEN_TARBALL_BYTES = 901_208;
-/** And of its detached manifest, which carries the data inventory (from the review of 8363d4b7; the timing tables from that of 48e39ffa; the day rulers, the dasha periods and the later transitions from that of 6d410b96; the IERS terms and Yogini from that of 6a53cb01; the IAU 2006 polynomials from that of 0eda1c1c). */
-const GOLDEN_MANIFEST_SHA256 = "a98b039f93fe0ac75f988af23086a12a5364e9b574d2bf6e7b700a9afb5e4313";
+/** And of its detached manifest, which carries the data inventory (from the review of 8363d4b7; the timing tables from that of 48e39ffa; the day rulers, the dasha periods and the later transitions from that of 6d410b96; the IERS terms and Yogini from that of 6a53cb01; the IAU 2006 polynomials from that of 0eda1c1c; the Delta T band, sidereal time and the declaration files from that of 1808e65d). */
+const GOLDEN_MANIFEST_SHA256 = "6c26ff270d8c85eb80557a893d1597c4e5f8fcfbbd793d63421f9ad606f0918c";
 
 /** The audit's 3.0.0 inventory (ZOD-456): 14 entry pairs, the four lite parts, 24 of the 26 chunks, ten shared declarations and 16 shards. */
 const ENTRY_FILES = ["index", "conventions", "core", "crossings", "deltat", "geo", "houses-extra", "lite", "receipt", "sky", "techniques", "time", "timing", "window"];
@@ -573,93 +574,87 @@ describe("C04", () => {
 });
 
 describe("a consumer of the package, offline", () => {
+  // Two resolution trees that share nothing (review of 1808e65d): the minimal package with its one dependency,
+  // and the full archive with the same dependency as the reference. Each runs in its own child process, so a
+  // reference from the minimal package back to @zodiacs/engine cannot resolve, and the outputs are compared after.
   const MINIMAL = "@zodiacs/engine-tropical-minimal";
+  const FULL = "@zodiacs/engine";
   let consumer;
+  let baseline;
   beforeAll(() => {
     consumer = join(temp, "consumer");
-    const modules = join(consumer, "node_modules");
-    unpackInto(minimal, join(modules, "@zodiacs", "engine-tropical-minimal"));
-    unpackInto(upstream, join(modules, "@zodiacs", "engine"));
+    baseline = join(temp, "baseline");
     const astronomy = at("node_modules/astronomy-engine");
     expect(JSON.parse(readFileSync(join(astronomy, "package.json"), "utf8")).version).toBe("2.1.19");
-    cpSync(astronomy, join(modules, "astronomy-engine"), { recursive: true, filter: (path) => !basename(path).startsWith("._") });
-    const shared = `
+    for (const [directory, name, files] of [[consumer, MINIMAL, minimal], [baseline, FULL, upstream]]) {
+      const modules = join(directory, "node_modules");
+      unpackInto(files, join(modules, ...name.split("/")));
+      cpSync(astronomy, join(modules, "astronomy-engine"), { recursive: true, filter: (path) => !basename(path).startsWith("._") });
+      const shared = `
+const NAME = ${JSON.stringify(name)};
 const KEPT = ${JSON.stringify(SUBPATHS)};
 const OMITTED = ${JSON.stringify(OMITTED_SUBPATHS)};
-const MINIMAL = ${JSON.stringify(MINIMAL)};
-const FULL = "@zodiacs/engine";
-const shape = (module) => Object.keys(module).sort().map((name) => [name, typeof module[name]]);
+const shape = (module) => Object.keys(module).sort().map((key) => [key, typeof module[key]]);
 const birth = { utc: "2000-01-01T12:00:00Z", latitude: 51.5, longitude: -0.1, houseSystem: "placidus" };
 `;
-    writeFileSync(join(consumer, "esm.mjs"), `${shared}
-async function computed(name) {
-  const load = (subpath) => import(name + subpath);
-  const [root, core, receipt, lite, geo, sky, timing, time, deltat] = await Promise.all(["", "/core", "/receipt", "/lite", "/geo", "/sky", "/timing", "/time", "/deltat"].map(load));
-  const chart = root.natalChart(birth);
-  const body = (which) => chart.bodies.find((row) => row.body === which);
-  let before;
-  try {
-    geo.resolveLocalToUtc("1950-06-15", "12:00", "Europe/London");
-    before = "resolved";
-  } catch (error) {
-    before = error.name;
-  }
-  await geo.prepareLocalTime("1950-06-15", "Europe/London");
-  return {
-    chart, core: core.natalChart(birth), moonLon: body("Moon").lon, angles: chart.angles, points: root.chartPoints(chart),
-    receipt: receipt.serializeNatalEnvelope(receipt.createNatalEnvelope(chart, { reference: "supplied-instant" })),
-    lite: {
-      declination: lite.declinationOf(body("Moon").lon, body("Moon").lat, 23.44),
-      sect: lite.sectReading({ convention: "ecliptic", ascendant: chart.angles.asc, sunLon: body("Sun").lon, mercuryLon: body("Mercury").lon }),
-      composite: lite.compositeMidpoints([{ body: "Sun", lon: 10 }, { body: "Moon", lon: 200 }], [{ body: "Sun", lon: 50 }, { body: "Moon", lon: 20 }]),
-      dignities: lite.dignitiesFor("Mars", "aries")
-    },
-    before, local: geo.resolveLocalToUtc("1950-06-15", "12:00", "Europe/London"),
-    sky: sky.skyEventsOn("Sun", { latitude: 51.5, longitude: -0.1 }, "2000-01-01"),
-    profection: timing.annualProfection("aries", 30), basis: time.timeBasis(Date.UTC(2000, 0, 1, 12)), deltaT: deltat.deltaT(0)
-  };
-}
+      writeFileSync(join(directory, "esm.mjs"), `${shared}
+const load = (subpath) => import(NAME + subpath);
 const out = { shapes: {}, omitted: {} };
-for (const subpath of KEPT) {
-  const mine = shape(await import(MINIMAL + subpath));
-  out.shapes[subpath || "."] = { count: mine.length, same: JSON.stringify(mine) === JSON.stringify(shape(await import(FULL + subpath))) };
-}
+for (const subpath of KEPT) out.shapes[subpath || "."] = shape(await load(subpath));
 for (const subpath of OMITTED) {
   try {
-    await import(MINIMAL + subpath);
+    await load(subpath);
     out.omitted[subpath] = "loaded";
   } catch (error) {
     out.omitted[subpath] = error.code;
   }
 }
-const mine = await computed(MINIMAL);
-const full = await computed(FULL);
-out.parity = JSON.stringify(mine) === JSON.stringify(full);
-out.sample = { moonLon: mine.moonLon, angles: mine.angles, before: mine.before, utc: mine.local.utc, offset: mine.local.offsetMinutes, source: mine.local.zone.source,
-  liteKeys: Object.keys(mine.lite), receiptBytes: mine.receipt.length, engineVersion: mine.chart.engineVersion };
+const [root, core, receipt, lite, geo, sky, timing, time, deltat] = await Promise.all(["", "/core", "/receipt", "/lite", "/geo", "/sky", "/timing", "/time", "/deltat"].map(load));
+const chart = root.natalChart(birth);
+const body = (which) => chart.bodies.find((row) => row.body === which);
+let before;
+try {
+  geo.resolveLocalToUtc("1950-06-15", "12:00", "Europe/London");
+  before = "resolved";
+} catch (error) {
+  before = error.name;
+}
+await geo.prepareLocalTime("1950-06-15", "Europe/London");
+out.results = {
+  chart, core: core.natalChart(birth), moonLon: body("Moon").lon, angles: chart.angles, points: root.chartPoints(chart),
+  receipt: receipt.serializeNatalEnvelope(receipt.createNatalEnvelope(chart, { reference: "supplied-instant" })),
+  lite: {
+    declination: lite.declinationOf(body("Moon").lon, body("Moon").lat, 23.44),
+    sect: lite.sectReading({ convention: "ecliptic", ascendant: chart.angles.asc, sunLon: body("Sun").lon, mercuryLon: body("Mercury").lon }),
+    composite: lite.compositeMidpoints([{ body: "Sun", lon: 10 }, { body: "Moon", lon: 200 }], [{ body: "Sun", lon: 50 }, { body: "Moon", lon: 20 }]),
+    dignities: lite.dignitiesFor("Mars", "aries")
+  },
+  before, local: geo.resolveLocalToUtc("1950-06-15", "12:00", "Europe/London"),
+  sky: sky.skyEventsOn("Sun", { latitude: 51.5, longitude: -0.1 }, "2000-01-01"),
+  profection: timing.annualProfection("aries", 30), basis: time.timeBasis(Date.UTC(2000, 0, 1, 12)), deltaT: deltat.deltaT(0)
+};
 console.log(JSON.stringify(out));
 `);
-    writeFileSync(join(consumer, "cjs.cjs"), `${shared}
+      writeFileSync(join(directory, "cjs.cjs"), `${shared}
 const out = { shapes: {}, omitted: {} };
-for (const subpath of KEPT) {
-  const mine = shape(require(MINIMAL + subpath));
-  out.shapes[subpath || "."] = { count: mine.length, same: JSON.stringify(mine) === JSON.stringify(shape(require(FULL + subpath))) };
-}
+for (const subpath of KEPT) out.shapes[subpath || "."] = shape(require(NAME + subpath));
 for (const subpath of OMITTED) {
   try {
-    require(MINIMAL + subpath);
+    require(NAME + subpath);
     out.omitted[subpath] = "loaded";
   } catch (error) {
     out.omitted[subpath] = error.code;
   }
 }
-const chart = require(MINIMAL).natalChart(birth);
-out.parity = JSON.stringify(chart) === JSON.stringify(require(FULL).natalChart(birth));
-const lite = require(MINIMAL + "/lite");
-out.lite = [lite.declinationOf(10, 0, 23.44), lite.dignitiesFor("Venus", "taurus"), lite.sectReading({ convention: "altitude", sunAltitude: 10, sunLon: 100 }).sect,
-  lite.compositeMidpoints([{ body: "Sun", lon: 10 }], [{ body: "Sun", lon: 50 }])[0].lon];
+const lite = require(NAME + "/lite");
+out.results = {
+  chart: require(NAME).natalChart(birth),
+  lite: [lite.declinationOf(10, 0, 23.44), lite.dignitiesFor("Venus", "taurus"), lite.sectReading({ convention: "altitude", sunAltitude: 10, sunLon: 100 }).sect,
+    lite.compositeMidpoints([{ body: "Sun", lon: 10 }], [{ body: "Sun", lon: 50 }])[0].lon]
+};
 console.log(JSON.stringify(out));
 `);
+    }
     const imports = SUBPATHS.slice(1).map((subpath, index) => `import * as entry${index} from "${MINIMAL}${subpath}";`).join("\n");
     writeFileSync(join(consumer, "types.mts"), `import { natalChart, type BirthInput, type Chart } from "${MINIMAL}";
 ${imports}
@@ -674,8 +669,8 @@ export const used = [chart, ${SUBPATHS.slice(1).map((_, index) => `entry${index}
     }, null, 2)}\n`);
   }, TIMEOUT);
 
-  const child = (file) => {
-    const result = spawnSync(process.execPath, [file], { cwd: consumer, encoding: "utf8", timeout: TIMEOUT });
+  const child = (directory, file) => {
+    const result = spawnSync(process.execPath, [file], { cwd: directory, encoding: "utf8", timeout: TIMEOUT });
     expect(result.status, result.stderr).toBe(0);
     return JSON.parse(result.stdout.trim().split("\n").at(-1));
   };
@@ -684,30 +679,40 @@ export const used = [chart, ${SUBPATHS.slice(1).map((_, index) => `entry${index}
     for (const file of OMITTED_DIST) expect(existsSync(join(consumer, "node_modules", "@zodiacs", "engine-tropical-minimal", file)), file).toBe(false);
   };
 
-  it("imports every kept subpath, computes what the full archive computes, loads a zone-history shard, and is refused the omitted subpaths", () => {
-    const out = child("esm.mjs");
-    expect(Object.keys(out.shapes)).toEqual(SUBPATHS.map((subpath) => subpath || "."));
-    for (const [subpath, { count, same }] of Object.entries(out.shapes)) {
-      expect(same, `${subpath} exports what the full archive's exports`).toBe(true);
-      expect(count, subpath).toBeGreaterThan(0);
+  it("installs the minimal package without the full one beside it, nor above it", () => {
+    expect(readdirSync(join(consumer, "node_modules")).sort()).toEqual(["@zodiacs", "astronomy-engine"]);
+    expect(readdirSync(join(consumer, "node_modules", "@zodiacs"))).toEqual(["engine-tropical-minimal"]);
+    expect(readdirSync(join(baseline, "node_modules", "@zodiacs"))).toEqual(["engine"]);
+    expect(dirname(consumer)).toBe(dirname(baseline));
+    expect(existsSync(join(dirname(consumer), "node_modules"))).toBe(false);
+  });
+
+  it("imports every kept subpath, computes what the full archive computes in a tree of its own, loads a zone-history shard, and is refused the omitted subpaths", () => {
+    const mine = child(consumer, "esm.mjs");
+    const full = child(baseline, "esm.mjs");
+    expect(Object.keys(mine.shapes)).toEqual(SUBPATHS.map((subpath) => subpath || "."));
+    for (const subpath of Object.keys(mine.shapes)) {
+      expect(mine.shapes[subpath], `${subpath} exports what the full archive's exports`).toEqual(full.shapes[subpath]);
+      expect(mine.shapes[subpath].length, subpath).toBeGreaterThan(0);
     }
-    expect(out.parity, "the chart, its points, the receipt, the four lite parts, the local time, the sky, timing, time and \u0394T are the full archive's").toBe(true);
-    expect(out.sample).toMatchObject({
-      before: "ZoneHistoryNotLoadedError", utc: "1950-06-15T11:00:00.000Z", offset: 60, source: "tzdb", engineVersion: "3.0.0",
-      liteKeys: ["declination", "sect", "composite", "dignities"]
-    });
-    expect(Number.isFinite(out.sample.moonLon) && Number.isFinite(out.sample.angles.asc) && Number.isFinite(out.sample.angles.mc)).toBe(true);
-    expect(out.sample.receiptBytes).toBeGreaterThan(1000);
-    expectOmitted(out.omitted);
+    expect(JSON.stringify(mine.results) === JSON.stringify(full.results), "the chart, its points, the receipt, the four lite parts, the local time, the sky, timing, time and Delta T are the full archive's").toBe(true);
+    expect(mine.results).toMatchObject({ before: "ZoneHistoryNotLoadedError", local: { utc: "1950-06-15T11:00:00.000Z", offsetMinutes: 60, zone: { source: "tzdb" } } });
+    expect(mine.results.chart.engineVersion).toBe("3.0.0");
+    expect(Object.keys(mine.results.lite)).toEqual(["declination", "sect", "composite", "dignities"]);
+    expect(Number.isFinite(mine.results.moonLon) && Number.isFinite(mine.results.angles.asc) && Number.isFinite(mine.results.angles.mc)).toBe(true);
+    expect(mine.results.receipt.length).toBeGreaterThan(1000);
+    expectOmitted(mine.omitted);
+    expect(Object.values(full.omitted).every((outcome) => outcome === "loaded")).toBe(true);
   }, TIMEOUT);
 
-  it("requires every kept subpath, computes what the full archive computes, and is refused the omitted subpaths", () => {
-    const out = child("cjs.cjs");
-    expect(Object.keys(out.shapes)).toEqual(SUBPATHS.map((subpath) => subpath || "."));
-    for (const [subpath, { same }] of Object.entries(out.shapes)) expect(same, subpath).toBe(true);
-    expect(out.parity).toBe(true);
-    expect(out.lite).toEqual([expect.any(Number), ["domicile"], "day", 30]);
-    expectOmitted(out.omitted);
+  it("requires every kept subpath, computes what the full archive computes in a tree of its own, and is refused the omitted subpaths", () => {
+    const mine = child(consumer, "cjs.cjs");
+    const full = child(baseline, "cjs.cjs");
+    expect(mine.shapes).toEqual(full.shapes);
+    expect(Object.keys(mine.shapes)).toEqual(SUBPATHS.map((subpath) => subpath || "."));
+    expect(JSON.stringify(mine.results) === JSON.stringify(full.results)).toBe(true);
+    expect(mine.results.lite).toEqual([expect.any(Number), ["domicile"], "day", 30]);
+    expectOmitted(mine.omitted);
   }, TIMEOUT);
 
   it("type-checks every kept subpath under nodenext with skipLibCheck off, and fails when a shared declaration is missing", () => {
@@ -877,7 +882,8 @@ describe("git fixtures: repositories that borrow this one's objects", () => {
     mkdirSync(empty);
     gitIn(empty, ["-c", "init.defaultBranch=main", "init", "-q"]);
 
-    tagged("v3.0.0", tagFiles());
+    // The audited tag names the real commit (borrowed through alternates), whose tree the archive was cut from.
+    git(["tag", "v3.0.0", REVIEWED_ARCHIVES[RECORD.sha256].expectedTagCommit]);
     tagged("v3.0.0-other-notice", tagFiles({ notice: Buffer.concat([upstream.get("package/NOTICE"), Buffer.from("\n")]) }));
     tagged("v9.9.9-test", tagFiles({ pkg: JSON.stringify({ name: "@zodiacs/engine", version: "9.9.9" }) }));
     tagged("v3.0.0-bad-receipt", tagFiles({ receipt: `${"0".repeat(64)}  ${RECORD.file}\n` }));
@@ -1080,6 +1086,69 @@ describe("git fixtures: repositories that borrow this one's objects", () => {
     expect(readFileSync(at("scripts/verify-archive-binding.mjs"), "utf8")).toContain('"100644"');
   }, TIMEOUT);
 
+  it("[P2] binds the audited tag to the commit it peels to: v3.0.0 moved to a descendant with other sources is refused", async () => {
+    const retagged = join(temp, "retagged-repo");
+    mkdirSync(retagged);
+    gitIn(retagged, ["-c", "init.defaultBranch=main", "init", "-q"]);
+    const common = resolve(ROOT, gitIn(ROOT, ["rev-parse", "--git-common-dir"]).toString("utf8").trim());
+    writeFileSync(join(retagged, ".git", "objects", "info", "alternates"), `${join(common, "objects")}\n${join(repo, ".git", "objects")}\n`);
+    // A descendant of the audited commit whose tree carries the archive and the metadata, and another src/.
+    const audited = REVIEWED_ARCHIVES[RECORD.sha256].expectedTagCommit;
+    const moved = commit({ ...tagFiles(), src: { "index.ts": "export const changed = true;\n" } }, [audited]);
+    gitIn(retagged, ["tag", "v3.0.0", moved]);
+    expect(sourceFromTag("v3.0.0", { repo: retagged, checkout: empty }).tagCommit).toBe(moved);
+    const result = await cli(["--tag", "v3.0.0", "--out", join(temp, "retagged-out")], { root: retagged });
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain(`the tag v3.0.0 peels to ${moved}, not the commit the audit of 3.0.0 names for it, ${audited}`);
+    expect(existsSync(join(temp, "retagged-out"))).toBe(false);
+    expect(() => buildMinimal({ members: upstream, source: { ...source, tag: "v3.0.0", tagCommit: "f".repeat(40) } })).toThrow(/peels to f{40}, not the commit/u);
+  }, TIMEOUT);
+
+  it("[P2] reads the working artifacts/archives.json bounded and without blocking: a FIFO or an oversized one is refused", async () => {
+    const working = join(repo, "artifacts", "archives.json");
+    try {
+      rmSync(working);
+      if (process.platform === "win32") mkdirSync(working);
+      else execFileSync("mkfifo", [working]);
+      const fifo = await cli(["--archive", ARCHIVE, "--out", join(temp, "working-out")], { root: repo });
+      expect(fifo.code).toBe(1);
+      expect(fifo.stderr).toContain(`the working copy of artifacts/archives.json ${working} is not a regular file; it is not read`);
+      rmSync(working, { recursive: true, force: true });
+      writeFileSync(working, Buffer.alloc(MANIFEST_LIMIT + 1, 0x20));
+      const big = await cli(["--archive", ARCHIVE, "--out", join(temp, "working-out")], { root: repo });
+      expect(big.code).toBe(1);
+      expect(big.stderr).toContain(`is ${MANIFEST_LIMIT + 1} bytes, over the ${MANIFEST_LIMIT} it may have; it is not read`);
+    } finally {
+      rmSync(working, { recursive: true, force: true });
+      writeFileSync(working, registry);
+    }
+    expect(existsSync(join(temp, "working-out"))).toBe(false);
+  }, TIMEOUT);
+
+  it("[P2] runs a git found outside the checkout and outside every node_modules/.bin, whatever comes first on PATH", () => {
+    const fakeBin = join(temp, "fake-tools", "node_modules", ".bin");
+    const fakeCheckout = join(temp, "fake-checkout");
+    for (const directory of [fakeBin, join(fakeCheckout, "tools")]) {
+      mkdirSync(directory, { recursive: true });
+      writeFileSync(join(directory, "git"), "#!/bin/sh\necho 0000000000000000000000000000000000000000\nexit 0\n", { mode: 0o755 });
+    }
+    const path = [fakeBin, join(fakeCheckout, "tools"), process.env.PATH].join(delimiter);
+    const found = gitExecutable({ path, checkout: fakeCheckout });
+    expect(found.git.startsWith(fakeBin)).toBe(false);
+    expect(found.git.startsWith(fakeCheckout)).toBe(false);
+    expect(found.path.split(delimiter)).not.toContain(fakeBin);
+    expect(found.path.split(delimiter)).not.toContain(join(fakeCheckout, "tools"));
+    expect(() => gitExecutable({ path: [fakeBin, join(fakeCheckout, "tools")].join(delimiter), checkout: fakeCheckout })).toThrow(/no git was found on PATH outside the checkout/u);
+    // And the source checks still answer from the real git with the fake one first on PATH.
+    const before = process.env.PATH;
+    process.env.PATH = [fakeBin, before].join(delimiter);
+    try {
+      expect(sourceFromTag("v3.0.0", { repo, checkout: repo }).commit).toBe(RECORD.sourceCommit);
+    } finally {
+      process.env.PATH = before;
+    }
+  }, TIMEOUT);
+
   it("[P3] refuses a tag that carries a version HEAD records only as withdrawn", () => {
     const atHead = JSON.parse(registry.toString("utf8")).archives.filter((item) => item.version === "1.1.0-rc.8");
     expect(atHead.length).toBeGreaterThan(0);
@@ -1243,7 +1312,8 @@ describe("review findings of 8363d4b7", () => {
   it("[P2] reports the audited data inventory in the manifest, bound to the bytes, and validates it strictly", () => {
     const { dataInventory } = built.manifest;
     expect(dataInventory.retained.map((item) => item.id)).toEqual([
-      "delta-t-table", "time-scale-tables", "iau-2000b-nutation", "iau-2006-precession", "iau-2006-mean-obliquity", "iers-equinox-complementary-terms", "tzdb-2026f-zone-histories", "tzdb-2026f-later-transitions", "host-zone-probes",
+      "delta-t-table", "delta-t-uncertainty", "time-scale-tables", "iau-2000b-nutation", "iau-2006-precession", "iau-2006-mean-obliquity", "iers-equinox-complementary-terms",
+      "earth-rotation-sidereal-time", "tzdb-2026f-zone-histories", "tzdb-2026f-later-transitions", "host-zone-probes",
       "gregorian-adoption", "essential-dignities", "hellenistic-timing-tables", "planetary-day-rulers", "sky-constants"
     ]);
     expect(dataInventory.omitted.map((item) => item.id)).toEqual(["de440-pack", "minor-body-tables", "ayanamsa-star-values", "vedic-dasha-periods", "jpl-near-sun-rule"]);
@@ -1619,25 +1689,24 @@ describe("review findings of 6a53cb01", () => {
     writeFileSync(big, "");
     truncateSync(big, MANIFEST_LIMIT + 1);
     expect(verifyBundle(big)).toEqual([`the manifest ${big} is ${MANIFEST_LIMIT + 1} bytes, over the ${MANIFEST_LIMIT} bytes a manifest may have; it is not read`]);
-    // A pair that agrees on 5 GiB: the manifest is refused for not naming the reviewed build, before the file is looked at.
-    const huge = 5 * 2 ** 30;
+    // A pair that agrees on a size past the reviewed build's: the manifest is refused before the file is looked at.
+    const huge = GOLDEN_TARBALL_BYTES + 1;
     const agreeing = structuredClone(pair.manifest);
     agreeing.tarball.bytes = huge;
     const directory = directoryFor();
     writeFileSync(join(directory, "MANIFEST.json"), `${JSON.stringify(agreeing, null, 2)}\n`);
-    writeFileSync(join(directory, built.tarballName), "");
-    truncateSync(join(directory, built.tarballName), huge);
+    writeFileSync(join(directory, built.tarballName), Buffer.alloc(huge));
     expect(verifyBundle(join(directory, "MANIFEST.json"))).toEqual([
       `the manifest names a tarball of ${huge} bytes with SHA-256 ${GOLDEN_TARBALL_SHA256}, not the reviewed build of that archive, ${GOLDEN_TARBALL_BYTES} bytes with SHA-256 ${GOLDEN_TARBALL_SHA256}`
     ]);
-    // The reviewed manifest beside a 5 GiB file (past what readFileSync can load): refused from its size, never read.
+    // The reviewed manifest beside a file one byte too large: refused from its size, never read.
     writeFileSync(join(directory, "MANIFEST.json"), `${JSON.stringify(pair.manifest, null, 2)}\n`);
     expect(verifyBundle(join(directory, "MANIFEST.json"))).toEqual([`the tarball is ${huge} bytes, not the ${GOLDEN_TARBALL_BYTES} of the reviewed build the manifest names; it is not read`]);
   });
 
   it("[P2] reports the IERS table 5.2e terms the nutation chunk keeps beside the NOVAS series, checked against the chunk", () => {
     const iers = built.manifest.dataInventory.retained.find((item) => item.id === "iers-equinox-complementary-terms");
-    expect(iers).toMatchObject({ status: "retained", files: ["package/dist/chunk-CV53HA7R.js"] });
+    expect(iers).toMatchObject({ status: "retained", files: ["package/dist/chunk-CV53HA7R.js", "package/dist/time.d.ts"] });
     expect(iers.scope).toMatch(/2640\.96 microarcseconds sin\(Omega\) and 63\.52 microarcseconds sin\(2 Omega\)/u);
     expect(iers.licence).toContain("IERS Conventions (2010), table 5.2e");
     for (const term of ["264096e-8 * Math.sin(om)", "6352e-8 * Math.sin(2 * om)"]) expect(text(minimal, "dist/chunk-CV53HA7R.js"), term).toContain(term);
@@ -1734,12 +1803,13 @@ describe("review findings of 0eda1c1c", () => {
 
   it("[P2] reads an --archive only after the committed registry, and only a file of a carried archive's size, from one descriptor", async () => {
     const directory = directoryFor();
+    // One byte past the largest carried archive: no carried size, so refused before it is read.
+    const largest = Math.max(...CARRIED.map((item) => item.bytes));
     const huge = join(directory, "huge.tgz");
-    writeFileSync(huge, "");
-    truncateSync(huge, 5 * 2 ** 30);
+    writeFileSync(huge, Buffer.alloc(largest + 1));
     const sized = await cli(["--archive", huge, "--out", join(directory, "out")]);
     expect(sized.code).toBe(1);
-    expect(sized.stderr).toContain(`${huge} is ${5 * 2 ** 30} bytes, the size of no archive artifacts/archives.json at HEAD carries; it is not read`);
+    expect(sized.stderr).toContain(`${huge} is ${largest + 1} bytes, the size of no archive artifacts/archives.json at HEAD carries; it is not read`);
     const fifo = nonRegular(directory, "fifo.tgz");
     const blocked = await cli(["--archive", fifo, "--out", join(directory, "out")]);
     expect(blocked.code).toBe(1);
@@ -1791,5 +1861,28 @@ describe("review findings of 0eda1c1c", () => {
     expect(gone.code).toBe(1);
     expect(gone.stderr).toContain("removed what this run wrote");
     expect(readdirSync(out)).toEqual([]);
+  });
+});
+
+describe("review findings of 1808e65d", () => {
+  it("[P2] reports the Delta T band before 1956 and the sidereal-time constants, and the declaration files that state audited values", () => {
+    const { retained } = built.manifest.dataInventory;
+    const band = retained.find((item) => item.id === "delta-t-uncertainty");
+    expect(band).toMatchObject({ status: "retained", files: ["package/dist/chunk-BHJXUY67.js"] });
+    expect(text(minimal, "dist/chunk-BHJXUY67.js")).toContain("var SIG = [");
+    expect(readFileSync(at("src/deltat.ts"), "utf8")).toContain("// \u03c3 before 1956 in seconds");
+    const sidereal = retained.find((item) => item.id === "earth-rotation-sidereal-time");
+    expect(sidereal).toMatchObject({ status: "retained", files: ["package/dist/chunk-U2TDDX6E.js"] });
+    for (const value of ["0.779057273264 + 0.00273781191135448 * time.ut", "4612.156534"]) expect(text(minimal, "dist/chunk-U2TDDX6E.js"), value).toContain(value);
+    const sky = retained.find((item) => item.id === "sky-constants");
+    expect(sky.files).toEqual(["package/dist/sky.d.ts", "package/dist/sky.js"]);
+    for (const value of ["declare const STANDARD_REFRACTION_ARCMIN = 34;", "Sun: 696000;", "Moon: 1737.4;"]) expect(text(minimal, "dist/sky.d.ts"), value).toContain(value);
+    for (const value of ["2640.96", "63.52"]) expect(text(minimal, "dist/time.d.ts"), value).toContain(value);
+    // Each declaration marker is checked against the bytes.
+    const noRadius = withMember(upstream, "dist/sky.d.ts", text(upstream, "dist/sky.d.ts").replace("Moon: 1737.4;", "Moon: 1737;"));
+    expect(() => buildMinimal({ members: noRadius, source, reviewedArchives: auditedFor(noRadius) }))
+      .toThrow(/package\/dist\/sky\.d\.ts should hold the retained dataset sky-constants \("Moon: 1737\.4;"\)/u);
+    const noSig = withMember(upstream, "dist/chunk-BHJXUY67.js", text(upstream, "dist/chunk-BHJXUY67.js").replace("var SIG = [", "var SIGMA = ["));
+    expect(() => buildMinimal({ members: noSig, source, reviewedArchives: auditedFor(noSig) })).toThrow(/should hold the retained dataset delta-t-uncertainty/u);
   });
 });
