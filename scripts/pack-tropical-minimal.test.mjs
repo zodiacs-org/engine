@@ -2527,7 +2527,8 @@ describe("review findings of 071d4c9d", () => {
     expect(result.code).toBe(1);
     expect(result.stderr).toContain(`could not remove ${join(out, "MANIFEST.json")} (EROFS), which this run wrote: remove it before a new run`);
     expect(result.stderr).toContain(`left ${join(out, built.tarballName)} (another file than the one this run created) untouched: it is no longer verifiably what this run wrote, so check it before a new run`);
-    expect(result.stderr).not.toMatch(new RegExp(`could not remove [^;]*${built.tarballName.replace(/\./gu, "\\.")}`, "u"));
+    const couldNotRemoveClause = result.stderr.split(";").find((part) => part.includes("could not remove ")) ?? "";
+    expect(couldNotRemoveClause).not.toContain(built.tarballName);
   });
 
   it("[P2] treats a backslash in a POSIX name as part of the name in outputDirectory and the write-time pin alike", () => {
