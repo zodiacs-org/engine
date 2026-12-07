@@ -34,7 +34,7 @@
 // A regression test of the packager's output, not accuracy evidence: the
 // parity checks hold the package to the archive it was cut from.
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, dirname, join, posix, resolve, sep, win32 } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -48,6 +48,7 @@ import {
   KEPT_EXPORTS,
   OMITTED_EXPORTS,
   GENERATED_FILES,
+  MANIFEST_LIMIT,
   REVIEWED_ARCHIVES,
   REVIEWS,
   Refusal,
@@ -60,6 +61,7 @@ import {
   gzipStored,
   manifestProblems,
   moduleSpecifiers,
+  outputDirectory,
   planProfile,
   readArchive,
   readTar,
@@ -87,8 +89,8 @@ const archiveOf = (version) => at(`artifacts/${CARRIED.find((entry) => entry.ver
 /** The golden package of 3.0.0: the SHA-256 and size of its tarball, the same on every host and supported Node. */
 const GOLDEN_TARBALL_SHA256 = "5fa9d62b2f330aac22f6942ee3256fe5e78e6973766f3af3d5e805524e981cbe";
 const GOLDEN_TARBALL_BYTES = 901_208;
-/** And of its detached manifest, which carries the data inventory (from the review of 8363d4b7; the timing tables from that of 48e39ffa; the day rulers, the dasha periods and the later transitions from that of 6d410b96). */
-const GOLDEN_MANIFEST_SHA256 = "1ee3ba4b35961057eb96d418e5c72b7a2855d4fff0f1a1de248b034b49bafdc7";
+/** And of its detached manifest, which carries the data inventory (from the review of 8363d4b7; the timing tables from that of 48e39ffa; the day rulers, the dasha periods and the later transitions from that of 6d410b96; the IERS terms and Yogini from that of 6a53cb01). */
+const GOLDEN_MANIFEST_SHA256 = "7fa1c8423ec986df942259ceeffff4e2bc316301dc880b8217891f7ae0af21df";
 
 /** The audit's 3.0.0 inventory (ZOD-456): 14 entry pairs, the four lite parts, 24 of the 26 chunks, ten shared declarations and 16 shards. */
 const ENTRY_FILES = ["index", "conventions", "core", "crossings", "deltat", "geo", "houses-extra", "lite", "receipt", "sky", "techniques", "time", "timing", "window"];
@@ -730,8 +732,21 @@ describe("refusals", () => {
       "2.0.0": [/\. \(default\) -> dist\/index\.js -> dist\/chunk-UXY4RU57\.js: dist\/chunk-UXY4RU57\.js holds the DE440 pack/u, /"require":"\.\/dist\/esm-only\.cjs"/u],
       "2.1.0": [/\. \(default\) -> dist\/index\.js -> dist\/chunk-UXY4RU57\.js: dist\/chunk-UXY4RU57\.js holds the DE440 pack/u]
     };
+    // 1.1.0 through the command line, for its exit code and the source checks; the others in this process, which
+    // refuses them the same way without walking git history for their source commits again.
+    const refusedBy = async (version) => {
+      if (version === "1.1.0") return cli(["--archive", archiveOf(version), "--out", out]);
+      const record = CARRIED.find((item) => item.version === version);
+      try {
+        buildMinimal({ members: readArchive(readFileSync(archiveOf(version))), source: { version, tag: null, commit: record.sourceCommit, archiveSha256: record.sha256, archiveFile: record.file } });
+      } catch (error) {
+        if (error instanceof Refusal) return { code: error.code, stderr: error.message };
+        throw error;
+      }
+      return { code: 0, stderr: "" };
+    };
     for (const [version, patterns] of Object.entries(expected)) {
-      const result = await cli(["--archive", archiveOf(version), "--out", out]);
+      const result = await refusedBy(version);
       expect(result.code, `${version}: ${result.stderr}`).toBe(3);
       for (const pattern of patterns) expect(result.stderr, version).toMatch(pattern);
       // The profile is checked before the exclusion audit, so the refusal names what the archive lacks.
@@ -808,6 +823,7 @@ describe("git fixtures: repositories that borrow this one's objects", () => {
   const blobs = new Map();
   const tree = (files) => {
     const rows = Object.entries(files).map(([name, value]) => {
+      if (value?.symlink !== undefined) return `120000 blob ${git(["hash-object", "-w", "--stdin"], value.symlink)}\t${name}`;
       if (typeof value === "string" || Buffer.isBuffer(value)) {
         if (!blobs.has(value)) blobs.set(value, git(["hash-object", "-w", "--stdin"], value));
         return `100644 blob ${blobs.get(value)}\t${name}`;
@@ -856,6 +872,9 @@ describe("git fixtures: repositories that borrow this one's objects", () => {
     tagged("v9.9.9-test", tagFiles({ pkg: JSON.stringify({ name: "@zodiacs/engine", version: "9.9.9" }) }));
     tagged("v3.0.0-bad-receipt", tagFiles({ receipt: `${"0".repeat(64)}  ${RECORD.file}\n` }));
     tagged("v3.0.0-crlf-receipt", tagFiles({ receipt: `${RECORD.sha256}  ${RECORD.file}\r\n` }));
+    // The right bytes under the wrong mode: a symbolic link whose target text is the receipt, or the registry.
+    tagged("v3.0.0-symlink-receipt", tagFiles({ receipt: { symlink: receiptOf(RECORD) } }));
+    tagged("v3.0.0-symlink-registry", tagFiles({ registryText: { symlink: registry } }));
     // A version that is a path: its package.json and its entry agree on it.
     const escape = "3.0.0/../../escape";
     tagged("v3.0.0-escape", tagFiles({
@@ -1004,6 +1023,46 @@ describe("git fixtures: repositories that borrow this one's objects", () => {
     for (const checkout of [empty, bare]) expect(sourceFromTag("v3.0.0", { repo, checkout }).commit, checkout).toBe(RECORD.sourceCommit);
   }, TIMEOUT);
 
+  it("[P2] refuses a HEAD that names a missing commit, on a branch or detached, and skips only an unborn one", () => {
+    const lost = "1234567890abcdef1234567890abcdef12345678";
+    const damaged = (name, write) => {
+      const directory = join(temp, name);
+      mkdirSync(directory);
+      gitIn(directory, ["-c", "init.defaultBranch=main", "init", "-q"]);
+      write(join(directory, ".git"));
+      return directory;
+    };
+    const branch = damaged("damaged-branch", (dir) => writeFileSync(join(dir, "refs", "heads", "main"), `${lost}\n`));
+    const detached = damaged("damaged-detached", (dir) => writeFileSync(join(dir, "HEAD"), `${lost}\n`));
+    expect(() => sourceFromTag("v3.0.0", { repo, checkout: branch })).toThrow(/HEAD of .* \(refs\/heads\/main\) names no commit this repository can read/u);
+    expect(() => sourceFromTag("v3.0.0", { repo, checkout: detached })).toThrow(/HEAD of .* \(detached\) names no commit this repository can read/u);
+    expect(sourceFromTag("v3.0.0", { repo, checkout: empty }).commit).toBe(RECORD.sourceCommit);
+  }, TIMEOUT);
+
+  it("[P2] refuses a tag whose receipt or registry is a symbolic link in its tree, though the link's text is the right bytes", () => {
+    expect(() => sourceFromTag("v3.0.0-symlink-receipt", { repo, checkout: repo }))
+      .toThrow(/artifacts\/zodiacs-engine-3\.0\.0\.sha256 at v3\.0\.0-symlink-receipt \([0-9a-f]{40}\) is not a regular file \(mode 120000, blob\)/u);
+    expect(() => sourceFromTag("v3.0.0-symlink-registry", { repo, checkout: repo }))
+      .toThrow(/artifacts\/archives\.json at v3\.0\.0-symlink-registry \([0-9a-f]{40}\) is not a regular file \(mode 120000, blob\)/u);
+  }, TIMEOUT);
+
+  it("[P2] refuses an archive whose committed record gives another file count, or none", async () => {
+    const counts = join(temp, "counts-repo");
+    mkdirSync(counts);
+    gitIn(counts, ["-c", "init.defaultBranch=main", "init", "-q"]);
+    const common = resolve(ROOT, gitIn(ROOT, ["rev-parse", "--git-common-dir"]).toString("utf8").trim());
+    writeFileSync(join(counts, ".git", "objects", "info", "alternates"), `${join(common, "objects")}\n${join(repo, ".git", "objects")}\n`);
+    for (const [files, shown] of [[106, "106"], [undefined, "undefined"], ["107", '"107"']]) {
+      const head3 = commit({ artifacts: { "archives.json": registryWith((archives) => (entry3(archives).files = files)) } });
+      gitIn(counts, ["update-ref", "refs/heads/main", head3]);
+      const result = await cli(["--archive", ARCHIVE, "--out", join(temp, "counts-out")], { root: counts });
+      expect(result.code, shown).toBe(1);
+      expect(result.stderr).toContain(`artifacts/archives.json records ${shown} files for zodiacs-engine-3.0.0.tgz, which holds 107`);
+    }
+    expect(existsSync(join(temp, "counts-out"))).toBe(false);
+    expect(RECORD.files).toBe(107);
+  }, TIMEOUT);
+
   it("[P3] refuses a tag that carries a version HEAD records only as withdrawn", () => {
     const atHead = JSON.parse(registry.toString("utf8")).archives.filter((item) => item.version === "1.1.0-rc.8");
     expect(atHead.length).toBeGreaterThan(0);
@@ -1074,8 +1133,8 @@ describe("review findings of 8363d4b7", () => {
     it("refuses replaced member digests and sizes, a replaced tarball digest or size, and a tarball that was changed", async () => {
       expect(problems(({ manifest }) => (entryOf(manifest, "package/dist/chunk-RMBWKZI2.js").sha256 = "a".repeat(64)))).toMatch(/package\/dist\/chunk-RMBWKZI2\.js has SHA-256 [0-9a-f]{64}, and the manifest says a{64}/u);
       expect(problems(({ manifest }) => (entryOf(manifest, "package/NOTICE").bytes += 1))).toMatch(/package\/NOTICE is \d+ bytes, and the manifest says \d+/u);
-      expect(problems(({ manifest }) => (manifest.tarball.sha256 = "b".repeat(64)))).toMatch(/the tarball's SHA-256 is [0-9a-f]{64}, and the manifest says b{64}/u);
-      expect(problems(({ manifest }) => (manifest.tarball.bytes += 1))).toMatch(/the tarball is \d+ bytes, and the manifest says \d+/u);
+      expect(problems(({ manifest }) => (manifest.tarball.sha256 = "b".repeat(64)))).toMatch(/names a tarball of \d+ bytes with SHA-256 b{64}, not the reviewed build/u);
+      expect(problems(({ manifest }) => (manifest.tarball.bytes += 1))).toMatch(/names a tarball of \d+ bytes with SHA-256 [0-9a-f]{64}, not the reviewed build/u);
       expect(problems((pair) => (pair.tarball[pair.tarball.length >> 1] ^= 1))).toMatch(/the tarball's SHA-256 is/u);
       expect(problems((pair) => (pair.tarball = null))).toMatch(/cannot read the tarball/u);
       const exitCode = (await cli(["--verify", copy(({ manifest }) => (entryOf(manifest, "package/LICENSE").sha256 = "c".repeat(64)))])).code;
@@ -1098,7 +1157,7 @@ describe("review findings of 8363d4b7", () => {
         pair.manifest.tarball.sha256 = sha256(pair.tarball);
       });
       // A grown tarball is not the reviewed build: refused on its digest, before it is unpacked (review of 6d410b96).
-      expect(grown).toMatch(/the tarball \(SHA-256 [0-9a-f]{64}\) is not the reviewed build of that archive/u);
+      expect(grown).toMatch(/not the reviewed build of that archive/u);
       expect(grown).not.toMatch(/holds members|does not unpack/u);
       expect(problems((pair) => (pair.text = `${JSON.stringify(pair.manifest)}\n`))).toMatch(/not in its canonical form/u);
       expect(problems((pair) => (pair.text = "{"))).toMatch(/is not JSON/u);
@@ -1167,7 +1226,7 @@ describe("review findings of 8363d4b7", () => {
   it("[P2] reports the audited data inventory in the manifest, bound to the bytes, and validates it strictly", () => {
     const { dataInventory } = built.manifest;
     expect(dataInventory.retained.map((item) => item.id)).toEqual([
-      "delta-t-table", "time-scale-tables", "iau-2000b-nutation", "tzdb-2026f-zone-histories", "tzdb-2026f-later-transitions", "host-zone-probes",
+      "delta-t-table", "time-scale-tables", "iau-2000b-nutation", "iers-equinox-complementary-terms", "tzdb-2026f-zone-histories", "tzdb-2026f-later-transitions", "host-zone-probes",
       "gregorian-adoption", "essential-dignities", "hellenistic-timing-tables", "planetary-day-rulers", "sky-constants"
     ]);
     expect(dataInventory.omitted.map((item) => item.id)).toEqual(["de440-pack", "minor-body-tables", "ayanamsa-star-values", "vedic-dasha-periods", "jpl-near-sun-rule"]);
@@ -1185,7 +1244,7 @@ describe("review findings of 8363d4b7", () => {
     expect(holds("package/dist/chunk-LTALVVC6.js", "finals2000A.all")).toBe(true);
     expect(holds("package/dist/chunk-CV53HA7R.js", "-172064161,")).toBe(true);
     expect(holds("package/dist/chunk-ETZONQFT.js", "var GREGORIAN_ADOPTION =")).toBe(true);
-    expect(SHARDS.every((suffix) => dataInventory.retained[3].files.includes(`package/dist/tzdb-2026f-${suffix}.js`))).toBe(true);
+    expect(SHARDS.every((suffix) => dataInventory.retained.find((item) => item.id === "tzdb-2026f-zone-histories").files.includes(`package/dist/tzdb-2026f-${suffix}.js`))).toBe(true);
     expect(holds("package/dist/de440-pack.js", "Wk9ERVBI") && holds("package/dist/minor-bodies.js", "// src/minor-bodies/pack-data.ts")).toBe(true);
     expect(STAR_RIGHT_ASCENSIONS.every((value) => holds("package/dist/chunk-ID5EAAFY.js", value))).toBe(true);
     expect(["package/dist/calc.js", "package/dist/chunk-VPDIH5FF.js", "package/dist/minor-bodies.js"].every((path) => holds(path, "695700"))).toBe(true);
@@ -1295,7 +1354,7 @@ describe("review findings of 48e39ffa", () => {
     manifest.tarball.sha256 = sha256(repacked);
     expect(manifestProblems(manifest)).toEqual([]);
     const problems = verifyBundle(deliver(manifest, repacked));
-    expect(problems).toEqual([`the tarball (SHA-256 ${sha256(repacked)}) is not the reviewed build of that archive, ${GOLDEN_TARBALL_SHA256}: its generated files or its upstream files differ`]);
+    expect(problems).toEqual([`the manifest names a tarball of ${repacked.length} bytes with SHA-256 ${sha256(repacked)}, not the reviewed build of that archive, ${GOLDEN_TARBALL_BYTES} bytes with SHA-256 ${GOLDEN_TARBALL_SHA256}`]);
     // And the build itself refuses to produce anything but the reviewed tarball: here another archive name changes the preambles.
     expect(() => buildMinimal({ members: upstream, source: { ...source, archiveFile: "renamed.tgz" } }))
       .toThrow(new RegExp(`the package built from renamed\\.tgz \\(SHA-256 [0-9a-f]{64}\\) is not the reviewed build, ${GOLDEN_TARBALL_SHA256}`, "u"));
@@ -1434,17 +1493,20 @@ describe("review findings of 6d410b96", () => {
   });
 
   it("[P2] refuses a delivery that is not the reviewed build before decompressing it, and an unaudited one before reading it", () => {
-    // Bytes that are not gzip at all, under a manifest rewritten to match them: refused on the digest, never inflated.
+    // Bytes that are not gzip at all, under a manifest rewritten to match them: refused from the manifest, never read.
     const junk = Buffer.from("not gzip, and never inflated\n");
     const rewritten = structuredClone(pair.manifest);
     rewritten.tarball.bytes = junk.length;
     rewritten.tarball.sha256 = sha256(junk);
-    expect(verifyBundle(deliver(rewritten, junk))).toEqual([
-      `the tarball (SHA-256 ${sha256(junk)}) is not the reviewed build of that archive, ${GOLDEN_TARBALL_SHA256}: its generated files or its upstream files differ`
+    expect(verifyBundle(deliver(rewritten, junk))).toEqual([`the manifest names a tarball of ${junk.length} bytes with SHA-256 ${sha256(junk)}, not the reviewed build of that archive, ${GOLDEN_TARBALL_BYTES} bytes with SHA-256 ${GOLDEN_TARBALL_SHA256}`]);
+    // Junk of the reviewed size under the reviewed manifest: refused on its digest, never inflated.
+    const sized = Buffer.alloc(GOLDEN_TARBALL_BYTES, 0x6e);
+    expect(verifyBundle(deliver(pair.manifest, sized))).toEqual([
+      `the tarball's SHA-256 is ${sha256(sized)}, not the reviewed build's ${GOLDEN_TARBALL_SHA256} that the manifest names: its generated files or its upstream files differ`
     ]);
-    // A size other than the manifest's is refused from the file's size alone.
+    // A size other than the reviewed build's is refused from the file's size alone.
     expect(verifyBundle(deliver(pair.manifest, Buffer.concat([pair.tarball, Buffer.alloc(512)])))).toEqual([
-      `the tarball is ${pair.tarball.length + 512} bytes, and the manifest says ${pair.tarball.length}`
+      `the tarball is ${pair.tarball.length + 512} bytes, not the ${GOLDEN_TARBALL_BYTES} of the reviewed build the manifest names; it is not read`
     ]);
     // A source archive with no audit: refused before the tarball, which is not even there, is looked for.
     const unaudited = structuredClone(pair.manifest);
@@ -1517,4 +1579,100 @@ describe("review findings of 6d410b96", () => {
     expect(child.stderr).not.toMatch(/\n\s+at /u);
     expect(readFileSync(file, "utf8")).toBe("a file, not a directory\n");
   }, TIMEOUT);
+});
+
+describe("review findings of 6a53cb01", () => {
+  let pair;
+  beforeAll(async () => {
+    const out = join(temp, "review4", "good");
+    expect((await cli(["--archive", ARCHIVE, "--out", out])).code).toBe(0);
+    pair = { manifest: JSON.parse(readFileSync(join(out, "MANIFEST.json"), "utf8")), tarball: readFileSync(join(out, built.tarballName)) };
+  }, TIMEOUT);
+  let copies = 0;
+  const directoryFor = () => {
+    const directory = join(temp, "review4", `copy-${(copies += 1)}`);
+    mkdirSync(directory, { recursive: true });
+    return directory;
+  };
+
+  it("[P2] bounds what --verify reads: a manifest over its limit, and a tarball of any size but the reviewed build's, are refused unread", () => {
+    expect(REVIEWED_ARCHIVES[RECORD.sha256].expectedTarballBytes).toBe(GOLDEN_TARBALL_BYTES);
+    // A manifest of more than a mebibyte (sparse), never read or parsed.
+    const big = join(directoryFor(), "MANIFEST.json");
+    writeFileSync(big, "");
+    truncateSync(big, MANIFEST_LIMIT + 1);
+    expect(verifyBundle(big)).toEqual([`the manifest ${big} is ${MANIFEST_LIMIT + 1} bytes, over the ${MANIFEST_LIMIT} bytes a manifest may have; it is not read`]);
+    // A pair that agrees on 5 GiB: the manifest is refused for not naming the reviewed build, before the file is looked at.
+    const huge = 5 * 2 ** 30;
+    const agreeing = structuredClone(pair.manifest);
+    agreeing.tarball.bytes = huge;
+    const directory = directoryFor();
+    writeFileSync(join(directory, "MANIFEST.json"), `${JSON.stringify(agreeing, null, 2)}\n`);
+    writeFileSync(join(directory, built.tarballName), "");
+    truncateSync(join(directory, built.tarballName), huge);
+    expect(verifyBundle(join(directory, "MANIFEST.json"))).toEqual([
+      `the manifest names a tarball of ${huge} bytes with SHA-256 ${GOLDEN_TARBALL_SHA256}, not the reviewed build of that archive, ${GOLDEN_TARBALL_BYTES} bytes with SHA-256 ${GOLDEN_TARBALL_SHA256}`
+    ]);
+    // The reviewed manifest beside a 5 GiB file (past what readFileSync can load): refused from its size, never read.
+    writeFileSync(join(directory, "MANIFEST.json"), `${JSON.stringify(pair.manifest, null, 2)}\n`);
+    expect(verifyBundle(join(directory, "MANIFEST.json"))).toEqual([`the tarball is ${huge} bytes, not the ${GOLDEN_TARBALL_BYTES} of the reviewed build the manifest names; it is not read`]);
+  });
+
+  it("[P2] reports the IERS table 5.2e terms the nutation chunk keeps beside the NOVAS series, checked against the chunk", () => {
+    const iers = built.manifest.dataInventory.retained.find((item) => item.id === "iers-equinox-complementary-terms");
+    expect(iers).toMatchObject({ status: "retained", files: ["package/dist/chunk-CV53HA7R.js"] });
+    expect(iers.scope).toMatch(/2640\.96 microarcseconds sin\(Omega\) and 63\.52 microarcseconds sin\(2 Omega\)/u);
+    expect(iers.licence).toContain("IERS Conventions (2010), table 5.2e");
+    for (const term of ["264096e-8 * Math.sin(om)", "6352e-8 * Math.sin(2 * om)"]) expect(text(minimal, "dist/chunk-CV53HA7R.js"), term).toContain(term);
+    const micro = String.fromCharCode(0xb5);
+    expect(text(upstream, "LICENSING.md")).toContain(`2640.96 ${micro}as sin`);
+    expect(text(upstream, "LICENSING.md")).toContain("table 5.2e, publish them");
+    const without = withMember(upstream, "dist/chunk-CV53HA7R.js", text(upstream, "dist/chunk-CV53HA7R.js").replace("6352e-8 * Math.sin(2 * om)", "0 * Math.sin(2 * om)"));
+    expect(() => buildMinimal({ members: without, source, reviewedArchives: auditedFor(without) }))
+      .toThrow(/chunk-CV53HA7R\.js should hold the retained dataset iers-equinox-complementary-terms \("6352e-8 \* Math\.sin\(2 \* om\)"\)/u);
+  });
+
+  it("[P3] reports Yogini with the other two dasha systems left out with dist/vedic.js", () => {
+    const dashas = built.manifest.dataInventory.omitted.find((item) => item.id === "vedic-dasha-periods");
+    expect(dashas.dataset).toBe("Vimshottari, Ashtottari and Yogini dasha periods");
+    expect(dashas.scope).toContain("(VIMSHOTTARI_YEARS, ASHTOTTARI_YEARS, YOGINIS)");
+    expect(text(upstream, "dist/vedic.js")).toContain("var YOGINIS =");
+    const without = withMember(upstream, "dist/vedic.js", text(upstream, "dist/vedic.js").replace("var YOGINIS =", "var YOGINIS_RENAMED ="));
+    expect(() => buildMinimal({ members: without, source })).toThrow(/vedic\.js of the archive should hold the excluded dataset vedic-dasha-periods \("var YOGINIS ="\)/u);
+  });
+
+  it("[P3] keeps --out out of a checkout whose name ends in a backslash, by path components", () => {
+    const bs = String.fromCharCode(92);
+    const parent = join(temp, "review4", "checkouts");
+    const root = join(parent, process.platform === "win32" ? "ck" : `ck${bs}`);
+    mkdirSync(root, { recursive: true });
+    for (const inside of [root, join(root, "out"), join(root, "a", "b")]) {
+      expect(() => outputDirectory(inside, { root }), inside).toThrow(/is inside the checkout/u);
+    }
+    for (const outside of [join(parent, "ck2"), join(parent, `..ck`), parent]) expect(outputDirectory(outside, { root }), outside).toBe(outside);
+    if (process.platform !== "win32") expect(outputDirectory(join(parent, "ck", "out"), { root })).toBe(join(parent, "ck", "out"));
+  });
+
+  it("[P3] uses an existing output directory as it is, never calling mkdir on it, as on a volume root", async () => {
+    const calls = [];
+    const refusing = (path) => {
+      calls.push(path);
+      throw Object.assign(new Error("simulated: a volume root cannot be created"), { code: "EPERM" });
+    };
+    const existing = directoryFor();
+    const written = await cli(["--archive", ARCHIVE, "--out", existing], { mkdir: refusing });
+    expect(written.code, written.stderr).toBe(0);
+    expect(calls).toEqual([]);
+    expect(readFileSync(join(existing, built.tarballName)).equals(built.tarball)).toBe(true);
+    const missing = join(temp, "review4", "missing");
+    const refused = await cli(["--archive", ARCHIVE, "--out", missing], { mkdir: refusing });
+    expect(refused.code).toBe(1);
+    expect(refused.stderr).toContain(`cannot create the output directory ${missing} (EPERM)`);
+    expect(calls).toEqual([missing]);
+    const file = join(temp, "review4", "a-file");
+    writeFileSync(file, "not a directory\n");
+    const notDirectory = await cli(["--archive", ARCHIVE, "--out", file]);
+    expect(notDirectory.code).toBe(1);
+    expect(notDirectory.stderr).toContain(`the output directory ${file} is not a directory`);
+  });
 });
