@@ -34,7 +34,7 @@
 // A regression test of the packager's output, not accuracy evidence: the
 // parity checks hold the package to the archive it was cut from.
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, existsSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, truncateSync, unlinkSync, writeFileSync } from "node:fs";
+import { closeSync, cpSync, existsSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, truncateSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, delimiter, dirname, join, posix, resolve, sep, win32 } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -664,7 +664,7 @@ const results = {
   },
   before, local: geo.resolveLocalToUtc(LOCAL_DATE, LOCAL_TIME, LOCAL_ZONE),
   sky: sky.skyEventsOn("Sun", SKY_POINT, SKY_DATE),
-  profection: timing.annualProfection("aries", 30), basis: time.timeBasis(Date.UTC(2000, 0, 1, 12)), deltaT: deltat.deltaT(0)
+  profection: timing.annualProfection("aries", 30), basis: time.timeBasis(Date.parse(birth.utc)), deltaT: deltat.deltaT(0)
 };
 out.digest = createHash("sha256").update(JSON.stringify(results)).digest("hex");
 out.summary = {
@@ -2599,5 +2599,30 @@ describe("review findings of 113e7b76", () => {
       const nearest = Math.min(...frameLines.map((frame) => Math.abs(frame - literal)));
       expect(nearest, `literal on line ${literal} is too close to an assertion or fixture write`).toBeGreaterThan(15);
     }
+    const numericInstants = lines
+      .map((line, index) => ({ line, number: index + 1 }))
+      .filter(({ line }) => /Date\.UTC\s*\(\s*2000\b/u.test(line))
+      .map(({ number }) => number);
+    expect(numericInstants).toEqual([]);
+  });
+
+  it("refuses and rolls back when closing an output descriptor reports a delayed write error", async () => {
+    const out = join(temp, "review14", "close-eio");
+    mkdirSync(out, { recursive: true });
+    let manifestFd = null;
+    const observing = (fd, bytes, path) => {
+      writeFileSync(fd, bytes);
+      if (basename(path) === "MANIFEST.json") manifestFd = fd;
+    };
+    const failingClose = (fd) => {
+      closeSync(fd);
+      if (fd === manifestFd) throw Object.assign(new Error("simulated delayed write error"), { code: "EIO" });
+    };
+    const result = await cli(["--archive", ARCHIVE, "--out", out], { writeTo: observing, close: failingClose });
+    expect(result.code).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toContain("EIO");
+    expect(existsSync(join(out, built.tarballName))).toBe(false);
+    expect(existsSync(join(out, "MANIFEST.json"))).toBe(false);
   });
 });
