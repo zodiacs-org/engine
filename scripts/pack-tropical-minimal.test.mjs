@@ -91,8 +91,8 @@ const archiveOf = (version) => at(`artifacts/${CARRIED.find((entry) => entry.ver
 /** The golden package of 3.0.0: the SHA-256 and size of its tarball, the same on every host and supported Node. */
 const GOLDEN_TARBALL_SHA256 = "5fa9d62b2f330aac22f6942ee3256fe5e78e6973766f3af3d5e805524e981cbe";
 const GOLDEN_TARBALL_BYTES = 901_208;
-/** And of its detached manifest, which carries the data inventory (from the review of 8363d4b7; the timing tables from that of 48e39ffa; the day rulers, the dasha periods and the later transitions from that of 6d410b96; the IERS terms and Yogini from that of 6a53cb01; the IAU 2006 polynomials from that of 0eda1c1c; the Delta T band, sidereal time and the declaration files from that of 1808e65d). */
-const GOLDEN_MANIFEST_SHA256 = "6c26ff270d8c85eb80557a893d1597c4e5f8fcfbbd793d63421f9ad606f0918c";
+/** And of its detached manifest, which carries the data inventory (from the review of 8363d4b7; the timing tables from that of 48e39ffa; the day rulers, the dasha periods and the later transitions from that of 6d410b96; the IERS terms and Yogini from that of 6a53cb01; the IAU 2006 polynomials from that of 0eda1c1c; the Delta T band, sidereal time and the declaration files from that of 1808e65d; the lunar elements and formal errors from that of a524961b). */
+const GOLDEN_MANIFEST_SHA256 = "92c522a8c1aa29aa0bf52864b992463c01ada6abe5258767a08abfa5318fab42";
 
 /** The audit's 3.0.0 inventory (ZOD-456): 14 entry pairs, the four lite parts, 24 of the 26 chunks, ten shared declarations and 16 shards. */
 const ENTRY_FILES = ["index", "conventions", "core", "crossings", "deltat", "geo", "houses-extra", "lite", "receipt", "sky", "techniques", "time", "timing", "window"];
@@ -590,6 +590,7 @@ describe("a consumer of the package, offline", () => {
       const modules = join(directory, "node_modules");
       unpackInto(files, join(modules, ...name.split("/")));
       cpSync(astronomy, join(modules, "astronomy-engine"), { recursive: true, filter: (path) => !basename(path).startsWith("._") });
+      // The probes print no birth input (AGENTS.md): a SHA-256 of all their results, and fields that hold none.
       const shared = `
 const NAME = ${JSON.stringify(name)};
 const KEPT = ${JSON.stringify(SUBPATHS)};
@@ -597,7 +598,8 @@ const OMITTED = ${JSON.stringify(OMITTED_SUBPATHS)};
 const shape = (module) => Object.keys(module).sort().map((key) => [key, typeof module[key]]);
 const birth = { utc: "2000-01-01T12:00:00Z", latitude: 51.5, longitude: -0.1, houseSystem: "placidus" };
 `;
-      writeFileSync(join(directory, "esm.mjs"), `${shared}
+      writeFileSync(join(directory, "esm.mjs"), `import { createHash } from "node:crypto";
+${shared}
 const load = (subpath) => import(NAME + subpath);
 const out = { shapes: {}, omitted: {} };
 for (const subpath of KEPT) out.shapes[subpath || "."] = shape(await load(subpath));
@@ -620,7 +622,7 @@ try {
   before = error.name;
 }
 await geo.prepareLocalTime("1950-06-15", "Europe/London");
-out.results = {
+const results = {
   chart, core: core.natalChart(birth), moonLon: body("Moon").lon, angles: chart.angles, points: root.chartPoints(chart),
   receipt: receipt.serializeNatalEnvelope(receipt.createNatalEnvelope(chart, { reference: "supplied-instant" })),
   lite: {
@@ -632,6 +634,12 @@ out.results = {
   before, local: geo.resolveLocalToUtc("1950-06-15", "12:00", "Europe/London"),
   sky: sky.skyEventsOn("Sun", { latitude: 51.5, longitude: -0.1 }, "2000-01-01"),
   profection: timing.annualProfection("aries", 30), basis: time.timeBasis(Date.UTC(2000, 0, 1, 12)), deltaT: deltat.deltaT(0)
+};
+out.digest = createHash("sha256").update(JSON.stringify(results)).digest("hex");
+out.summary = {
+  before, offsetMinutes: results.local.offsetMinutes, zoneSource: results.local.zone.source, engineVersion: chart.engineVersion,
+  liteKeys: Object.keys(results.lite), receiptBytes: results.receipt.length, finite: [results.moonLon, chart.angles.asc, chart.angles.mc].every(Number.isFinite),
+  sunSign: body("Sun").sign, houseSystem: chart.houses.system, deltaTModel: chart.deltaT.model
 };
 console.log(JSON.stringify(out));
 `);
@@ -647,11 +655,10 @@ for (const subpath of OMITTED) {
   }
 }
 const lite = require(NAME + "/lite");
-out.results = {
-  chart: require(NAME).natalChart(birth),
-  lite: [lite.declinationOf(10, 0, 23.44), lite.dignitiesFor("Venus", "taurus"), lite.sectReading({ convention: "altitude", sunAltitude: 10, sunLon: 100 }).sect,
-    lite.compositeMidpoints([{ body: "Sun", lon: 10 }], [{ body: "Sun", lon: 50 }])[0].lon]
-};
+const chart = require(NAME).natalChart(birth);
+out.lite = [lite.declinationOf(10, 0, 23.44), lite.dignitiesFor("Venus", "taurus"), lite.sectReading({ convention: "altitude", sunAltitude: 10, sunLon: 100 }).sect,
+  lite.compositeMidpoints([{ body: "Sun", lon: 10 }], [{ body: "Sun", lon: 50 }])[0].lon];
+out.digest = require("node:crypto").createHash("sha256").update(JSON.stringify({ chart, lite: out.lite })).digest("hex");
 console.log(JSON.stringify(out));
 `);
     }
@@ -695,12 +702,16 @@ export const used = [chart, ${SUBPATHS.slice(1).map((_, index) => `entry${index}
       expect(mine.shapes[subpath], `${subpath} exports what the full archive's exports`).toEqual(full.shapes[subpath]);
       expect(mine.shapes[subpath].length, subpath).toBeGreaterThan(0);
     }
-    expect(JSON.stringify(mine.results) === JSON.stringify(full.results), "the chart, its points, the receipt, the four lite parts, the local time, the sky, timing, time and Delta T are the full archive's").toBe(true);
-    expect(mine.results).toMatchObject({ before: "ZoneHistoryNotLoadedError", local: { utc: "1950-06-15T11:00:00.000Z", offsetMinutes: 60, zone: { source: "tzdb" } } });
-    expect(mine.results.chart.engineVersion).toBe("3.0.0");
-    expect(Object.keys(mine.results.lite)).toEqual(["declination", "sect", "composite", "dignities"]);
-    expect(Number.isFinite(mine.results.moonLon) && Number.isFinite(mine.results.angles.asc) && Number.isFinite(mine.results.angles.mc)).toBe(true);
-    expect(mine.results.receipt.length).toBeGreaterThan(1000);
+    expect(mine.digest, "the chart, its points, the receipt, the four lite parts, the local time, the sky, timing, time and Delta T are the full archive's").toBe(full.digest);
+    expect(mine.digest).toMatch(/^[0-9a-f]{64}$/u);
+    expect(mine.summary).toEqual(full.summary);
+    expect(mine.summary).toMatchObject({
+      before: "ZoneHistoryNotLoadedError", offsetMinutes: 60, zoneSource: "tzdb", engineVersion: "3.0.0", finite: true, houseSystem: "placidus",
+      liteKeys: ["declination", "sect", "composite", "dignities"]
+    });
+    expect(mine.summary.receiptBytes).toBeGreaterThan(1000);
+    // Nothing of the birth input reaches stdout.
+    expect(JSON.stringify(mine)).not.toMatch(/2000-01-01T12|51\.5|1950-06-15|"input"/u);
     expectOmitted(mine.omitted);
     expect(Object.values(full.omitted).every((outcome) => outcome === "loaded")).toBe(true);
   }, TIMEOUT);
@@ -710,8 +721,9 @@ export const used = [chart, ${SUBPATHS.slice(1).map((_, index) => `entry${index}
     const full = child(baseline, "cjs.cjs");
     expect(mine.shapes).toEqual(full.shapes);
     expect(Object.keys(mine.shapes)).toEqual(SUBPATHS.map((subpath) => subpath || "."));
-    expect(JSON.stringify(mine.results) === JSON.stringify(full.results)).toBe(true);
-    expect(mine.results.lite).toEqual([expect.any(Number), ["domicile"], "day", 30]);
+    expect(mine.digest).toBe(full.digest);
+    expect(mine.lite).toEqual([expect.any(Number), ["domicile"], "day", 30]);
+    expect(JSON.stringify(mine)).not.toMatch(/2000-01-01T12|51\.5|"input"/u);
     expectOmitted(mine.omitted);
   }, TIMEOUT);
 
@@ -1104,6 +1116,38 @@ describe("git fixtures: repositories that borrow this one's objects", () => {
     expect(() => buildMinimal({ members: upstream, source: { ...source, tag: "v3.0.0", tagCommit: "f".repeat(40) } })).toThrow(/peels to f{40}, not the commit/u);
   }, TIMEOUT);
 
+  it("[P2] takes --tag only from the exact ref refs/tags/<tag>: a branch spelled refs/tags/v3.0.0 is no tag", async () => {
+    const branchOnly = join(temp, "branch-only-repo");
+    mkdirSync(branchOnly);
+    gitIn(branchOnly, ["-c", "init.defaultBranch=main", "init", "-q"]);
+    const common = resolve(ROOT, gitIn(ROOT, ["rev-parse", "--git-common-dir"]).toString("utf8").trim());
+    writeFileSync(join(branchOnly, ".git", "objects", "info", "alternates"), `${join(common, "objects")}\n`);
+    const audited = REVIEWED_ARCHIVES[RECORD.sha256].expectedTagCommit;
+    gitIn(branchOnly, ["update-ref", "refs/heads/refs/tags/v3.0.0", audited]);
+    // Plain rev-parse would take the branch for the tag; the check does not.
+    expect(gitIn(branchOnly, ["rev-parse", "--verify", "--quiet", "refs/tags/v3.0.0^{commit}"]).toString("utf8").trim()).toBe(audited);
+    expect(() => sourceFromTag("v3.0.0", { repo: branchOnly, checkout: empty })).toThrow(/no tag v3\.0\.0 that names a commit/u);
+    const result = await cli(["--tag", "v3.0.0", "--out", join(temp, "branch-only-out")], { root: branchOnly });
+    expect(result.code).toBe(1);
+    expect(existsSync(join(temp, "branch-only-out"))).toBe(false);
+  }, TIMEOUT);
+
+  it("[P2] skips a node_modules/.bin reached through an alias, by where the PATH entry and the executable resolve", () => {
+    const external = join(temp, "external-tools", "node_modules", ".bin");
+    mkdirSync(external, { recursive: true });
+    writeFileSync(join(external, "git"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    const alias = join(temp, "alias-bin");
+    symlinkSync(external, alias, "dir");
+    const linked = join(temp, "linked-git");
+    mkdirSync(linked);
+    symlinkSync(join(external, "git"), join(linked, "git"));
+    const found = gitExecutable({ path: [alias, linked, process.env.PATH].join(delimiter), checkout: join(temp, "no-checkout") });
+    expect(found.git.startsWith(alias)).toBe(false);
+    expect(found.git.startsWith(linked)).toBe(false);
+    expect(found.path.split(delimiter)).not.toContain(alias);
+    expect(() => gitExecutable({ path: [alias, linked].join(delimiter), checkout: join(temp, "no-checkout") })).toThrow(/no git was found on PATH/u);
+  });
+
   it("[P2] reads the working artifacts/archives.json bounded and without blocking: a FIFO or an oversized one is refused", async () => {
     const working = join(repo, "artifacts", "archives.json");
     try {
@@ -1313,7 +1357,7 @@ describe("review findings of 8363d4b7", () => {
     const { dataInventory } = built.manifest;
     expect(dataInventory.retained.map((item) => item.id)).toEqual([
       "delta-t-table", "delta-t-uncertainty", "time-scale-tables", "iau-2000b-nutation", "iau-2006-precession", "iau-2006-mean-obliquity", "iers-equinox-complementary-terms",
-      "earth-rotation-sidereal-time", "tzdb-2026f-zone-histories", "tzdb-2026f-later-transitions", "host-zone-probes",
+      "earth-rotation-sidereal-time", "lunar-mean-elements", "tzdb-2026f-zone-histories", "tzdb-2026f-later-transitions", "host-zone-probes",
       "gregorian-adoption", "essential-dignities", "hellenistic-timing-tables", "planetary-day-rulers", "sky-constants"
     ]);
     expect(dataInventory.omitted.map((item) => item.id)).toEqual(["de440-pack", "minor-body-tables", "ayanamsa-star-values", "vedic-dasha-periods", "jpl-near-sun-rule"]);
@@ -1870,7 +1914,8 @@ describe("review findings of 1808e65d", () => {
     const band = retained.find((item) => item.id === "delta-t-uncertainty");
     expect(band).toMatchObject({ status: "retained", files: ["package/dist/chunk-BHJXUY67.js"] });
     expect(text(minimal, "dist/chunk-BHJXUY67.js")).toContain("var SIG = [");
-    expect(readFileSync(at("src/deltat.ts"), "utf8")).toContain("// \u03c3 before 1956 in seconds");
+    const recorded = execFileSync("git", ["-C", ROOT, "show", `${RECORD.sourceCommit}:src/deltat.ts`]).toString("utf8");
+    expect(recorded).toContain("// \u03c3 before 1956 in seconds");
     const sidereal = retained.find((item) => item.id === "earth-rotation-sidereal-time");
     expect(sidereal).toMatchObject({ status: "retained", files: ["package/dist/chunk-U2TDDX6E.js"] });
     for (const value of ["0.779057273264 + 0.00273781191135448 * time.ut", "4612.156534"]) expect(text(minimal, "dist/chunk-U2TDDX6E.js"), value).toContain(value);
@@ -1884,5 +1929,28 @@ describe("review findings of 1808e65d", () => {
       .toThrow(/package\/dist\/sky\.d\.ts should hold the retained dataset sky-constants \("Moon: 1737\.4;"\)/u);
     const noSig = withMember(upstream, "dist/chunk-BHJXUY67.js", text(upstream, "dist/chunk-BHJXUY67.js").replace("var SIG = [", "var SIGMA = ["));
     expect(() => buildMinimal({ members: noSig, source, reviewedArchives: auditedFor(noSig) })).toThrow(/should hold the retained dataset delta-t-uncertainty/u);
+  });
+});
+
+describe("review findings of a524961b", () => {
+  it("[P2] reports the lunar mean elements and the IERS formal errors the package keeps, and the full rate of the Earth's rotation", () => {
+    const { retained } = built.manifest.dataInventory;
+    const lunar = retained.find((item) => item.id === "lunar-mean-elements");
+    expect(lunar).toMatchObject({ status: "retained", files: ["package/dist/chunk-U2TDDX6E.js", "package/dist/index.d.ts"] });
+    expect(lunar.scope).toMatch(/Simon et al\. 1994[\s\S]*5\.1453964[\s\S]*403503\.2419/u);
+    expect(lunar.licence).toContain("not the excluded DE440 pack");
+    for (const value of ["485868.249036 + t *", "var MEAN_LUNAR_INCLINATION = 5.1453964;", "var EARTH_MOON_GM = 403503.2419;"]) expect(text(minimal, "dist/chunk-U2TDDX6E.js"), value).toContain(value);
+    expect(text(minimal, "dist/index.d.ts")).toContain("declare const MEAN_LUNAR_INCLINATION = 5.1453964;");
+    const scales = retained.find((item) => item.id === "time-scale-tables");
+    expect(scales.scope).toMatch(/earlyError from C04's formal-error column[\s\S]*observedErrors and predictedErrors from finals2000A\.all/u);
+    for (const field of ["earlyError:", "observedErrors:", "predictedErrors:"]) expect(text(minimal, "dist/chunk-LTALVVC6.js"), field).toContain(field);
+    const rotation = retained.find((item) => item.id === "earth-rotation-sidereal-time");
+    expect(rotation.scope).toContain("1.00273781191135448 turns per day of UT1");
+    expect(text(minimal, "dist/chunk-U2TDDX6E.js")).toContain("const thet3 = time.ut % 1;");
+    // The markers bind: the formal errors renamed, or the GM changed, is refused.
+    const noErrors = withMember(upstream, "dist/chunk-LTALVVC6.js", text(upstream, "dist/chunk-LTALVVC6.js").replace("predictedErrors:", "forecastErrors:"));
+    expect(() => buildMinimal({ members: noErrors, source, reviewedArchives: auditedFor(noErrors) })).toThrow(/should hold the retained dataset time-scale-tables \("predictedErrors:"\)/u);
+    const noGm = withMember(upstream, "dist/chunk-U2TDDX6E.js", text(upstream, "dist/chunk-U2TDDX6E.js").replace("var EARTH_MOON_GM = 403503.2419;", "var EARTH_MOON_GM = 403503.24;"));
+    expect(() => buildMinimal({ members: noGm, source, reviewedArchives: auditedFor(noGm) })).toThrow(/should hold the retained dataset lunar-mean-elements/u);
   });
 });

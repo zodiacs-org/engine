@@ -345,10 +345,10 @@ export const REVIEWED_ARCHIVES = Object.freeze({
         "the band of Delta T's uncertainty before 1956 (SIG, pairs of year and seconds, linear between), built from measured indicators; before 1620 an estimate, not a calibrated 1-sigma",
         "Zodiacs.org's own band; its sources, licences and numbers are in docs/platform/evidence/deltat-2026-09-25/ of the Zodiacs site repository, as src/deltat.ts says",
         ["dist/chunk-BHJXUY67.js"], "var SIG = ["),
-      dataset("time-scale-tables", "retained", "TAI - UTC and UT1 - UTC tables",
-        "the 28 changes of the IERS leap-second list (updated 2026-07-06, expiring 2027-06-28); UT1 - UTC for 1972 derived from IERS EOP 20 C04 (eopc04.1962-now of 2026-09-28) and from 1973-01-02 from IERS finals2000A.all (Bulletin A) of 2026-09-24",
+      dataset("time-scale-tables", "retained", "TAI - UTC and UT1 - UTC tables, with their formal errors",
+        "the 28 changes of the IERS leap-second list (updated 2026-07-06, expiring 2027-06-28); UT1 - UTC for 1972 derived from IERS EOP 20 C04 (eopc04.1962-now of 2026-09-28) and from 1973-01-02 from IERS finals2000A.all (Bulletin A) of 2026-09-24; and the formal errors derived with them: earlyError from C04's formal-error column for 1972, observedErrors and predictedErrors from finals2000A.all",
         "leap-seconds.list: in the public domain, as its header states; finals2000A.all: Distribution Statement A, approved for public release; EOP 20 C04: no statement of terms or licence was found (LICENSING.md, IERS data)",
-        ["dist/chunk-LTALVVC6.js"], "// src/time-scale-data.ts"),
+        ["dist/chunk-LTALVVC6.js"], ["// src/time-scale-data.ts", "earlyError:", "observedErrors:", "predictedErrors:"]),
       dataset("iau-2000b-nutation", "retained", "IAU 2000B nutation series",
         "the 77 luni-solar terms, fundamental arguments and fixed planetary offsets, transcribed from iau2000b of NOVAS C 3.1",
         "NOVAS: a work of the US Government, not subject to copyright as its distribution states; cited in NOTICE",
@@ -367,9 +367,17 @@ export const REVIEWED_ARCHIVES = Object.freeze({
         ["dist/chunk-CV53HA7R.js", "dist/time.d.ts"],
         { "dist/chunk-CV53HA7R.js": ["264096e-8 * Math.sin(om)", "6352e-8 * Math.sin(2 * om)"], "dist/time.d.ts": ["table 5.2e, 2640.96", "and 63.52"] }),
       dataset("earth-rotation-sidereal-time", "retained", "Earth rotation angle and sidereal-time polynomial",
-        "the Earth rotation angle from UT1 (0.779057273264 + 0.00273781191135448 per day) and the IAU 2006 polynomial of sidereal time on TT (from 4612.156534 arcseconds per Julian century) behind gastHours",
+        "the Earth rotation angle from UT1 (0.779057273264 turn + 1.00273781191135448 turns per day of UT1, computed as the day's fraction plus 0.00273781191135448 per day) and the IAU 2006 polynomial of sidereal time on TT (from 4612.156534 arcseconds per Julian century) behind gastHours",
         "term for term as astronomy-engine 2.1.19's sidereal_time computes them, under its MIT notice (upstream NOTICE, Astronomy Engine), as src/ephemeris.ts says",
-        ["dist/chunk-U2TDDX6E.js"], ["0.779057273264 + 0.00273781191135448 * time.ut", "1.3915817) * t + 4612.156534) * t"]),
+        ["dist/chunk-U2TDDX6E.js"], ["0.779057273264 + 0.00273781191135448 * time.ut", "time.ut % 1", "1.3915817) * t + 4612.156534) * t"]),
+      dataset("lunar-mean-elements", "retained", "Lunar mean arguments, mean inclination and Earth-Moon GM",
+        "the Moon's mean anomaly, mean argument of latitude and mean node (lunarMeanArguments, the fundamental arguments of the IERS Conventions eq. 5.43 from Simon et al. 1994), its mean inclination 5.1453964 degrees (MEAN_LUNAR_INCLINATION), and the Earth-Moon GM, 403503.2419 km3/s2 (EARTH_MOON_GM), behind chartPoints",
+        "the GM sums the Earth's of the IERS Conventions (2010), table 1.1, and the Moon's from JPL's DE440 (Park et al. 2021), a published constant and not the excluded DE440 pack; upstream src/points.ts states the inclination without a citation",
+        ["dist/chunk-U2TDDX6E.js", "dist/index.d.ts"],
+        {
+          "dist/chunk-U2TDDX6E.js": ["485868.249036 + t *", "335779.526232 + t *", "450160.398036 + t *", "var MEAN_LUNAR_INCLINATION = 5.1453964;", "var EARTH_MOON_GM = 403503.2419;"],
+          "dist/index.d.ts": "declare const MEAN_LUNAR_INCLINATION = 5.1453964;"
+        }),
       dataset("tzdb-2026f-zone-histories", "retained", "Zone histories before 1970",
         "compiled from the IANA Time Zone Database 2026f with backzone, America/Yellowknife from four backzone lines of 2025c; loaded in 16 shards",
         "IANA Time Zone Database: in the public domain",
@@ -1500,7 +1508,8 @@ const insideOf = (path, directory) => {
 /**
  * The git to run, as scripts/verify-archive-binding.mjs finds it: the first
  * executable named git on PATH (`path`) whose directory and real location are
- * outside the checkout `checkout` and that is in no node_modules/.bin, with
+ * outside the checkout `checkout` and in no node_modules/.bin, by the PATH
+ * entry's spelling or by where it and the executable resolve to, with
  * the PATH it was found on (relative entries, node_modules/.bin directories
  * and the checkout's own left out), which git runs with. A git the checkout
  * supplies never decides the registry, the tag or an ancestry.
@@ -1516,7 +1525,7 @@ export function gitExecutable({ path = process.env[PATH_KEY] ?? "", checkout = R
 function findGit(path, checkout) {
   const home = realOr(checkout);
   const entries = path.split(delimiter)
-    .filter((entry) => entry !== "" && isAbsolute(entry) && !BIN_DIRECTORY.test(entry) && !insideOf(realOr(entry), home))
+    .filter((entry) => entry !== "" && isAbsolute(entry) && !BIN_DIRECTORY.test(entry) && !BIN_DIRECTORY.test(realOr(entry)) && !insideOf(realOr(entry), home))
     .filter((entry, index, list) => list.indexOf(entry) === index);
   const names = process.platform === "win32"
     ? ["git", ...(process.env.PATHEXT ?? ".EXE;.CMD").split(";").filter(Boolean).map((extension) => `git${extension}`)] : ["git"];
@@ -1525,7 +1534,8 @@ function findGit(path, checkout) {
       const candidate = join(directory, name);
       try {
         accessSync(candidate, constants.X_OK);
-        if (statSync(candidate).isFile() && !insideOf(realpathSync(candidate), home)) return { git: candidate, path: entries.join(delimiter) };
+        const real = realpathSync(candidate);
+        if (statSync(candidate).isFile() && !insideOf(real, home) && !BIN_DIRECTORY.test(dirname(real))) return { git: candidate, path: entries.join(delimiter) };
       } catch {
         // Not here.
       }
@@ -1735,7 +1745,9 @@ export function sourceFromTag(tag, { repo = ROOT, checkout = ROOT } = {}) {
   }
   let commit;
   try {
-    commit = git(repo, "rev-parse", "--verify", "--quiet", `refs/tags/${tag}^{commit}`).toString("utf8").trim();
+    // The exact ref first (rev-parse alone would take refs/heads/refs/tags/<tag> for it), then the object it names, peeled.
+    const object = git(repo, "show-ref", "--verify", "--hash", `refs/tags/${tag}`).toString("utf8").trim();
+    commit = git(repo, "rev-parse", "--verify", "--quiet", `${object}^{commit}`).toString("utf8").trim();
   } catch {
     throw new Refusal(1, `no tag ${tag} that names a commit in ${repo}`);
   }
