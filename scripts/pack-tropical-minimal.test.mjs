@@ -34,7 +34,7 @@
 // A regression test of the packager's output, not accuracy evidence: the
 // parity checks hold the package to the archive it was cut from.
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpathSync, rmSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readSync, readdirSync, realpathSync, rmSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, delimiter, dirname, join, posix, resolve, sep, win32 } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -91,8 +91,8 @@ const archiveOf = (version) => at(`artifacts/${CARRIED.find((entry) => entry.ver
 /** The golden package of 3.0.0: the SHA-256 and size of its tarball, the same on every host and supported Node. */
 const GOLDEN_TARBALL_SHA256 = "5fa9d62b2f330aac22f6942ee3256fe5e78e6973766f3af3d5e805524e981cbe";
 const GOLDEN_TARBALL_BYTES = 901_208;
-/** And of its detached manifest, which carries the data inventory (from the review of 8363d4b7; the timing tables from that of 48e39ffa; the day rulers, the dasha periods and the later transitions from that of 6d410b96; the IERS terms and Yogini from that of 6a53cb01; the IAU 2006 polynomials from that of 0eda1c1c; the Delta T band, sidereal time and the declaration files from that of 1808e65d; the lunar elements and formal errors from that of a524961b). */
-const GOLDEN_MANIFEST_SHA256 = "92c522a8c1aa29aa0bf52864b992463c01ada6abe5258767a08abfa5318fab42";
+/** And of its detached manifest, which carries the data inventory (from the review of 8363d4b7; the timing tables from that of 48e39ffa; the day rulers, the dasha periods and the later transitions from that of 6d410b96; the IERS terms and Yogini from that of 6a53cb01; the IAU 2006 polynomials from that of 0eda1c1c; the Delta T band, sidereal time and the declaration files from that of 1808e65d; the lunar elements and formal errors from that of a524961b; equation (5.1), the sect lists and the ayanamsa epochs from that of 1f9708a8). */
+const GOLDEN_MANIFEST_SHA256 = "cdfad384319b27969f41cab95d0fa8803c07febaeeee8909547deb9eb8076708";
 
 /** The audit's 3.0.0 inventory (ZOD-456): 14 entry pairs, the four lite parts, 24 of the 26 chunks, ten shared declarations and 16 shards. */
 const ENTRY_FILES = ["index", "conventions", "core", "crossings", "deltat", "geo", "houses-extra", "lite", "receipt", "sky", "techniques", "time", "timing", "window"];
@@ -676,10 +676,18 @@ export const used = [chart, ${SUBPATHS.slice(1).map((_, index) => `entry${index}
     }, null, 2)}\n`);
   }, TIMEOUT);
 
+  /**
+   * A probe's one JSON document. Its whole stdout must be that document and one LF, and its stderr empty, so no
+   * line it prints before or beside its result can carry a birth input; a failure says so without echoing either.
+   * Node's own warnings (require of ES modules on some versions) are turned off with --no-warnings.
+   */
   const child = (directory, file) => {
-    const result = spawnSync(process.execPath, [file], { cwd: directory, encoding: "utf8", timeout: TIMEOUT });
-    expect(result.status, result.stderr).toBe(0);
-    return JSON.parse(result.stdout.trim().split("\n").at(-1));
+    const result = spawnSync(process.execPath, ["--no-warnings", file], { cwd: directory, encoding: "utf8", timeout: TIMEOUT });
+    expect(result.status, `${file} exited with ${result.status}; its output is not shown`).toBe(0);
+    expect(result.stderr === "", `${file} wrote ${result.stderr.length} characters to stderr; they are not shown`).toBe(true);
+    const lines = result.stdout.split("\n");
+    expect(lines.length === 2 && lines[1] === "", `${file} printed ${lines.length - 1} lines, not one JSON document; they are not shown`).toBe(true);
+    return JSON.parse(lines[0]);
   };
   const expectOmitted = (omitted) => {
     expect(omitted).toEqual(Object.fromEntries(OMITTED_SUBPATHS.map((subpath) => [subpath, "ERR_PACKAGE_PATH_NOT_EXPORTED"])));
@@ -1356,11 +1364,11 @@ describe("review findings of 8363d4b7", () => {
   it("[P2] reports the audited data inventory in the manifest, bound to the bytes, and validates it strictly", () => {
     const { dataInventory } = built.manifest;
     expect(dataInventory.retained.map((item) => item.id)).toEqual([
-      "delta-t-table", "delta-t-uncertainty", "time-scale-tables", "iau-2000b-nutation", "iau-2006-precession", "iau-2006-mean-obliquity", "iers-equinox-complementary-terms",
+      "delta-t-table", "delta-t-equation-5-1", "delta-t-uncertainty", "time-scale-tables", "iau-2000b-nutation", "iau-2006-precession", "iau-2006-mean-obliquity", "iers-equinox-complementary-terms",
       "earth-rotation-sidereal-time", "lunar-mean-elements", "tzdb-2026f-zone-histories", "tzdb-2026f-later-transitions", "host-zone-probes",
-      "gregorian-adoption", "essential-dignities", "hellenistic-timing-tables", "planetary-day-rulers", "sky-constants"
+      "gregorian-adoption", "essential-dignities", "hellenistic-timing-tables", "sect-planet-lists", "planetary-day-rulers", "sky-constants"
     ]);
-    expect(dataInventory.omitted.map((item) => item.id)).toEqual(["de440-pack", "minor-body-tables", "ayanamsa-star-values", "vedic-dasha-periods", "jpl-near-sun-rule"]);
+    expect(dataInventory.omitted.map((item) => item.id)).toEqual(["de440-pack", "minor-body-tables", "ayanamsa-epoch-values", "ayanamsa-star-values", "vedic-dasha-periods", "jpl-near-sun-rule"]);
     for (const item of dataInventory.retained) {
       expect(item.status).toBe("retained");
       for (const file of item.files) expect(minimal.has(file), `${item.id}: ${file}`).toBe(true);
@@ -1952,5 +1960,58 @@ describe("review findings of a524961b", () => {
     expect(() => buildMinimal({ members: noErrors, source, reviewedArchives: auditedFor(noErrors) })).toThrow(/should hold the retained dataset time-scale-tables \("predictedErrors:"\)/u);
     const noGm = withMember(upstream, "dist/chunk-U2TDDX6E.js", text(upstream, "dist/chunk-U2TDDX6E.js").replace("var EARTH_MOON_GM = 403503.2419;", "var EARTH_MOON_GM = 403503.24;"));
     expect(() => buildMinimal({ members: noGm, source, reviewedArchives: auditedFor(noGm) })).toThrow(/should hold the retained dataset lunar-mean-elements/u);
+  });
+});
+
+describe("review findings of 1f9708a8", () => {
+  it("[P2] lists dist/deltat.d.ts, which restates equation (5.1), apart from the chunk that holds Table S15", () => {
+    const { retained } = built.manifest.dataInventory;
+    const equation = retained.find((item) => item.id === "delta-t-equation-5-1");
+    expect(equation).toMatchObject({ status: "retained", files: ["package/dist/deltat.d.ts"] });
+    expect(equation.licence).toContain("CC BY 4.0");
+    for (const value of ["eq. (5.1),", "lod = 1.78t"]) expect(text(minimal, "dist/deltat.d.ts"), value).toContain(value);
+    expect(retained.find((item) => item.id === "delta-t-table").files).toEqual(["package/dist/chunk-BHJXUY67.js"]);
+    const without = withMember(upstream, "dist/deltat.d.ts", text(upstream, "dist/deltat.d.ts").replace("lod = 1.78t", "lod = 1.8t"));
+    expect(() => buildMinimal({ members: without, source, reviewedArchives: auditedFor(without) })).toThrow(/should hold the retained dataset delta-t-equation-5-1 \("lod = 1\.78t"\)/u);
+  });
+
+  it("[P2] reports the sect lists kept in the lite entry's own part and its declarations", () => {
+    const sect = built.manifest.dataInventory.retained.find((item) => item.id === "sect-planet-lists");
+    expect(sect).toMatchObject({ status: "retained", files: ["package/dist/lite-sect.js", "package/dist/lite.d.ts"] });
+    expect(text(minimal, "dist/lite-sect.js")).toContain('var NOCTURNAL_PLANETS = /* @__PURE__ */ Object.freeze(["Moon", "Venus", "Mars"]);');
+    expect(text(minimal, "dist/lite.d.ts")).toContain('DIURNAL_PLANETS: readonly ["Sun", "Jupiter", "Saturn"];');
+    expect(text(upstream, "LICENSING.md").replace(/\s+/gu, " ")).toContain("the diurnal and nocturnal planet lists (`DIURNAL_PLANETS`, `NOCTURNAL_PLANETS`)");
+    const without = withMember(upstream, "dist/lite-sect.js", text(upstream, "dist/lite-sect.js").replace('["Moon", "Venus", "Mars"]', '["Moon", "Mars", "Venus"]'));
+    expect(() => buildMinimal({ members: without, source, reviewedArchives: auditedFor(without) })).toThrow(/should hold the retained dataset sect-planet-lists/u);
+  });
+
+  it("[P2] reports the non-stellar ayanamsas' epochs and rates left out with the star chunk, as a dataset of their own", () => {
+    const epochs = built.manifest.dataInventory.omitted.find((item) => item.id === "ayanamsa-epoch-values");
+    expect(epochs).toMatchObject({ status: "excluded", files: ["package/dist/chunk-ID5EAAFY.js"] });
+    expect(epochs.scope).toContain("Lahiri, Fagan-Bradley, Krishnamurti, Raman and Yukteswar");
+    for (const name of ["lahiri", "fagan-bradley", "krishnamurti", "raman", "yukteswar"]) expect(text(upstream, "dist/chunk-ID5EAAFY.js"), name).toContain(`name: "${name}"`);
+    expect(minimal.has("package/dist/chunk-ID5EAAFY.js")).toBe(false);
+    const without = withMember(upstream, "dist/chunk-ID5EAAFY.js", text(upstream, "dist/chunk-ID5EAAFY.js").replace('name: "yukteswar"', 'name: "renamed"'));
+    expect(() => buildMinimal({ members: without, source })).toThrow(/of the archive should hold the excluded dataset ayanamsa-epoch-values \("name: \\"yukteswar\\""\)/u);
+  });
+
+  it("[P3] turns an fstat or read failure on an open descriptor into a refusal, which --verify reports as a problem", async () => {
+    const out = join(temp, "review8", "good");
+    expect((await cli(["--archive", ARCHIVE, "--out", out])).code).toBe(0);
+    const manifestPath = join(out, "MANIFEST.json");
+    const fail = (code) => () => {
+      throw Object.assign(new Error("simulated disconnected volume"), { code });
+    };
+    expect(verifyBundle(manifestPath, { io: { fstat: fstatSync, read: fail("EIO") } })).toEqual([`cannot read the manifest ${manifestPath} (EIO)`]);
+    expect(verifyBundle(manifestPath, { io: { fstat: fail("ENXIO"), read: readSync } })).toEqual([`cannot read the manifest ${manifestPath} (ENXIO)`]);
+    // The tarball's read failing, after the manifest is read: a problem, not an exception.
+    // The tarball's reader is the one whose buffer is the reviewed build's size and one byte.
+    const failsOnTarball = (fd, buffer, offset, length, position) => {
+      if (buffer.length === GOLDEN_TARBALL_BYTES + 1) throw Object.assign(new Error("simulated"), { code: "EIO" });
+      return readSync(fd, buffer, offset, length, position);
+    };
+    const problems = verifyBundle(manifestPath, { io: { fstat: fstatSync, read: failsOnTarball } });
+    expect(problems).toEqual([`cannot read the tarball ${join(out, built.tarballName)} (EIO)`]);
+    expect(verifyBundle(manifestPath)).toEqual([]);
   });
 });

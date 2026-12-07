@@ -341,6 +341,10 @@ export const REVIEWED_ARCHIVES = Object.freeze({
         "32 values of Table S15 of Stephenson, Morrison and Hohenkerk 2016, rounded to 0.01 s, and constants of its equations (4.1) and (5.1); from 1941, 91 values in 0.01 s from USNO (historic_deltat.data, tai-utc.dat) and IERS (EOP 20 C04, Bulletin A)",
         "Table S15: CC BY 4.0, credited in NOTICE; USNO files: US Government works; IERS data: LICENSING.md states only what the providers' pages say",
         ["dist/chunk-BHJXUY67.js"], "// src/deltat.ts"),
+      dataset("delta-t-equation-5-1", "retained", "Delta T long-term equation (5.1), as documented",
+        "the coefficients of equation (5.1) of Stephenson, Morrison and Hohenkerk 2016 (lod = 1.78t - 4.0 sin(2 pi t / 15) ms, t in centuries from 1825), restated in the declarations of the deltat entry; the Table S15 values themselves are in the chunk of delta-t-table",
+        "CC BY 4.0, credited in NOTICE, as the article and its supplement are",
+        ["dist/deltat.d.ts"], ["eq. (5.1),", "lod = 1.78t"]),
       dataset("delta-t-uncertainty", "retained", "Delta T uncertainty band before 1956",
         "the band of Delta T's uncertainty before 1956 (SIG, pairs of year and seconds, linear between), built from measured indicators; before 1620 an estimate, not a calibrated 1-sigma",
         "Zodiacs.org's own band; its sources, licences and numbers are in docs/platform/evidence/deltat-2026-09-25/ of the Zodiacs site repository, as src/deltat.ts says",
@@ -406,6 +410,14 @@ export const REVIEWED_ARCHIVES = Object.freeze({
         "the firdaria's period lengths (FIRDARIA_YEARS) and day and night sequences, Valens's minor years of the signs for zodiacal releasing (VALENS_MINOR_YEARS), and the traditional rulers and Chaldean order the timing entry uses",
         "from the classical texts that docs/timing-hellenistic.md cites, as the upstream LICENSING.md, Timing and Vedic values, records",
         ["dist/chunk-A3U2ZS2W.js", "dist/timing.js"], { "dist/chunk-A3U2ZS2W.js": "var CHALDEAN_ORDER =", "dist/timing.js": "var VALENS_MINOR_YEARS =" }),
+      dataset("sect-planet-lists", "retained", "Planets of the day and night sects",
+        "the ordered lists DIURNAL_PLANETS (Sun, Jupiter, Saturn) and NOCTURNAL_PLANETS (Moon, Venus, Mars) of the lite entry's sect part, bundled apart in dist/lite-sect.js and stated in its declarations",
+        "ported from the Zodiacs.org module src/lib/sect.ts at the site repository's commit 9a67f761, as the upstream LICENSING.md, Provenance chain, records",
+        ["dist/lite-sect.js", "dist/lite.d.ts"],
+        {
+          "dist/lite-sect.js": ['var DIURNAL_PLANETS = /* @__PURE__ */ Object.freeze(["Sun", "Jupiter", "Saturn"]);', 'var NOCTURNAL_PLANETS = /* @__PURE__ */ Object.freeze(["Moon", "Venus", "Mars"]);'],
+          "dist/lite.d.ts": ['DIURNAL_PLANETS: readonly ["Sun", "Jupiter", "Saturn"];', 'NOCTURNAL_PLANETS: readonly ["Moon", "Venus", "Mars"];']
+        }),
       dataset("planetary-day-rulers", "retained", "Rulers of the days for the planetary hours",
         "the rulers of the seven days (PLANETARY_DAY_RULERS) from which the sky entry's planetary hours run",
         "Chaucer's Treatise on the Astrolabe (c. 1391) and Cassius Dio's Roman History 37.18-19, works in the public domain, as the upstream LICENSING.md, Sky values, records",
@@ -423,6 +435,10 @@ export const REVIEWED_ARCHIVES = Object.freeze({
         "tables for Chiron, Ceres, Pallas, Juno and Vesta from 1800 to 2200, fitted to vectors from NASA JPL's Horizons system",
         "Horizons states no terms; the owner's confirmation is asked for (upstream LICENSING.md, Minor-body tables)",
         ["dist/minor-bodies.js"], "// src/minor-bodies/pack-data.ts"),
+      dataset("ayanamsa-epoch-values", "excluded", "Epoch values and rates of the non-stellar ayanamsas",
+        "the epoch values and rates of the Lahiri, Fagan-Bradley, Krishnamurti, Raman and Yukteswar ayanamsas, in the chunk that also holds the star values",
+        "from the definitions that docs/vedic.md cites, as the upstream LICENSING.md, Timing and Vedic values, records for the vedic entry's values",
+        ["dist/chunk-ID5EAAFY.js"], ['name: "lahiri"', 'name: "fagan-bradley"', 'name: "krishnamurti"', 'name: "raman"', 'name: "yukteswar"']),
       dataset("ayanamsa-star-values", "excluded", "Star values of the star-based ayanamsas",
         "22 published values for Spica, zeta Psc A, delta Cnc and Sgr A* (Hipparcos new reduction, SIMBAD, Gontcharov 2006, Famaey et al. 2005, Reid and Brunthaler 2004)",
         "open questions on CDS and ESA terms for commercial use, and no terms read for Reid and Brunthaler (upstream LICENSING.md, Timing and Vedic values)",
@@ -1328,10 +1344,12 @@ export function buildMinimal({ members, source, reviews = REVIEWS, c04Registry =
  * refused, not waited on), checked with fstat to be a regular file whose size
  * `accept(size)` lets through (a message refuses it, null accepts it; by
  * default any size up to `maxBytes`), then read up to `maxBytes + 1` bytes, so
- * a file that grows past the limit while it is read is refused too. A
- * Refusal (exit 1) names `label` and the path. Returns { bytes, size }.
+ * a file that grows past the limit while it is read is refused too. An
+ * open, fstat or read that fails is a Refusal (exit 1) naming `label` and the
+ * path, the descriptor closed either way; `io` replaces fstat and read for a
+ * test. Returns { bytes, size }.
  */
-export function readRegularFileBounded(path, maxBytes, { label = "the file", accept } = {}) {
+export function readRegularFileBounded(path, maxBytes, { label = "the file", accept, io = { fstat: fstatSync, read: readSync } } = {}) {
   let fd;
   try {
     fd = openSync(path, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
@@ -1339,14 +1357,25 @@ export function readRegularFileBounded(path, maxBytes, { label = "the file", acc
     throw new Refusal(1, `cannot read ${label} ${path} (${error.code ?? error.message})`);
   }
   try {
-    const stat = fstatSync(fd);
+    const failed = (error) => (error instanceof Refusal ? error : new Refusal(1, `cannot read ${label} ${path} (${error?.code ?? error?.message})`));
+    let stat;
+    try {
+      stat = io.fstat(fd);
+    } catch (error) {
+      throw failed(error);
+    }
     if (!stat.isFile()) throw new Refusal(1, `${label} ${path} is not a regular file; it is not read`);
     const refused = accept ? accept(stat.size) : stat.size > maxBytes ? `${label} ${path} is ${stat.size} bytes, over the ${maxBytes} it may have; it is not read` : null;
     if (refused) throw new Refusal(1, refused);
     const buffer = Buffer.alloc(maxBytes + 1);
     let total = 0;
     for (;;) {
-      const count = readSync(fd, buffer, total, buffer.length - total, null);
+      let count;
+      try {
+        count = io.read(fd, buffer, total, buffer.length - total, null);
+      } catch (error) {
+        throw failed(error);
+      }
       if (count === 0) break;
       total += count;
       if (total > maxBytes) throw new Refusal(1, `${label} ${path} grew past ${maxBytes} bytes while it was read`);
@@ -1379,12 +1408,13 @@ export const MANIFEST_LIMIT = 1_048_576;
  * manifest that says "absent-verified" has no C04 marker. Returns the
  * problems, empty when the pair is verified.
  */
-export function verifyBundle(manifestPath, { tarballPath, reviewedArchives = REVIEWED_ARCHIVES } = {}) {
+export function verifyBundle(manifestPath, { tarballPath, reviewedArchives = REVIEWED_ARCHIVES, io } = {}) {
   const problems = [];
   let text;
   try {
     text = readRegularFileBounded(manifestPath, MANIFEST_LIMIT, {
       label: "the manifest",
+      ...(io ? { io } : {}),
       accept: (size) => (size > MANIFEST_LIMIT ? `the manifest ${manifestPath} is ${size} bytes, over the ${MANIFEST_LIMIT} bytes a manifest may have; it is not read` : null)
     }).bytes.toString("utf8");
   } catch (error) {
@@ -1425,6 +1455,7 @@ export function verifyBundle(manifestPath, { tarballPath, reviewedArchives = REV
   try {
     tarball = readRegularFileBounded(path, audit.expectedTarballBytes, {
       label: "the tarball",
+      ...(io ? { io } : {}),
       accept: (size) => (size !== audit.expectedTarballBytes ? `the tarball is ${size} bytes, not the ${audit.expectedTarballBytes} of the reviewed build the manifest names; it is not read` : null)
     }).bytes;
   } catch (error) {
