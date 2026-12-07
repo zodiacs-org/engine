@@ -56,6 +56,8 @@ import {
   byBytes,
   directlyIn,
   gitExecutable,
+  insideOf,
+  isBinDirectory,
   c04Status,
   crc32,
   forbiddenFindings,
@@ -70,6 +72,7 @@ import {
   retainedAudit,
   reviewedSections,
   run,
+  safeGitEnv,
   sha256,
   sourceFromArchive,
   sourceFromTag,
@@ -91,8 +94,8 @@ const archiveOf = (version) => at(`artifacts/${CARRIED.find((entry) => entry.ver
 /** The golden package of 3.0.0: the SHA-256 and size of its tarball, the same on every host and supported Node. */
 const GOLDEN_TARBALL_SHA256 = "5fa9d62b2f330aac22f6942ee3256fe5e78e6973766f3af3d5e805524e981cbe";
 const GOLDEN_TARBALL_BYTES = 901_208;
-/** And of its detached manifest, which carries the data inventory (from the review of 8363d4b7; the timing tables from that of 48e39ffa; the day rulers, the dasha periods and the later transitions from that of 6d410b96; the IERS terms and Yogini from that of 6a53cb01; the IAU 2006 polynomials from that of 0eda1c1c; the Delta T band, sidereal time and the declaration files from that of 1808e65d; the lunar elements and formal errors from that of a524961b; equation (5.1), the sect lists and the ayanamsa epochs from that of 1f9708a8). */
-const GOLDEN_MANIFEST_SHA256 = "cdfad384319b27969f41cab95d0fa8803c07febaeeee8909547deb9eb8076708";
+/** And of its detached manifest, which carries the data inventory (from the review of 8363d4b7; the timing tables from that of 48e39ffa; the day rulers, the dasha periods and the later transitions from that of 6d410b96; the IERS terms and Yogini from that of 6a53cb01; the IAU 2006 polynomials from that of 0eda1c1c; the Delta T band, sidereal time and the declaration files from that of 1808e65d; the lunar elements and formal errors from that of a524961b; equation (5.1), the sect lists and the ayanamsa epochs from that of 1f9708a8; the vedic and timing declarations, the nakshatras, the Trimsamsa and the UT1 spans from that of cd440d3e). */
+const GOLDEN_MANIFEST_SHA256 = "b8b9ceb2935b1b3732de17d24230cc4e9a3ad1ee289420d5f02c3ad2e6981daa";
 
 /** The audit's 3.0.0 inventory (ZOD-456): 14 entry pairs, the four lite parts, 24 of the 26 chunks, ten shared declarations and 16 shards. */
 const ENTRY_FILES = ["index", "conventions", "core", "crossings", "deltat", "geo", "houses-extra", "lite", "receipt", "sky", "techniques", "time", "timing", "window"];
@@ -1368,7 +1371,7 @@ describe("review findings of 8363d4b7", () => {
       "earth-rotation-sidereal-time", "lunar-mean-elements", "tzdb-2026f-zone-histories", "tzdb-2026f-later-transitions", "host-zone-probes",
       "gregorian-adoption", "essential-dignities", "hellenistic-timing-tables", "sect-planet-lists", "planetary-day-rulers", "sky-constants"
     ]);
-    expect(dataInventory.omitted.map((item) => item.id)).toEqual(["de440-pack", "minor-body-tables", "ayanamsa-epoch-values", "ayanamsa-star-values", "vedic-dasha-periods", "jpl-near-sun-rule"]);
+    expect(dataInventory.omitted.map((item) => item.id)).toEqual(["de440-pack", "minor-body-tables", "ayanamsa-epoch-values", "ayanamsa-star-values", "vedic-dasha-periods", "nakshatra-names", "trimsamsa-divisions", "jpl-near-sun-rule"]);
     for (const item of dataInventory.retained) {
       expect(item.status).toBe("retained");
       for (const file of item.files) expect(minimal.has(file), `${item.id}: ${file}`).toBe(true);
@@ -1520,7 +1523,7 @@ describe("review findings of 48e39ffa", () => {
 
   it("[P2] reports the Hellenistic timing tables that dist/timing.js and its rulers chunk keep", () => {
     const timing = built.manifest.dataInventory.retained.find((item) => item.id === "hellenistic-timing-tables");
-    expect(timing).toMatchObject({ dataset: "Hellenistic timing tables", status: "retained", files: ["package/dist/chunk-A3U2ZS2W.js", "package/dist/timing.js"] });
+    expect(timing).toMatchObject({ dataset: "Hellenistic timing tables", status: "retained", files: ["package/dist/chunk-A3U2ZS2W.js", "package/dist/timing.d.ts", "package/dist/timing.js"] });
     expect(timing.scope).toMatch(/FIRDARIA_YEARS[\s\S]*VALENS_MINOR_YEARS/u);
     expect(timing.licence).toContain("docs/timing-hellenistic.md");
     expect(timing.licence).toContain("Timing and Vedic values");
@@ -1662,7 +1665,7 @@ describe("review findings of 6d410b96", () => {
     expect(text(minimal, "dist/sky.js")).toContain("var PLANETARY_DAY_RULERS =");
     expect(text(upstream, "LICENSING.md")).toContain("Its planetary hours follow Chaucer's *Treatise on the Astrolabe* (c. 1391)\nand, for the rulers of the days, Cassius Dio's *Roman History* 37.18-19,");
     const dashas = omitted.find((item) => item.id === "vedic-dasha-periods");
-    expect(dashas).toMatchObject({ status: "excluded", files: ["package/dist/vedic.js"] });
+    expect(dashas).toMatchObject({ status: "excluded", files: ["package/dist/vedic.d.ts", "package/dist/vedic.js"] });
     expect(dashas.scope).toMatch(/VIMSHOTTARI_YEARS, ASHTOTTARI_YEARS/u);
     for (const name of ["var VIMSHOTTARI_YEARS =", "var ASHTOTTARI_YEARS ="]) expect(text(upstream, "dist/vedic.js"), name).toContain(name);
     expect(minimal.has("package/dist/vedic.js")).toBe(false);
@@ -1950,7 +1953,7 @@ describe("review findings of a524961b", () => {
     for (const value of ["485868.249036 + t *", "var MEAN_LUNAR_INCLINATION = 5.1453964;", "var EARTH_MOON_GM = 403503.2419;"]) expect(text(minimal, "dist/chunk-U2TDDX6E.js"), value).toContain(value);
     expect(text(minimal, "dist/index.d.ts")).toContain("declare const MEAN_LUNAR_INCLINATION = 5.1453964;");
     const scales = retained.find((item) => item.id === "time-scale-tables");
-    expect(scales.scope).toMatch(/earlyError from C04's formal-error column[\s\S]*observedErrors and predictedErrors from finals2000A\.all/u);
+    expect(scales.scope).toMatch(/earlyError, the largest of C04's formal errors over those 367 rows, and observedErrors and predictedErrors from finals2000A\.all/u);
     for (const field of ["earlyError:", "observedErrors:", "predictedErrors:"]) expect(text(minimal, "dist/chunk-LTALVVC6.js"), field).toContain(field);
     const rotation = retained.find((item) => item.id === "earth-rotation-sidereal-time");
     expect(rotation.scope).toContain("1.00273781191135448 turns per day of UT1");
@@ -2013,5 +2016,104 @@ describe("review findings of 1f9708a8", () => {
     const problems = verifyBundle(manifestPath, { io: { fstat: fstatSync, read: failsOnTarball } });
     expect(problems).toEqual([`cannot read the tarball ${join(out, built.tarballName)} (EIO)`]);
     expect(verifyBundle(manifestPath)).toEqual([]);
+  });
+});
+
+describe("review findings of cd440d3e", () => {
+  it("[P2] compares paths and node_modules/.bin case-folded where the platform folds case, and exactly where it does not", () => {
+    expect(insideOf("/Volumes/Work/Repo/tools", "/volumes/work/repo", { fold: true })).toBe(true);
+    expect(insideOf("/Volumes/Work/Repo/tools", "/volumes/work/repo", { fold: false })).toBe(false);
+    expect(insideOf("/volumes/work/repo2", "/Volumes/Work/Repo", { fold: true })).toBe(false);
+    for (const spelling of ["/a/Node_Modules/.BIN", "/a/NODE_MODULES/.bin/", "/a/node_modules/.Bin"]) {
+      expect(isBinDirectory(spelling, { fold: true }), spelling).toBe(true);
+      expect(isBinDirectory(spelling, { fold: false }), spelling).toBe(false);
+    }
+    expect(isBinDirectory("/a/node_modules/.bin", { fold: false })).toBe(true);
+    // On this file system: a node_modules/.bin spelled in other capitals, and a checkout named in other capitals.
+    const root = join(temp, "case-check");
+    const bin = join(root, "ext", "Node_Modules", ".BIN");
+    const checkout = join(root, "CaseRepo");
+    for (const directory of [bin, join(checkout, "tools")]) {
+      mkdirSync(directory, { recursive: true });
+      writeFileSync(join(directory, "git"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    }
+    const otherCase = join(root, "caserepo", "tools");
+    const folds = existsSync(otherCase);
+    const found = gitExecutable({ path: [bin, otherCase, process.env.PATH].join(delimiter), checkout });
+    if (folds) {
+      // A case-folding volume (macOS's default): the same directories, so both fakes are left out.
+      expect(found.git.startsWith(bin)).toBe(false);
+      expect(found.git.toLowerCase().startsWith(otherCase.toLowerCase())).toBe(false);
+    } else {
+      // A case-sensitive volume: the other spelling of the checkout does not exist, and Node_Modules/.BIN is a
+      // directory of another name, which the platform's exact comparison takes for what it is.
+      expect(found.git.startsWith(otherCase)).toBe(false);
+      expect(found.git.startsWith(bin)).toBe(!(process.platform === "darwin" || process.platform === "win32"));
+    }
+  });
+
+  it("[P2] strips every capitalization of GIT_* from git's environment", () => {
+    const env = safeGitEnv({ Git_Dir: "/elsewhere/.git", GIT_WORK_TREE: "/elsewhere", git_index_file: "/tmp/index", Git_Graft_File: "/tmp/grafts", HOME: "/home/x", Path: "/caller/bin" }, "/safe/bin");
+    expect(Object.keys(env).filter((key) => key.toUpperCase().startsWith("GIT_")).sort()).toEqual(["GIT_GRAFT_FILE", "GIT_NO_REPLACE_OBJECTS"]);
+    expect(env.GIT_GRAFT_FILE).not.toBe("/tmp/grafts");
+    expect(env.HOME).toBe("/home/x");
+    expect(Object.entries(env).filter(([key]) => key.toUpperCase() === "PATH").map(([, value]) => value)).toEqual(["/safe/bin"]);
+  });
+
+  it("[P2] states what the UT1 table stores and the exact spans of C04 and finals2000A.all", () => {
+    const scales = built.manifest.dataInventory.retained.find((item) => item.id === "time-scale-tables");
+    expect(scales.scope).toContain("UT1 - TAI in whole milliseconds");
+    expect(scales.scope).toContain("rebuilds UT1 - UTC with the leap-second list");
+    expect(scales.scope).toContain("for 1972-01-01 to 1973-01-01 inclusive (MJD 41317 to 41683, 367 daily rows)");
+    expect(scales.scope).toContain("from 1973-01-02 (MJD 41684)");
+    for (const field of ["from: 41317,", "finalsFrom: 41684,"]) expect(text(minimal, "dist/chunk-LTALVVC6.js"), field).toContain(field);
+    const source = execFileSync("git", ["-C", ROOT, "show", `${RECORD.sourceCommit}:scripts/build-time-scales.mjs`]).toString("utf8");
+    expect(source).toContain("1973-01-01 (MJD 41317 to 41683)");
+    expect(source).toContain("The table holds UT1 - TAI");
+    expect(source).toContain("whole milliseconds");
+  });
+
+  it("[P2] lists dist/vedic.d.ts as a holder of the excluded dasha tables, with its literal values", () => {
+    const dashas = built.manifest.dataInventory.omitted.find((item) => item.id === "vedic-dasha-periods");
+    expect(dashas.files).toEqual(["package/dist/vedic.d.ts", "package/dist/vedic.js"]);
+    const declarations = text(upstream, "dist/vedic.d.ts");
+    expect(declarations).toContain('declare const VIMSHOTTARI_LORDS: readonly ["Ketu", "Venus", "Sun", "Moon", "Mars", "Rahu", "Jupiter", "Saturn", "Mercury"];');
+    for (const [lord, years] of [["Sun", 6], ["Moon", 15], ["Mars", 8], ["Mercury", 17], ["Saturn", 10], ["Jupiter", 19], ["Rahu", 12], ["Venus", 21]]) {
+      expect(declarations, lord).toContain(`    readonly ${lord}: ${years};`);
+    }
+    expect(minimal.has("package/dist/vedic.d.ts")).toBe(false);
+    const changed = withMember(upstream, "dist/vedic.d.ts", declarations.replace("    readonly Venus: 21;", "    readonly Venus: 20;"));
+    expect(() => buildMinimal({ members: changed, source })).toThrow(/package\/dist\/vedic\.d\.ts of the archive should hold the excluded dataset vedic-dasha-periods/u);
+  });
+
+  it("[P2] reports the excluded nakshatra names and Trimsamsa divisions, with their sources and literal markers", () => {
+    const { omitted } = built.manifest.dataInventory;
+    const nakshatras = omitted.find((item) => item.id === "nakshatra-names");
+    expect(nakshatras).toMatchObject({ status: "excluded", files: ["package/dist/vedic.d.ts", "package/dist/vedic.js"] });
+    expect(nakshatras.scope).toContain("Ashwini to Revati");
+    expect(text(upstream, "dist/vedic.d.ts")).toContain('declare const NAKSHATRAS: readonly ["Ashwini", "Bharani", "Krittika"');
+    const trimsamsa = omitted.find((item) => item.id === "trimsamsa-divisions");
+    expect(trimsamsa).toMatchObject({ status: "excluded", files: ["package/dist/vedic.d.ts", "package/dist/vedic.js"] });
+    expect(trimsamsa.licence).toContain("BPHS 6.27-28");
+    for (const value of ["{ ends: [5, 10, 18, 25, 30], signs: [0, 10, 8, 2, 6] }", "{ ends: [5, 12, 20, 25, 30], signs: [1, 5, 11, 9, 7] }"]) {
+      expect(text(upstream, "dist/vedic.js"), value).toContain(value);
+    }
+    expect(execFileSync("git", ["-C", ROOT, "show", `${RECORD.sourceCommit}:src/vedic/varga.ts`]).toString("utf8")).toContain('rule("D30", "Trimsamsa", 5,');
+    for (const path of ["package/dist/vedic.js", "package/dist/vedic.d.ts"]) expect(minimal.has(path), path).toBe(false);
+    const renamed = withMember(upstream, "dist/vedic.js", text(upstream, "dist/vedic.js").replace('"Revati"', '"Revathi"'));
+    expect(() => buildMinimal({ members: renamed, source })).toThrow(/should hold the excluded dataset nakshatra-names \("\\"Revati\\""\)/u);
+    const moved = withMember(upstream, "dist/vedic.js", text(upstream, "dist/vedic.js").replace("ends: [5, 12, 20, 25, 30]", "ends: [5, 12, 20, 24, 30]"));
+    expect(() => buildMinimal({ members: moved, source })).toThrow(/should hold the excluded dataset trimsamsa-divisions/u);
+  });
+
+  it("[P2] lists dist/timing.d.ts with the Hellenistic timing tables, by the values it states", () => {
+    const timing = built.manifest.dataInventory.retained.find((item) => item.id === "hellenistic-timing-tables");
+    expect(timing.files).toContain("package/dist/timing.d.ts");
+    for (const value of ["but Capricorn 27 and Aquarius 30.", "declare const FIRDARIA_CYCLE_YEARS = 75;", "declare const RELEASING_CYCLE_UNITS = 211;"]) {
+      expect(text(minimal, "dist/timing.d.ts"), value).toContain(value);
+    }
+    const changed = withMember(upstream, "dist/timing.d.ts", text(upstream, "dist/timing.d.ts").replace("declare const RELEASING_CYCLE_UNITS = 211;", "declare const RELEASING_CYCLE_UNITS = 210;"));
+    expect(() => buildMinimal({ members: changed, source, reviewedArchives: auditedFor(changed) }))
+      .toThrow(/package\/dist\/timing\.d\.ts should hold the retained dataset hellenistic-timing-tables \("declare const RELEASING_CYCLE_UNITS = 211;"\)/u);
   });
 });

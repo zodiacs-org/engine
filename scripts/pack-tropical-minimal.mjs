@@ -350,9 +350,9 @@ export const REVIEWED_ARCHIVES = Object.freeze({
         "Zodiacs.org's own band; its sources, licences and numbers are in docs/platform/evidence/deltat-2026-09-25/ of the Zodiacs site repository, as src/deltat.ts says",
         ["dist/chunk-BHJXUY67.js"], "var SIG = ["),
       dataset("time-scale-tables", "retained", "TAI - UTC and UT1 - UTC tables, with their formal errors",
-        "the 28 changes of the IERS leap-second list (updated 2026-07-06, expiring 2027-06-28); UT1 - UTC for 1972 derived from IERS EOP 20 C04 (eopc04.1962-now of 2026-09-28) and from 1973-01-02 from IERS finals2000A.all (Bulletin A) of 2026-09-24; and the formal errors derived with them: earlyError from C04's formal-error column for 1972, observedErrors and predictedErrors from finals2000A.all",
+        "the 28 changes of the IERS leap-second list (updated 2026-07-06, expiring 2027-06-28); UT1 - TAI in whole milliseconds, on 1972-01-01 and then every third day, from which the engine rebuilds UT1 - UTC with the leap-second list: from IERS EOP 20 C04 (eopc04.1962-now of 2026-09-28) for 1972-01-01 to 1973-01-01 inclusive (MJD 41317 to 41683, 367 daily rows), and from IERS finals2000A.all (Bulletin A) of 2026-09-24 from 1973-01-02 (MJD 41684); and the formal errors derived with them: earlyError, the largest of C04's formal errors over those 367 rows, and observedErrors and predictedErrors from finals2000A.all",
         "leap-seconds.list: in the public domain, as its header states; finals2000A.all: Distribution Statement A, approved for public release; EOP 20 C04: no statement of terms or licence was found (LICENSING.md, IERS data)",
-        ["dist/chunk-LTALVVC6.js"], ["// src/time-scale-data.ts", "earlyError:", "observedErrors:", "predictedErrors:"]),
+        ["dist/chunk-LTALVVC6.js"], ["// src/time-scale-data.ts", "from: 41317,", "finalsFrom: 41684,", "earlyError:", "observedErrors:", "predictedErrors:"]),
       dataset("iau-2000b-nutation", "retained", "IAU 2000B nutation series",
         "the 77 luni-solar terms, fundamental arguments and fixed planetary offsets, transcribed from iau2000b of NOVAS C 3.1",
         "NOVAS: a work of the US Government, not subject to copyright as its distribution states; cited in NOTICE",
@@ -407,9 +407,14 @@ export const REVIEWED_ARCHIVES = Object.freeze({
         "the works are in the public domain; no licence is claimed for the modern editions; cited in NOTICE",
         ["dist/lite-dignities.js", "dist/techniques.js"], "// src/techniques/dignities.ts"),
       dataset("hellenistic-timing-tables", "retained", "Hellenistic timing tables",
-        "the firdaria's period lengths (FIRDARIA_YEARS) and day and night sequences, Valens's minor years of the signs for zodiacal releasing (VALENS_MINOR_YEARS), and the traditional rulers and Chaldean order the timing entry uses",
+        "the firdaria's period lengths (FIRDARIA_YEARS) and day and night sequences, Valens's minor years of the signs for zodiacal releasing (VALENS_MINOR_YEARS), and the traditional rulers and Chaldean order the timing entry uses; its declarations state Valens's allocations for Capricorn (27) and Aquarius (30), the 75-year firdaria cycle and the 211-unit releasing cycle",
         "from the classical texts that docs/timing-hellenistic.md cites, as the upstream LICENSING.md, Timing and Vedic values, records",
-        ["dist/chunk-A3U2ZS2W.js", "dist/timing.js"], { "dist/chunk-A3U2ZS2W.js": "var CHALDEAN_ORDER =", "dist/timing.js": "var VALENS_MINOR_YEARS =" }),
+        ["dist/chunk-A3U2ZS2W.js", "dist/timing.d.ts", "dist/timing.js"],
+        {
+          "dist/chunk-A3U2ZS2W.js": "var CHALDEAN_ORDER =",
+          "dist/timing.d.ts": ["but Capricorn 27 and Aquarius 30.", "declare const FIRDARIA_CYCLE_YEARS = 75;", "declare const RELEASING_CYCLE_UNITS = 211;"],
+          "dist/timing.js": "var VALENS_MINOR_YEARS ="
+        }),
       dataset("sect-planet-lists", "retained", "Planets of the day and night sects",
         "the ordered lists DIURNAL_PLANETS (Sun, Jupiter, Saturn) and NOCTURNAL_PLANETS (Moon, Venus, Mars) of the lite entry's sect part, bundled apart in dist/lite-sect.js and stated in its declarations",
         "ported from the Zodiacs.org module src/lib/sect.ts at the site repository's commit 9a67f761, as the upstream LICENSING.md, Provenance chain, records",
@@ -444,9 +449,35 @@ export const REVIEWED_ARCHIVES = Object.freeze({
         "open questions on CDS and ESA terms for commercial use, and no terms read for Reid and Brunthaler (upstream LICENSING.md, Timing and Vedic values)",
         ["dist/chunk-ID5EAAFY.js"], "// src/vedic/ayanamsa.ts"),
       dataset("vedic-dasha-periods", "excluded", "Vimshottari, Ashtottari and Yogini dasha periods",
-        "the period years and lords of the Vimshottari, Ashtottari and Yogini dashas (VIMSHOTTARI_YEARS, ASHTOTTARI_YEARS, YOGINIS) of the vedic entry",
+        "the period years and lords of the Vimshottari, Ashtottari and Yogini dashas (VIMSHOTTARI_YEARS, ASHTOTTARI_YEARS, YOGINIS) of the vedic entry, and VIMSHOTTARI_LORDS; its declarations state the Vimshottari lords and the eight Ashtottari years",
         "from the classical texts that docs/vedic.md cites, as the upstream LICENSING.md, Timing and Vedic values, records",
-        ["dist/vedic.js"], ["var VIMSHOTTARI_YEARS =", "var ASHTOTTARI_YEARS =", "var YOGINIS ="]),
+        ["dist/vedic.d.ts", "dist/vedic.js"],
+        {
+          "dist/vedic.d.ts": [
+            'declare const VIMSHOTTARI_LORDS: readonly ["Ketu", "Venus", "Sun", "Moon", "Mars", "Rahu", "Jupiter", "Saturn", "Mercury"];',
+            ["declare const ASHTOTTARI_YEARS: Readonly<{", ...[["Sun", 6], ["Moon", 15], ["Mars", 8], ["Mercury", 17], ["Saturn", 10], ["Jupiter", 19], ["Rahu", 12], ["Venus", 21]]
+              .map(([lord, years]) => `    readonly ${lord}: ${years};`), "}>;"].join("\n")
+          ],
+          "dist/vedic.js": ["var VIMSHOTTARI_LORDS = Object.freeze([", "var VIMSHOTTARI_YEARS =", "var ASHTOTTARI_YEARS =", "var YOGINIS ="]
+        }),
+      dataset("nakshatra-names", "excluded", "The 27 nakshatras",
+        "the names of the 27 nakshatras of 13 degrees 20 minutes each from 0 degrees sidereal Aries, Ashwini to Revati (NAKSHATRAS), in the vedic entry and its declarations",
+        "the traditional division and names, which upstream docs/vedic.md describes without a further citation (the Vimshottari lords from Ashwini: BPHS 46.12-15); the upstream LICENSING.md, Timing and Vedic values, covers the vedic entry's values",
+        ["dist/vedic.d.ts", "dist/vedic.js"],
+        {
+          "dist/vedic.d.ts": `declare const NAKSHATRAS: readonly [${["Ashwini", "Bharani", "Krittika", "Rohini", "Mrigashira", "Ardra", "Punarvasu", "Pushya", "Ashlesha", "Magha",
+            "Purva Phalguni", "Uttara Phalguni", "Hasta", "Chitra", "Swati", "Vishakha", "Anuradha", "Jyeshtha", "Mula", "Purva Ashadha", "Uttara Ashadha", "Shravana",
+            "Dhanishta", "Shatabhisha", "Purva Bhadrapada", "Uttara Bhadrapada", "Revati"].map((name) => `"${name}"`).join(", ")}];`,
+          "dist/vedic.js": ["var NAKSHATRAS = Object.freeze([", '"Ashwini",', '"Revati"']
+        }),
+      dataset("trimsamsa-divisions", "excluded", "Trimsamsa (D30) divisions",
+        "the five Trimsamsa parts of each sign, their ends in degrees (5, 10, 18, 25, 30 in odd signs; 5, 12, 20, 25, 30 in even) and the signs they give (TRIMSAMSA), and the D30 rule's text",
+        "BPHS 6.27-28, in Santhanam's translation, as the varga rule and upstream docs/vedic.md cite them",
+        ["dist/vedic.d.ts", "dist/vedic.js"],
+        {
+          "dist/vedic.d.ts": "the D30 has five, of 5",
+          "dist/vedic.js": ["{ ends: [5, 10, 18, 25, 30], signs: [0, 10, 8, 2, 6] }", "{ ends: [5, 12, 20, 25, 30], signs: [1, 5, 11, 9, 7] }", 'rule("D30", "Trimsamsa", 5,']
+        }),
       dataset("jpl-near-sun-rule", "excluded", "NASA JPL Horizons rule behind the Sun's disc",
         "the rule for light from a planet behind the Sun's disc and the Sun's radius it takes, which the upstream NOTICE credits to NASA JPL",
         "a convention and a published constant, not data (upstream LICENSING.md, DE440 pack)",
@@ -1522,25 +1553,50 @@ function git(repo, ...args) {
   return gitWithInput(repo, undefined, ...args);
 }
 
-const BIN_DIRECTORY = /[\\/]node_modules[\\/]\.bin[\\/]?$/u;
 const PATH_KEY = Object.keys(process.env).find((key) => key.toUpperCase() === "PATH") ?? "PATH";
+/** Whether the platform's usual file systems fold case (macOS, Windows), where `Node_Modules/.BIN` and a differently capitalized checkout are the same directories. */
+export const FOLDS_CASE = process.platform === "darwin" || process.platform === "win32";
+/** realpath as the system gives it, which on a case-folding volume also gives each component its stored capitalization. */
+const nativeRealpath = typeof realpathSync.native === "function" ? realpathSync.native : realpathSync;
 const realOr = (path) => {
   try {
-    return realpathSync(path);
+    return nativeRealpath(path);
   } catch {
     return resolve(path);
   }
 };
-const insideOf = (path, directory) => {
-  const rest = relative(directory, path);
+/** Whether `path` is `directory` or inside it, by path components, compared case-folded where `fold` (the platform's default). */
+export function insideOf(path, directory, { fold = FOLDS_CASE } = {}) {
+  const casing = fold ? (text) => text.toLowerCase() : (text) => text;
+  const rest = relative(casing(directory), casing(path));
   return rest === "" || (rest !== ".." && !rest.startsWith(`..${sep}`) && !isAbsolute(rest));
-};
+}
+/** Whether `path` is a node_modules/.bin directory, in any capitalization where `fold` (the platform's default). */
+export function isBinDirectory(path, { fold = FOLDS_CASE } = {}) {
+  return (fold ? /[\\/]node_modules[\\/]\.bin[\\/]?$/iu : /[\\/]node_modules[\\/]\.bin[\\/]?$/u).test(path);
+}
+
+/**
+ * The environment git runs with: the caller's without any variable named
+ * GIT_* in any capitalization (Windows takes Git_Dir for GIT_DIR) or PATH,
+ * then `path`, and the two variables that make git ignore grafts and replace
+ * refs.
+ */
+export function safeGitEnv(source, path) {
+  return {
+    ...Object.fromEntries(Object.entries(source).filter(([key]) => !key.toUpperCase().startsWith("GIT_") && key.toUpperCase() !== "PATH")),
+    [PATH_KEY]: path,
+    GIT_GRAFT_FILE: devNull,
+    GIT_NO_REPLACE_OBJECTS: "1"
+  };
+}
 
 /**
  * The git to run, as scripts/verify-archive-binding.mjs finds it: the first
  * executable named git on PATH (`path`) whose directory and real location are
  * outside the checkout `checkout` and in no node_modules/.bin, by the PATH
- * entry's spelling or by where it and the executable resolve to, with
+ * entry's spelling or by where it and the executable resolve to (the
+ * system's realpath, compared case-folded on case-folding platforms), with
  * the PATH it was found on (relative entries, node_modules/.bin directories
  * and the checkout's own left out), which git runs with. A git the checkout
  * supplies never decides the registry, the tag or an ancestry.
@@ -1556,7 +1612,7 @@ export function gitExecutable({ path = process.env[PATH_KEY] ?? "", checkout = R
 function findGit(path, checkout) {
   const home = realOr(checkout);
   const entries = path.split(delimiter)
-    .filter((entry) => entry !== "" && isAbsolute(entry) && !BIN_DIRECTORY.test(entry) && !BIN_DIRECTORY.test(realOr(entry)) && !insideOf(realOr(entry), home))
+    .filter((entry) => entry !== "" && isAbsolute(entry) && !isBinDirectory(entry) && !isBinDirectory(realOr(entry)) && !insideOf(realOr(entry), home))
     .filter((entry, index, list) => list.indexOf(entry) === index);
   const names = process.platform === "win32"
     ? ["git", ...(process.env.PATHEXT ?? ".EXE;.CMD").split(";").filter(Boolean).map((extension) => `git${extension}`)] : ["git"];
@@ -1565,8 +1621,8 @@ function findGit(path, checkout) {
       const candidate = join(directory, name);
       try {
         accessSync(candidate, constants.X_OK);
-        const real = realpathSync(candidate);
-        if (statSync(candidate).isFile() && !insideOf(real, home) && !BIN_DIRECTORY.test(dirname(real))) return { git: candidate, path: entries.join(delimiter) };
+        const real = nativeRealpath(candidate);
+        if (statSync(candidate).isFile() && !insideOf(real, home) && !isBinDirectory(dirname(real))) return { git: candidate, path: entries.join(delimiter) };
       } catch {
         // Not here.
       }
@@ -1578,12 +1634,7 @@ function findGit(path, checkout) {
 /** git in `repo` as `git` runs it, with `input` (if any) on its standard input. */
 function gitWithInput(repo, input, ...args) {
   const found = gitExecutable();
-  const env = {
-    ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_") && key.toUpperCase() !== "PATH")),
-    [PATH_KEY]: found.path,
-    GIT_GRAFT_FILE: devNull,
-    GIT_NO_REPLACE_OBJECTS: "1"
-  };
+  const env = safeGitEnv(process.env, found.path);
   return execFileSync(found.git, ["--no-replace-objects", "-c", `core.hooksPath=${devNull}`, "-c", "core.commitGraph=false", "-C", repo, ...args],
     { env, input, maxBuffer: 256 * 1024 * 1024, stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"] });
 }
