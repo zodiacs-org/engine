@@ -379,14 +379,20 @@ export const REVIEWED_ARCHIVES = Object.freeze({
         "published by Capitaine, Wallace and Chapront 2003 (A&A 412, 567-586), adopted by IAU 2006 Resolution B1; the code reproduces astronomy-engine's precession_rot under its MIT notice (upstream NOTICE, Astronomy Engine)",
         ["dist/chunk-EEW7746S.js"], ["// src/frame.ts", "5038.481507) * t"]),
       dataset("iau-2006-mean-obliquity", "retained", "IAU 2006 mean obliquity polynomial",
-        "the mean obliquity of the ecliptic as a polynomial in Julian centuries from 84381.406 arcseconds, for the houses and the receipt",
+        "the mean obliquity of the ecliptic as a polynomial in Julian centuries from 84381.406 arcseconds, for the houses and the receipt (the kept Calculation entry sections of NOTICE and LICENSING.md restate its constant term, 84381.406 arcseconds)",
         "published by Capitaine, Wallace and Chapront 2003 (A&A 412, 567-586), adopted by IAU 2006 Resolution B1, as the upstream NOTICE, Calculation entry, cites",
-        ["dist/chunk-SCRO6HWB.js", "dist/receipt.js"], "84381.406 - 46.836769 * t - 1831e-7 * t * t + 20034e-7 * t ** 3"),
+        ["LICENSING.md", "NOTICE", "dist/chunk-SCRO6HWB.js", "dist/receipt.js"],
+        {
+          "LICENSING.md": "84381.406",
+          NOTICE: '84381.406", from',
+          "dist/chunk-SCRO6HWB.js": "84381.406 - 46.836769 * t - 1831e-7 * t * t + 20034e-7 * t ** 3",
+          "dist/receipt.js": "84381.406 - 46.836769 * t - 1831e-7 * t * t + 20034e-7 * t ** 3"
+        }),
       dataset("iers-equinox-complementary-terms", "retained", "Complementary terms of the equation of the equinoxes",
-        "the two largest complementary terms, 2640.96 microarcseconds sin(Omega) and 63.52 microarcseconds sin(2 Omega), that the nutation module adds to the equation of the equinoxes; the time entry's declarations state them",
+        "the two largest complementary terms, 2640.96 microarcseconds sin(Omega) and 63.52 microarcseconds sin(2 Omega), that the nutation module adds to the equation of the equinoxes; the time entry's declarations and the kept Nutation (IAU 2000B) section of LICENSING.md state them, and the kept IAU 2000B nutation section of NOTICE names them",
         "published in the IERS Conventions (2010), table 5.2e (IERS, https://www.iers.org/), as the upstream LICENSING.md, Nutation (IAU 2000B), records; cited in NOTICE",
-        ["dist/chunk-CV53HA7R.js", "dist/time.d.ts"],
-        { "dist/chunk-CV53HA7R.js": ["264096e-8 * Math.sin(om)", "6352e-8 * Math.sin(2 * om)"], "dist/time.d.ts": ["table 5.2e, 2640.96", "and 63.52"] }),
+        ["LICENSING.md", "NOTICE", "dist/chunk-CV53HA7R.js", "dist/time.d.ts"],
+        { "LICENSING.md": ["2640.96", "63.52", "table 5.2e"], NOTICE: "adds two complementary terms from the IERS", "dist/chunk-CV53HA7R.js": ["264096e-8 * Math.sin(om)", "6352e-8 * Math.sin(2 * om)"], "dist/time.d.ts": ["table 5.2e, 2640.96", "and 63.52"] }),
       dataset("earth-rotation-sidereal-time", "retained", "Earth rotation angle and sidereal-time polynomial",
         "the Earth rotation angle from UT1 (0.779057273264 turn + 1.00273781191135448 turns per day of UT1, computed as the day's fraction plus 0.00273781191135448 per day) and the IAU 2006 polynomial of sidereal time on TT (from 4612.156534 arcseconds per Julian century) behind gastHours",
         "term for term as astronomy-engine 2.1.19's sidereal_time computes them, under its MIT notice (upstream NOTICE, Astronomy Engine), as src/ephemeris.ts says",
@@ -418,19 +424,24 @@ export const REVIEWED_ARCHIVES = Object.freeze({
       dataset("gregorian-adoption", "retained", "Gregorian adoption dates of 18 countries",
         "dates from the calendars file of tzdata 2025c and H. Grotefend (1891, 1898); country names from iso3166.tab of tzdata 2025c",
         "public-domain sources, cited in NOTICE",
-        ["dist/chunk-ETZONQFT.js"], "var GREGORIAN_ADOPTION ="),
+        ["dist/chunk-ETZONQFT.js", "dist/geo.d.ts"], { "dist/chunk-ETZONQFT.js": "var GREGORIAN_ADOPTION =", "dist/geo.d.ts": "The country's name in tzdata 2025c's iso3166.tab." }),
       dataset("essential-dignities", "retained", "Tables of the essential dignities",
-        "domiciles, exaltations, triplicities, terms and faces as Ptolemy, Dorotheus, al-Biruni and Lilly give them, without the editions' text",
-        "the works are in the public domain; no licence is claimed for the modern editions; cited in NOTICE",
-        ["dist/lite-dignities.js", "dist/techniques.js"], "// src/techniques/dignities.ts"),
+        "domiciles, exaltations, triplicities, terms and faces as Ptolemy, Dorotheus, al-Biruni and Lilly give them; of the editions' text, only two short phrases of Lilly's, which dist/techniques.d.ts quotes (\"in each others dignity\" and \"if the Question or Nativity be by day\", p. 112)",
+        "the works are in the public domain; no licence is claimed for the modern editions; the upstream LICENSING.md, Techniques tables, notes the few words of Lilly's in the declarations; cited in NOTICE",
+        ["dist/lite-dignities.js", "dist/techniques.d.ts", "dist/techniques.js"],
+        {
+          "dist/lite-dignities.js": "// src/techniques/dignities.ts",
+          "dist/techniques.d.ts": ['"in each others dignity" (Lilly, p. 112)', '("if the Question or Nativity be by day", p. 112)', "The Dorothean triplicity lords (Dorotheus I.1.3)"],
+          "dist/techniques.js": "// src/techniques/dignities.ts"
+        }),
       dataset("hellenistic-timing-tables", "retained", "Hellenistic timing tables",
-        "the firdaria's period lengths (FIRDARIA_YEARS) and day and night sequences, Valens's minor years of the signs for zodiacal releasing (VALENS_MINOR_YEARS), and the traditional rulers and Chaldean order the timing entry uses; its declarations state Valens's allocations for Capricorn (27) and Aquarius (30), the 75-year firdaria cycle and the 211-unit releasing cycle",
+        "the firdaria's period lengths (FIRDARIA_YEARS) and day and night sequences, Valens's minor years of the signs for zodiacal releasing (VALENS_MINOR_YEARS), and the traditional rulers and Chaldean order the timing entry uses; its declarations state Valens's allocations for Capricorn (27) and Aquarius (30), the 75-year firdaria cycle and the 211-unit releasing cycle; and the releasing year's units, Valens's 360-day year or 365.25 days",
         "from the classical texts that docs/timing-hellenistic.md cites, as the upstream LICENSING.md, Timing and Vedic values, records",
         ["dist/chunk-A3U2ZS2W.js", "dist/timing.d.ts", "dist/timing.js"],
         {
           "dist/chunk-A3U2ZS2W.js": "var CHALDEAN_ORDER =",
           "dist/timing.d.ts": ["but Capricorn 27 and Aquarius 30.", "declare const FIRDARIA_CYCLE_YEARS = 75;", "declare const RELEASING_CYCLE_UNITS = 211;"],
-          "dist/timing.js": "var VALENS_MINOR_YEARS ="
+          "dist/timing.js": ["var VALENS_MINOR_YEARS =", '"valens-360": /* @__PURE__ */ Object.freeze([360, 30, 2.5, 0.20833333333333334])']
         }),
       dataset("sect-planet-lists", "retained", "Planets of the day and night sects",
         "the ordered lists DIURNAL_PLANETS (Sun, Jupiter, Saturn) and NOCTURNAL_PLANETS (Moon, Venus, Mars) of the lite entry's sect part, bundled apart in dist/lite-sect.js and stated in its declarations",
@@ -443,12 +454,49 @@ export const REVIEWED_ARCHIVES = Object.freeze({
       dataset("planetary-day-rulers", "retained", "Rulers of the days for the planetary hours",
         "the rulers of the seven days (PLANETARY_DAY_RULERS) from which the sky entry's planetary hours run",
         "Chaucer's Treatise on the Astrolabe (c. 1391) and Cassius Dio's Roman History 37.18-19, works in the public domain, as the upstream LICENSING.md, Sky values, records",
-        ["dist/sky.js"], "var PLANETARY_DAY_RULERS ="),
+        ["dist/sky.d.ts", "dist/sky.js"], { "dist/sky.d.ts": "The ruler of each weekday, Sunday first (Cassius Dio", "dist/sky.js": "var PLANETARY_DAY_RULERS =" }),
       dataset("sky-constants", "retained", "Rise, set and transit constants",
-        "34' of refraction (USNO), the Moon's mean radius (IAU WG 2015), the Sun's radius, the astronomical unit (IAU 2012 B2) and the WGS84 ellipsoid; the sky entry's declarations state the first three",
+        "34' of refraction (USNO), the Moon's mean radius (IAU WG 2015), the Sun's radius, the astronomical unit (IAU 2012 B2) and the WGS84 ellipsoid; the sky entry's declarations state the first three, and the kept Rise, set and transit section of NOTICE and Sky values section of LICENSING.md restate them all",
         "published constants, cited in NOTICE",
-        ["dist/sky.d.ts", "dist/sky.js"],
-        { "dist/sky.d.ts": ["declare const STANDARD_REFRACTION_ARCMIN = 34;", "Sun: 696000;", "Moon: 1737.4;"], "dist/sky.js": "// src/sky/riseset.ts" }),
+        ["LICENSING.md", "NOTICE", "dist/sky.d.ts", "dist/sky.js"],
+        {
+          "LICENSING.md": ["of refraction at the horizon", "1,737.4 km", "696,000 km", "subtends 959.64", "149,597,870.7 km", "a = 6,378.137 km and 1/f = 298.257223563"],
+          NOTICE: ["carries 34' of refraction at the horizon", "1,737.4 km", "696,000 km", 'subtends 959.64"', "149,597,870.7 km", "a = 6,378,137 m and 1/f = 298.257223563"],
+          "dist/sky.d.ts": ["declare const STANDARD_REFRACTION_ARCMIN = 34;", "Sun: 696000;", "Moon: 1737.4;"],
+          "dist/sky.js": "// src/sky/riseset.ts"
+        }),
+      dataset("meeus-sidereal-rate", "retained", "Sidereal rate of the RAMC",
+        "the sidereal rate of the RAMC, 360.98564736629 degrees a day, with which the houses entry gives cusp speeds; dist/window.js keeps a rounded 360.98562 only to check the RAMC's advance",
+        "J. Meeus, Astronomical Algorithms, 2nd ed., eq. 12.4, as the houses entry's declarations cite it",
+        ["dist/houses-extra.d.ts", "dist/houses-extra.js", "dist/window.js"],
+        { "dist/houses-extra.d.ts": "360.98564736629 (J. Meeus, Astronomical Algorithms, 2nd", "dist/houses-extra.js": "360.98564736629", "dist/window.js": "var SIDEREAL_RATE = 360.98562;" }),
+      dataset("jdn-calendar-algorithm", "retained", "Julian Day Number conversions",
+        "the integer Julian Day Number conversions of the Gregorian and Julian calendars, with their constants 32045, 32083, 1461, 146097 and 153",
+        "C. Tondering's Calendar FAQ, section 2.16.1, as upstream src/civil-calendar.ts cites it, checked there against Richards's algorithm (Explanatory Supplement to the Astronomical Almanac, 3rd ed., 2013, ch. 15)",
+        ["dist/chunk-KFTJMMG7.js"], ["// src/civil-calendar.ts", "base - 32083", "- 32045;", "146097);"]),
+      dataset("hellenistic-lots", "retained", "The seven Hellenistic lots",
+        "the seven lots and their formulas (LOTS, hellenisticLots): Fortune, Spirit, Eros, Necessity, Courage, Victory and Nemesis, taken by day and reversed by night, and Ptolemy's variant of Fortune",
+        "Paulus Alexandrinus, Introductory Matters (378 CE), ch. 23, and Ptolemy, Tetrabiblos III.10, as the root entry's declarations cite them",
+        ["dist/api-BeFh-zKT.d.ts", "dist/chunk-U2TDDX6E.js", "dist/index.d.ts"],
+        {
+          "dist/api-BeFh-zKT.d.ts": "Paulus Alexandrinus. A supplied Chart",
+          "dist/chunk-U2TDDX6E.js": ["var LOTS = /* @__PURE__ */ Object.freeze([", '"Lot of Nemesis"'],
+          "dist/index.d.ts": ["The seven lots of Paulus Alexandrinus, *Introductory Matters* (378 CE)", "Ptolemy (*Tetrabiblos* III.10) takes Fortune"]
+        }),
+      dataset("solar-year-conventions", "retained", "Progression year and the Sun's mean motion",
+        "the fixed tropical year of the secondary progressions, 365.2422 days (PROGRESSION_DAYS_PER_YEAR), and the Sun's mean motion, 0.98564736 degrees a day, with which the solar arc counts whole turns",
+        "conventional values that upstream src/progressions.ts and src/timing/solar-arc.ts state without a citation",
+        ["dist/chunk-2DXLUHM5.js", "dist/index.d.ts", "dist/timing.js"],
+        { "dist/chunk-2DXLUHM5.js": "var PROGRESSION_DAYS_PER_YEAR = 365.2422;", "dist/index.d.ts": "declare const PROGRESSION_DAYS_PER_YEAR = 365.2422;", "dist/timing.js": "var SUN_MEAN_MOTION = 0.98564736;" }),
+      dataset("tt-minus-tai", "retained", "TT - TAI and the continuous-UTC offset",
+        "TT - TAI, 32.184 s exactly (TT_MINUS_TAI_MS), and the continuous-UTC rule after the IERS table, TT = UTC + 69.184 s (TAI - UTC of 37 s plus 32.184 s), which the declarations state",
+        "the defining offset of TT from TAI, as upstream src/time-scale.ts states it",
+        ["dist/chunk-LTALVVC6.js", "dist/time-bands-BCmfa8FR.d.ts", "dist/time-scale-9vmKQPCn.d.ts"],
+        { "dist/chunk-LTALVVC6.js": "var TT_MINUS_TAI_MS = 32184;", "dist/time-bands-BCmfa8FR.d.ts": "TT is UTC + 69.184 s exactly", "dist/time-scale-9vmKQPCn.d.ts": "TT = UTC + 69.184 s" }),
+      dataset("void-of-course-convention", "retained", "The void-of-course Moon's convention",
+        "the void-of-course Moon as the last exact Ptolemaic aspect before the Moon leaves its sign (VOID_OF_COURSE_CONVENTION), with its source",
+        "W. Lilly, Christian Astrology (London, 1647), p. 112, as the techniques entry cites it",
+        ["dist/techniques.d.ts", "dist/techniques.js"], ['name: "last-exact-ptolemaic-aspect-to-sign-exit"', 'source: "Lilly, Christian Astrology (1647), p. 112"']),
       dataset("de440-pack", "excluded", "DE440 pack de440-1790-2210.v2.zeph",
         "Chebyshev series that Zodiacs.org refitted from JPL's DE440, 1790 to 2210",
         "no licence asserted; shipping it rests on the owner's reading (upstream LICENSING.md, DE440 pack)",
@@ -456,7 +504,8 @@ export const REVIEWED_ARCHIVES = Object.freeze({
       dataset("minor-body-tables", "excluded", "Minor-body tables",
         "tables for Chiron, Ceres, Pallas, Juno and Vesta from 1800 to 2200, fitted to vectors from NASA JPL's Horizons system",
         "Horizons states no terms; the owner's confirmation is asked for (upstream LICENSING.md, Minor-body tables)",
-        ["dist/minor-bodies.js"], "// src/minor-bodies/pack-data.ts"),
+        ["dist/minor-bodies.d.ts", "dist/minor-bodies.js"],
+        { "dist/minor-bodies.d.ts": "The JPL orbit solution the fitted vectors come from", "dist/minor-bodies.js": "// src/minor-bodies/pack-data.ts" }),
       dataset("ayanamsa-epoch-values", "excluded", "Epoch values and rates of the non-stellar ayanamsas",
         "the epoch values and rates of the Lahiri, Fagan-Bradley, Krishnamurti, Raman and Yukteswar ayanamsas, in the chunk that also holds the star values",
         "from the definitions that docs/vedic.md cites, as the upstream LICENSING.md, Timing and Vedic values, records for the vedic entry's values",
@@ -466,7 +515,7 @@ export const REVIEWED_ARCHIVES = Object.freeze({
         "open questions on CDS and ESA terms for commercial use, and no terms read for Reid and Brunthaler (upstream LICENSING.md, Timing and Vedic values)",
         ["dist/chunk-ID5EAAFY.js"], "// src/vedic/ayanamsa.ts"),
       dataset("vedic-dasha-periods", "excluded", "Vimshottari, Ashtottari and Yogini dasha periods",
-        "the period years and lords of the Vimshottari, Ashtottari and Yogini dashas (VIMSHOTTARI_YEARS, ASHTOTTARI_YEARS, YOGINIS) of the vedic entry, and VIMSHOTTARI_LORDS; its declarations state the Vimshottari lords and the eight Ashtottari years",
+        "the period years and lords of the Vimshottari, Ashtottari and Yogini dashas (VIMSHOTTARI_YEARS, ASHTOTTARI_YEARS, YOGINIS) of the vedic entry, and VIMSHOTTARI_LORDS; the dasha year lengths (DASHA_YEAR_DAYS: Julian 365.25, tropical 365.2422 and savana 360 days) and the Abhijit span Ashtottari counts (BPHS 46.21-22); its declarations state the Vimshottari lords and the eight Ashtottari years",
         "from the classical texts that docs/vedic.md cites, as the upstream LICENSING.md, Timing and Vedic values, records",
         ["dist/vedic.d.ts", "dist/vedic.js"],
         {
@@ -475,7 +524,7 @@ export const REVIEWED_ARCHIVES = Object.freeze({
             ["declare const ASHTOTTARI_YEARS: Readonly<{", ...[["Sun", 6], ["Moon", 15], ["Mars", 8], ["Mercury", 17], ["Saturn", 10], ["Jupiter", 19], ["Rahu", 12], ["Venus", 21]]
               .map(([lord, years]) => `    readonly ${lord}: ${years};`), "}>;"].join("\n")
           ],
-          "dist/vedic.js": ["var VIMSHOTTARI_LORDS = Object.freeze([", "var VIMSHOTTARI_YEARS =", "var ASHTOTTARI_YEARS =", "var YOGINIS ="]
+          "dist/vedic.js": ["var VIMSHOTTARI_LORDS = Object.freeze([", "var VIMSHOTTARI_YEARS =", "var ASHTOTTARI_YEARS =", "var YOGINIS =", "tropical: 365.2422", "savana: 360", "var ABHIJIT_START = 20 * NAKSHATRA_TICKS"]
         }),
       dataset("nakshatra-names", "excluded", "The 27 nakshatras",
         "the names of the 27 nakshatras of 13 degrees 20 minutes each from 0 degrees sidereal Aries, Ashwini to Revati (NAKSHATRAS), in the vedic entry and its declarations",
@@ -495,6 +544,58 @@ export const REVIEWED_ARCHIVES = Object.freeze({
           "dist/vedic.d.ts": "the D30 has five, of 5",
           "dist/vedic.js": ["{ ends: [5, 10, 18, 25, 30], signs: [0, 10, 8, 2, 6] }", "{ ends: [5, 12, 20, 25, 30], signs: [1, 5, 11, 9, 7] }", 'rule("D30", "Trimsamsa", 5,']
         }),
+      dataset("de440-iau2006-frames", "excluded", "IAU 2006 Fukushima-Williams angles and the P03 nutation adjustment",
+        "the Fukushima-Williams precession angles of the IAU 2006 model with the frame bias (pfw06, from 84381.412819 and 5038.481484 arcseconds) and the adjustment of the IAU 2000 nutation to that precession (adjustToP03), in the DE440 reader's chunk; the dropped DE440 entry section of NOTICE explained them",
+        "N. Capitaine, P. T. Wallace and J. Chapront 2003 (A&A 412, 567-586, adopted by IAU 2006 Resolution B1) and P. T. Wallace and N. Capitaine 2006 (A&A 459, 981-985), as that section cites them",
+        ["dist/chunk-VPDIH5FF.js"], ["function pfw06(", "function adjustToP03(", "84381.412819", "5038.481484"]),
+      dataset("astrometric-reduction-constants", "excluded", "Astronomical unit, light-time and the Sun's 2GM/c^2",
+        "the astronomical unit (149,597,870.7 km), the light-time for one au (499.004783836 s) or the speed of light (299,792.458 km/s), and the Sun's 2GM/c^2 (1.97412574336e-8 au), as the DE440, minor-body and star reductions use them",
+        "IAU 2012 Resolution B2 (the au), IAU 2009 (the light-time) and the IERS Conventions (2010), table 1.1 (2GM/c^2), as upstream src/de440/reduce.ts and src/vedic/ayanamsa.ts cite them",
+        ["dist/chunk-ID5EAAFY.js", "dist/chunk-VPDIH5FF.js", "dist/minor-bodies.js"],
+        {
+          "dist/chunk-ID5EAAFY.js": ["299792.458", "197412574336e-19", "1495978707e-1"],
+          "dist/chunk-VPDIH5FF.js": ["499.004783836", "197412574336e-19", "1495978707e-1"],
+          "dist/minor-bodies.js": ["499.004783836", "197412574336e-19", "1495978707e-1"]
+        }),
+      dataset("tdb-tt-series", "excluded", "TDB - TT series",
+        "the TDB - TT series the DE440 and minor-body reductions evaluate, with the arguments 357.53 + 0.9856003 d and 246.11 + 0.90251792 d",
+        "the Astronomical Almanac's form, as upstream src/de440/reduce.ts says",
+        ["dist/chunk-VPDIH5FF.js", "dist/minor-bodies.js"], ["0.9856003", "0.90251792"]),
+      dataset("sha256-round-constants", "excluded", "SHA-256 round constants",
+        "the 64 round constants K of SHA-256, with which the DE440 reader checks the pack before reading it",
+        "FIPS 180-4, as upstream src/de440/sha256.ts cites it",
+        ["dist/chunk-VPDIH5FF.js"], ["var K = /* @__PURE__ */ new Uint32Array([", "1116352408,"]),
+      dataset("ayanamsa-precession-models", "excluded", "Older precession models of the epoch ayanamsas",
+        "the precession of Newcomb (Kinoshita 1975, SAO Special Report 364, table 3, from B1850.0) and of IAU 1976 (Lieske et al. 1977), in which some epoch ayanamsas are defined, and the frame bias of the IERS Conventions (2010) eq. 5.21 in milliarcseconds",
+        "published coefficients, as upstream src/vedic/ayanamsa.ts cites them",
+        ["dist/ayanamsa-DZTI8P1P.d.ts", "dist/chunk-ID5EAAFY.js"],
+        { "dist/ayanamsa-DZTI8P1P.d.ts": "Newcomb's (Kinoshita 1975) or IAU 1976", "dist/chunk-ID5EAAFY.js": ["4607.1096", "2306.2181", "2004.3109", "-6.8192 * MAS"] }),
+      dataset("calc-frame-constants", "excluded", "The calc entry's frame bias",
+        "the IAU 2000 frame-bias angles (dpsi -0.041775 and dalpha0 -0.0146 arcseconds, with deps) that the calc entry's frames apply; the notices' copies are the retained iau-2000-frame-bias-text",
+        "the IERS Conventions (2010), eq. 5.21, as the kept Calculation entry section of NOTICE cites",
+        ["dist/calc.js"], ["-0.041775", "-0.0146"]),
+      dataset("calc-observer-ellipsoid", "excluded", "The calc entry's ellipsoid and Earth rotation",
+        "the IERS 2003 ellipsoid (a = 6378.1366 km, polar-to-equatorial ratio 0.996647180302104) and the Earth's angular velocity (7.292115e-5 rad/s) of the calc entry's observer, as astronomy-engine 2.1.19's terra uses them",
+        "astronomy-engine, under its MIT notice (upstream NOTICE, Astronomy Engine), as upstream src/calc-reduce.ts says",
+        ["dist/calc.js"], ["var EARTH_EQUATORIAL_RADIUS_KM = 6378.1366;", "var ANGVEL = 7292115e-11;", "0.996647180302104"]),
+      dataset("calc-measured-bounds", "excluded", "The calc entry's measured bounds",
+        "the calc entry's bounds: the largest differences of the engine from JPL Horizons (DE441) at 32 instants and from JPL's DE440 over 146,097 days, its barycentre's error, and the ayanamsas' differences from ERFA's construction",
+        "Zodiacs.org's own measurements, not values of a JPL ephemeris (upstream NOTICE, Calculation entry; LICENSING.md, Calculation entry values)",
+        ["dist/calc.js"], ["var MEASURED = {", "var BARYCENTRE_ERROR = { au: 14e-6, auPerDay: 12e-8 };", "var AYANAMSA_BOUNDS = {", "largest difference from JPL Horizons (DE441) over 32 instants"]),
+      dataset("vedic-sign-lords-and-kp", "excluded", "Sign lords and Krishnamurti sub-lords",
+        "the traditional sign lords, Aries to Pisces (SIGN_LORDS), and the 249 sub-lords of Krishnamurti Paddhati built from the Vimshottari years (KP_SUBS)",
+        "BPHS 4 in Santhanam's translation (1984) for the lords, as upstream src/vedic/kp.ts cites; the subs follow from the Vimshottari periods",
+        ["dist/vedic.d.ts", "dist/vedic.js"],
+        { "dist/vedic.d.ts": "Traditional sign rulers, Aries to Pisces (BPHS 4, Santhanam 1984)", "dist/vedic.js": ["var SIGN_LORDS = Object.freeze([", "var KP_SUBS = Object.freeze(SEGMENTS.map("] }),
+      dataset("varga-rules", "excluded", "Rules of the sixteen vargas",
+        "the sixteen vargas with each rule's text and verse (VARGAS), the Trimsamsa's divisions listed apart as trimsamsa-divisions",
+        "BPHS ch. 6 in Santhanam's translation, as upstream docs/vedic.md cites it",
+        ["dist/vedic.d.ts", "dist/vedic.js"],
+        { "dist/vedic.d.ts": "The sixteen vargas of BPHS 6.2", "dist/vedic.js": ["var VARGAS = Object.freeze(RULES.map(", 'rule("D1", "Rashi", 1,'] }),
+      dataset("vedic-motion-rates", "excluded", "Rates of the varga timing search",
+        "the mean node's rate (6,962,890.5431 arcseconds a Julian century, the leading term of the retained lunar polynomial), a sidereal rate of 360.9856 degrees a day and the body-rate bounds with which the varga timing searches",
+        "the node rate as upstream src/vedic/varga-time.ts takes it from src/points.ts (Simon et al. 1994); the bounds are Zodiacs.org's",
+        ["dist/vedic.js"], ["var NODE_RATE = 69628905431e-4 / 3600 / 36525;", "0.99 * 360.9856", "var BODY_RATE_BOUNDS ="]),
       dataset("jpl-near-sun-rule", "excluded", "NASA JPL Horizons rule behind the Sun's disc",
         "the rule for light from a planet behind the Sun's disc and the Sun's radius it takes, which the upstream NOTICE credits to NASA JPL",
         "a convention and a published constant, not data (upstream LICENSING.md, DE440 pack)",
@@ -720,8 +821,9 @@ export function lex(text) {
       } else j += 1;
     }
   };
-  let i = text.startsWith("#!") ? text.indexOf("\n") : 0;
-  if (i === -1) i = n;
+  // A hashbang comment ends at the first line terminator of any of the four kinds, as a // comment does.
+  let i = 0;
+  if (text.startsWith("#!")) while (i < n && !isLineEnd(text.charCodeAt(i))) i += 1;
   while (i < n) {
     const c = text[i];
     const code = text.charCodeAt(i);
@@ -1653,7 +1755,9 @@ export function safeGitEnv(source, path) {
 /**
  * The git to run, as scripts/verify-archive-binding.mjs finds it: the first
  * executable named git on PATH (`path`) whose directory and real location are
- * outside the checkout `checkout` and in no node_modules/.bin, by the PATH
+ * outside the checkout `checkout` and every directory of `roots` (the
+ * repository, checkout or root a source check was given), and in no
+ * node_modules/.bin, by the PATH
  * entry's spelling or by where it and the executable resolve to (the
  * system's realpath, compared case-folded on case-folding platforms), with
  * the PATH it was found on (relative entries, node_modules/.bin directories
@@ -1661,17 +1765,18 @@ export function safeGitEnv(source, path) {
  * supplies never decides the registry, the tag or an ancestry.
  */
 const FOUND_GIT = new Map();
-export function gitExecutable({ path = process.env[PATH_KEY] ?? "", checkout = ROOT } = {}) {
-  // Found once for each PATH and checkout: the lookup is the same until either changes.
-  const key = `${checkout}\0${path}`;
-  if (!FOUND_GIT.has(key)) FOUND_GIT.set(key, findGit(path, checkout));
+export function gitExecutable({ path = process.env[PATH_KEY] ?? "", checkout = ROOT, roots = [] } = {}) {
+  // Found once for each PATH and set of excluded directories: the lookup is the same until either changes.
+  const homes = [...new Set([checkout, ...roots].map(realOr))];
+  const key = `${homes.join("\0")}\0\0${path}`;
+  if (!FOUND_GIT.has(key)) FOUND_GIT.set(key, findGit(path, homes));
   return FOUND_GIT.get(key);
 }
 
-function findGit(path, checkout) {
-  const home = realOr(checkout);
+function findGit(path, homes) {
+  const outside = (location) => homes.every((home) => !insideOf(location, home));
   const entries = path.split(delimiter)
-    .filter((entry) => entry !== "" && isAbsolute(entry) && !isBinDirectory(entry) && !isBinDirectory(realOr(entry)) && !insideOf(realOr(entry), home))
+    .filter((entry) => entry !== "" && isAbsolute(entry) && !isBinDirectory(entry) && !isBinDirectory(realOr(entry)) && outside(realOr(entry)))
     .filter((entry, index, list) => list.indexOf(entry) === index);
   const names = process.platform === "win32"
     ? ["git", ...(process.env.PATHEXT ?? ".EXE;.CMD").split(";").filter(Boolean).map((extension) => `git${extension}`)] : ["git"];
@@ -1681,7 +1786,7 @@ function findGit(path, checkout) {
       try {
         accessSync(candidate, constants.X_OK);
         const real = nativeRealpath(candidate);
-        if (statSync(candidate).isFile() && !insideOf(real, home) && !isBinDirectory(dirname(real))) return { git: candidate, path: entries.join(delimiter) };
+        if (statSync(candidate).isFile() && outside(real) && !isBinDirectory(dirname(real))) return { git: candidate, path: entries.join(delimiter) };
       } catch {
         // Not here.
       }
@@ -1691,8 +1796,24 @@ function findGit(path, checkout) {
 }
 
 /** git in `repo` as `git` runs it, with `input` (if any) on its standard input. */
+/**
+ * The directories the source check in progress was given (its root, repo and
+ * checkout), which no git it runs may come from; set by withSelectedRoots.
+ */
+let SELECTED_ROOTS = [];
+function withSelectedRoots(roots, action) {
+  const before = SELECTED_ROOTS;
+  SELECTED_ROOTS = [...before, ...roots];
+  try {
+    return action();
+  } finally {
+    SELECTED_ROOTS = before;
+  }
+}
+
 function gitWithInput(repo, input, ...args) {
-  const found = gitExecutable();
+  // Never a git from this checkout, from the repository git is pointed at, or from any directory the check was given.
+  const found = gitExecutable({ roots: [repo, ...SELECTED_ROOTS] });
   const env = safeGitEnv(process.env, found.path);
   return execFileSync(found.git, ["--no-replace-objects", "-c", `core.hooksPath=${devNull}`, "-c", "core.commitGraph=false", "-C", repo, ...args],
     { env, input, maxBuffer: 256 * 1024 * 1024, stdio: [input === undefined ? "ignore" : "pipe", "pipe", "pipe"] });
@@ -1833,6 +1954,10 @@ function checkSourceCommit(repo, record, head, where) {
  * holds cannot vouch for an archive.
  */
 export function sourceFromArchive(path, { root = ROOT } = {}) {
+  return withSelectedRoots([root], () => archiveSource(path, root));
+}
+
+function archiveSource(path, root) {
   const committed = committedRegistry(root);
   if (!committed) throw new Refusal(1, `cannot read artifacts/archives.json as committed at HEAD of ${root}`);
   const where = "artifacts/archives.json at HEAD";
@@ -1881,6 +2006,10 @@ const TREE_FILES = Object.freeze(["package.json", "LICENSE", "NOTICE", "LICENSIN
  * this entry, field for field.
  */
 export function sourceFromTag(tag, { repo = ROOT, checkout = ROOT } = {}) {
+  return withSelectedRoots([repo, checkout], () => tagSource(tag, repo, checkout));
+}
+
+function tagSource(tag, repo, checkout) {
   if (!validTagName(tag)) {
     throw new Refusal(2, `${JSON.stringify(tag)} is not a tag name this script reads`);
   }

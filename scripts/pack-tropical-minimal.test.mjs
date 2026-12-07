@@ -95,8 +95,8 @@ const archiveOf = (version) => at(`artifacts/${CARRIED.find((entry) => entry.ver
 /** The golden package of 3.0.0: the SHA-256 and size of its tarball, the same on every host and supported Node. */
 const GOLDEN_TARBALL_SHA256 = "5fa9d62b2f330aac22f6942ee3256fe5e78e6973766f3af3d5e805524e981cbe";
 const GOLDEN_TARBALL_BYTES = 901_208;
-/** And of its detached manifest, which carries the data inventory (from the review of 8363d4b7; the timing tables from that of 48e39ffa; the day rulers, the dasha periods and the later transitions from that of 6d410b96; the IERS terms and Yogini from that of 6a53cb01; the IAU 2006 polynomials from that of 0eda1c1c; the Delta T band, sidereal time and the declaration files from that of 1808e65d; the lunar elements and formal errors from that of a524961b; equation (5.1), the sect lists and the ayanamsa epochs from that of 1f9708a8; the vedic and timing declarations, the nakshatras, the Trimsamsa and the UT1 spans from that of cd440d3e; the frame bias in the notices and the UT1 knots from that of 1cfc78b7). */
-const GOLDEN_MANIFEST_SHA256 = "75ca1b8860337819b472d02f5a9234cdd31bbeef338bd379289c848368ef3b4f";
+/** And of its detached manifest, which carries the data inventory (from the review of 8363d4b7; the timing tables from that of 48e39ffa; the day rulers, the dasha periods and the later transitions from that of 6d410b96; the IERS terms and Yogini from that of 6a53cb01; the IAU 2006 polynomials from that of 0eda1c1c; the Delta T band, sidereal time and the declaration files from that of 1808e65d; the lunar elements and formal errors from that of a524961b; equation (5.1), the sect lists and the ayanamsa epochs from that of 1f9708a8; the vedic and timing declarations, the nakshatras, the Trimsamsa and the UT1 spans from that of cd440d3e; the frame bias in the notices and the UT1 knots from that of 1cfc78b7; the notice copies and the sweep of every file and section from that of fadd5abd). */
+const GOLDEN_MANIFEST_SHA256 = "0d3514da1c22ecf16cacfc910b5e33d1f02b517d97fa1a3f375b6d35f70f73c3";
 
 /** The audit's 3.0.0 inventory (ZOD-456): 14 entry pairs, the four lite parts, 24 of the 26 chunks, ten shared declarations and 16 shards. */
 const ENTRY_FILES = ["index", "conventions", "core", "crossings", "deltat", "geo", "houses-extra", "lite", "receipt", "sky", "techniques", "time", "timing", "window"];
@@ -150,6 +150,12 @@ const withMember = (files, path, bytes) => {
   else copy.set(`package/${path}`, Buffer.from(bytes));
   return copy;
 };
+/**
+ * Any part of the consumer probes' synthetic birth input: its instant, its local date and zone, its coordinates,
+ * and the field names that carry them. The probes' raw stdout and stderr are tested against it before they are
+ * parsed or compared, and a failure names no part of them.
+ */
+const BIRTH_TOKENS = /2000-01-01T12|1950-06-15|Europe\/London|"input"|"latitude"|"longitude"|(?<![0-9.])51\.5(?![0-9])|(?<![0-9.])-0\.1(?![0-9])/u;
 /** REVIEWED_ARCHIVES with 3.0.0's audit remade for `members`: the kept files' audit of those bytes, all else the same. */
 const auditedFor = (members) => {
   const plan = planProfile(members, JSON.parse(text(members, "package.json")));
@@ -687,6 +693,9 @@ export const used = [chart, ${SUBPATHS.slice(1).map((_, index) => `entry${index}
    */
   const child = (directory, file) => {
     const result = spawnSync(process.execPath, ["--no-warnings", file], { cwd: directory, encoding: "utf8", timeout: TIMEOUT });
+    // First, before any parse or comparison: no birth input in either stream.
+    const leaked = BIRTH_TOKENS.test(result.stdout ?? "") || BIRTH_TOKENS.test(result.stderr ?? "");
+    expect(leaked, `${file} in ${basename(directory)} printed part of a birth input; its output is not shown`).toBe(false);
     expect(result.status, `${file} exited with ${result.status}; its output is not shown`).toBe(0);
     expect(result.stderr === "", `${file} wrote ${result.stderr.length} characters to stderr; they are not shown`).toBe(true);
     const lines = result.stdout.split("\n");
@@ -1205,6 +1214,33 @@ describe("git fixtures: repositories that borrow this one's objects", () => {
     }
   }, TIMEOUT);
 
+  it("[P2] runs no git from the root, repo or checkout a source check was given, though each is first on PATH", () => {
+    const ran = join(temp, "planted-git-ran");
+    const plant = (directory) => {
+      mkdirSync(directory, { recursive: true });
+      writeFileSync(join(directory, "git"), `#!/bin/sh\ntouch '${ran}'\nexit 1\n`, { mode: 0o755 });
+      return directory;
+    };
+    const inRepo = plant(join(repo, "tools"));
+    const inCheckout = plant(join(empty, "tools"));
+    // Excluding this checkout alone, the planted git would be the one found.
+    expect(gitExecutable({ path: [inRepo, process.env.PATH].join(delimiter) }).git).toBe(join(inRepo, "git"));
+    expect(gitExecutable({ path: [inRepo, process.env.PATH].join(delimiter), roots: [repo] }).git).not.toBe(join(inRepo, "git"));
+    const before = process.env.PATH;
+    try {
+      // --archive selects its root; --tag its repo and its checkout. Each call has its own planted gits first.
+      process.env.PATH = [inRepo, before].join(delimiter);
+      expect(sourceFromArchive(ARCHIVE, { root: repo }).commit).toBe(RECORD.sourceCommit);
+      process.env.PATH = [inCheckout, inRepo, before].join(delimiter);
+      expect(sourceFromTag("v3.0.0", { repo, checkout: empty }).commit).toBe(RECORD.sourceCommit);
+    } finally {
+      process.env.PATH = before;
+      rmSync(inRepo, { recursive: true, force: true });
+      rmSync(inCheckout, { recursive: true, force: true });
+    }
+    expect(existsSync(ran)).toBe(false);
+  }, TIMEOUT);
+
   it("[P3] refuses a tag that carries a version HEAD records only as withdrawn", () => {
     const atHead = JSON.parse(registry.toString("utf8")).archives.filter((item) => item.version === "1.1.0-rc.8");
     expect(atHead.length).toBeGreaterThan(0);
@@ -1370,9 +1406,12 @@ describe("review findings of 8363d4b7", () => {
     expect(dataInventory.retained.map((item) => item.id)).toEqual([
       "delta-t-table", "delta-t-equation-5-1", "delta-t-uncertainty", "time-scale-tables", "iau-2000b-nutation", "iau-2000-frame-bias-text", "iau-2006-precession", "iau-2006-mean-obliquity", "iers-equinox-complementary-terms",
       "earth-rotation-sidereal-time", "lunar-mean-elements", "tzdb-2026f-zone-histories", "tzdb-2026f-later-transitions", "host-zone-probes",
-      "gregorian-adoption", "essential-dignities", "hellenistic-timing-tables", "sect-planet-lists", "planetary-day-rulers", "sky-constants"
+      "gregorian-adoption", "essential-dignities", "hellenistic-timing-tables", "sect-planet-lists", "planetary-day-rulers", "sky-constants",
+      "meeus-sidereal-rate", "jdn-calendar-algorithm", "hellenistic-lots", "solar-year-conventions", "tt-minus-tai", "void-of-course-convention"
     ]);
-    expect(dataInventory.omitted.map((item) => item.id)).toEqual(["de440-pack", "minor-body-tables", "ayanamsa-epoch-values", "ayanamsa-star-values", "vedic-dasha-periods", "nakshatra-names", "trimsamsa-divisions", "jpl-near-sun-rule"]);
+    expect(dataInventory.omitted.map((item) => item.id)).toEqual(["de440-pack", "minor-body-tables", "ayanamsa-epoch-values", "ayanamsa-star-values", "vedic-dasha-periods", "nakshatra-names", "trimsamsa-divisions",
+      "de440-iau2006-frames", "astrometric-reduction-constants", "tdb-tt-series", "sha256-round-constants", "ayanamsa-precession-models", "calc-frame-constants",
+      "calc-observer-ellipsoid", "calc-measured-bounds", "vedic-sign-lords-and-kp", "varga-rules", "vedic-motion-rates", "jpl-near-sun-rule"]);
     for (const item of dataInventory.retained) {
       expect(item.status).toBe("retained");
       for (const file of item.files) expect(minimal.has(file), `${item.id}: ${file}`).toBe(true);
@@ -1660,7 +1699,7 @@ describe("review findings of 6d410b96", () => {
   it("[P2] reports the day rulers kept in dist/sky.js, the dasha periods left out with dist/vedic.js, and the causes of transitions from 1970", () => {
     const { retained, omitted } = built.manifest.dataInventory;
     const rulers = retained.find((item) => item.id === "planetary-day-rulers");
-    expect(rulers).toMatchObject({ status: "retained", files: ["package/dist/sky.js"] });
+    expect(rulers).toMatchObject({ status: "retained", files: ["package/dist/sky.d.ts", "package/dist/sky.js"] });
     expect(rulers.scope).toContain("PLANETARY_DAY_RULERS");
     expect(rulers.licence).toMatch(/Chaucer[\s\S]*Cassius Dio's Roman History 37\.18-19/u);
     expect(text(minimal, "dist/sky.js")).toContain("var PLANETARY_DAY_RULERS =");
@@ -1762,7 +1801,7 @@ describe("review findings of 6a53cb01", () => {
 
   it("[P2] reports the IERS table 5.2e terms the nutation chunk keeps beside the NOVAS series, checked against the chunk", () => {
     const iers = built.manifest.dataInventory.retained.find((item) => item.id === "iers-equinox-complementary-terms");
-    expect(iers).toMatchObject({ status: "retained", files: ["package/dist/chunk-CV53HA7R.js", "package/dist/time.d.ts"] });
+    expect(iers).toMatchObject({ status: "retained", files: ["package/LICENSING.md", "package/NOTICE", "package/dist/chunk-CV53HA7R.js", "package/dist/time.d.ts"] });
     expect(iers.scope).toMatch(/2640\.96 microarcseconds sin\(Omega\) and 63\.52 microarcseconds sin\(2 Omega\)/u);
     expect(iers.licence).toContain("IERS Conventions (2010), table 5.2e");
     for (const term of ["264096e-8 * Math.sin(om)", "6352e-8 * Math.sin(2 * om)"]) expect(text(minimal, "dist/chunk-CV53HA7R.js"), term).toContain(term);
@@ -1881,7 +1920,7 @@ describe("review findings of 0eda1c1c", () => {
     expect(precession.licence).toContain("Capitaine, Wallace and Chapront 2003 (A&A 412, 567-586), adopted by IAU 2006 Resolution B1");
     expect(text(minimal, "dist/chunk-EEW7746S.js")).toContain("5038.481507) * t");
     const obliquity = retained.find((item) => item.id === "iau-2006-mean-obliquity");
-    expect(obliquity).toMatchObject({ status: "retained", files: ["package/dist/chunk-SCRO6HWB.js", "package/dist/receipt.js"] });
+    expect(obliquity).toMatchObject({ status: "retained", files: ["package/LICENSING.md", "package/NOTICE", "package/dist/chunk-SCRO6HWB.js", "package/dist/receipt.js"] });
     for (const file of ["dist/chunk-SCRO6HWB.js", "dist/receipt.js"]) expect(text(minimal, file), file).toContain("84381.406 - 46.836769 * t");
     expect(text(upstream, "NOTICE")).toContain("84381.406\", from");
     const without = withMember(upstream, "dist/receipt.js", text(upstream, "dist/receipt.js").replace("84381.406 - 46.836769 * t", "84381.406 - 46.84 * t"));
@@ -1932,7 +1971,7 @@ describe("review findings of 1808e65d", () => {
     expect(sidereal).toMatchObject({ status: "retained", files: ["package/dist/chunk-U2TDDX6E.js"] });
     for (const value of ["0.779057273264 + 0.00273781191135448 * time.ut", "4612.156534"]) expect(text(minimal, "dist/chunk-U2TDDX6E.js"), value).toContain(value);
     const sky = retained.find((item) => item.id === "sky-constants");
-    expect(sky.files).toEqual(["package/dist/sky.d.ts", "package/dist/sky.js"]);
+    expect(sky.files).toEqual(["package/LICENSING.md", "package/NOTICE", "package/dist/sky.d.ts", "package/dist/sky.js"]);
     for (const value of ["declare const STANDARD_REFRACTION_ARCMIN = 34;", "Sun: 696000;", "Moon: 1737.4;"]) expect(text(minimal, "dist/sky.d.ts"), value).toContain(value);
     for (const value of ["2640.96", "63.52"]) expect(text(minimal, "dist/time.d.ts"), value).toContain(value);
     // Each declaration marker is checked against the bytes.
@@ -2196,5 +2235,105 @@ describe("review findings of 1cfc78b7", () => {
     expect(insideOf("/Repo/tools", "/repo", { fold: true, ...posixPaths })).toBe(true);
     expect(insideOf("/repo", "/repo", { fold: false, ...posixPaths })).toBe(true);
     expect(insideOf("/", "/repo", { fold: false, ...posixPaths })).toBe(false);
+  });
+});
+
+describe("review findings of fadd5abd, and the sweep of every file and section", () => {
+  const audit = REVIEWED_ARCHIVES[RECORD.sha256];
+  const inventory = () => [...built.manifest.dataInventory.retained, ...built.manifest.dataInventory.omitted];
+  const byId = (id) => inventory().find((item) => item.id === id);
+
+  it("[P2] states that the dignity tables come with two short Lilly phrases, which dist/techniques.d.ts quotes", () => {
+    const dignities = byId("essential-dignities");
+    expect(dignities.files).toEqual(["package/dist/lite-dignities.js", "package/dist/techniques.d.ts", "package/dist/techniques.js"]);
+    expect(dignities.scope).toContain('"in each others dignity" and "if the Question or Nativity be by day", p. 112');
+    expect(dignities.scope).not.toContain("without the editions' text");
+    const declarations = text(minimal, "dist/techniques.d.ts");
+    for (const quote of ['"in each others dignity" (Lilly, p. 112)', '("if the Question or Nativity be by day", p. 112)']) expect(declarations, quote).toContain(quote);
+    expect(text(upstream, "LICENSING.md").replace(/\s+/gu, " ")).toContain("a few words of Lilly's in its declarations");
+    const changed = withMember(upstream, "dist/techniques.d.ts", declarations.replace("in each others dignity", "in each other's dignity"));
+    expect(() => buildMinimal({ members: changed, source, reviewedArchives: auditedFor(changed) })).toThrow(/techniques\.d\.ts should hold the retained dataset essential-dignities/u);
+  });
+
+  it("[P2] lists the generated NOTICE and LICENSING.md wherever they restate inventoried values, and only there", () => {
+    const holders = inventory().filter((item) => item.files.includes("package/NOTICE") || item.files.includes("package/LICENSING.md")).map((item) => item.id);
+    expect(holders).toEqual(["iau-2000-frame-bias-text", "iau-2006-mean-obliquity", "iers-equinox-complementary-terms", "sky-constants"]);
+    const notice = text(minimal, "NOTICE");
+    const licensing = text(minimal, "LICENSING.md");
+    for (const value of ["carries 34' of refraction at the horizon", "1,737.4 km", "696,000 km", 'subtends 959.64"', "149,597,870.7 km", "a = 6,378,137 m and 1/f = 298.257223563", '84381.406", from']) {
+      expect(notice, value).toContain(value);
+    }
+    for (const value of ["1,737.4 km", "696,000 km", "149,597,870.7 km", "a = 6,378.137 km and 1/f = 298.257223563", "2640.96", "63.52", "84381.406"]) expect(licensing, value).toContain(value);
+    // The section that restates the sky constants, dropped by a review, leaves the inventory unmet.
+    const reviewed = REVIEWS.NOTICE[sha256(upstream.get("package/NOTICE"))];
+    const dropping = { ...REVIEWS, NOTICE: { [sha256(upstream.get("package/NOTICE"))]: { ...reviewed, sections: reviewed.sections.map((row) => (row[0] === "Rise, set and transit" ? [row[0], "drop", ["1,737.4 km"]] : row)) } } };
+    expect(() => buildMinimal({ members: upstream, source, reviews: dropping })).toThrow(/package\/NOTICE should hold the retained dataset sky-constants/u);
+  });
+
+  it("[P2] accounts for the DE440 entry's IAU 2006 frame coefficients, left out with the reader's chunk", () => {
+    const frames = byId("de440-iau2006-frames");
+    expect(frames).toMatchObject({ status: "excluded", files: ["package/dist/chunk-VPDIH5FF.js"] });
+    expect(frames.licence).toContain("Wallace and N. Capitaine 2006 (A&A 459, 981-985)");
+    for (const value of ["function pfw06(", "function adjustToP03(", "84381.412819", "5038.481484"]) expect(text(upstream, "dist/chunk-VPDIH5FF.js"), value).toContain(value);
+    expect(text(upstream, "NOTICE")).toContain("Fukushima-Williams angles of the IAU 2006 precession");
+    expect(minimal.has("package/dist/chunk-VPDIH5FF.js")).toBe(false);
+    const renamed = withMember(upstream, "dist/chunk-VPDIH5FF.js", text(upstream, "dist/chunk-VPDIH5FF.js").replace("function pfw06(", "function precessionAngles("));
+    expect(() => buildMinimal({ members: renamed, source })).toThrow(/should hold the excluded dataset de440-iau2006-frames/u);
+  });
+
+  it("sweep: every file, kept or left out, that holds a long decimal constant is held by a dataset of the inventory", () => {
+    const held = new Set(audit.datasets.flatMap((item) => item.files));
+    // Computed values, not published ones: a turn less one unit in the last place.
+    const computed = new Set(["359.99999999999994"]);
+    const unheld = [];
+    for (const [path, bytes] of upstream) {
+      if (!/\.js$/u.test(path) || path.includes("/tzdb-")) continue;
+      const code = bytes.toString("utf8").split("\n").filter((line) => !/^\s*(?:\/\/|\*)/u.test(line)).join("\n");
+      const decimals = [...new Set(code.match(/(?<![\w.])-?\d+\.\d{4,}(?:e-?\d+)?/gu) ?? [])].filter((value) => !computed.has(value));
+      if (decimals.length > 0 && !held.has(path)) unheld.push(`${path}: ${decimals.slice(0, 4).join(" ")}`);
+    }
+    expect(unheld).toEqual([]);
+    // And the sweep's additions, each on its own files.
+    for (const [id, files] of [
+      ["meeus-sidereal-rate", ["package/dist/houses-extra.d.ts", "package/dist/houses-extra.js", "package/dist/window.js"]],
+      ["jdn-calendar-algorithm", ["package/dist/chunk-KFTJMMG7.js"]],
+      ["hellenistic-lots", ["package/dist/api-BeFh-zKT.d.ts", "package/dist/chunk-U2TDDX6E.js", "package/dist/index.d.ts"]],
+      ["solar-year-conventions", ["package/dist/chunk-2DXLUHM5.js", "package/dist/index.d.ts", "package/dist/timing.js"]],
+      ["tt-minus-tai", ["package/dist/chunk-LTALVVC6.js", "package/dist/time-bands-BCmfa8FR.d.ts", "package/dist/time-scale-9vmKQPCn.d.ts"]],
+      ["void-of-course-convention", ["package/dist/techniques.d.ts", "package/dist/techniques.js"]],
+      ["astrometric-reduction-constants", ["package/dist/chunk-ID5EAAFY.js", "package/dist/chunk-VPDIH5FF.js", "package/dist/minor-bodies.js"]],
+      ["tdb-tt-series", ["package/dist/chunk-VPDIH5FF.js", "package/dist/minor-bodies.js"]],
+      ["sha256-round-constants", ["package/dist/chunk-VPDIH5FF.js"]],
+      ["ayanamsa-precession-models", ["package/dist/ayanamsa-DZTI8P1P.d.ts", "package/dist/chunk-ID5EAAFY.js"]],
+      ["calc-frame-constants", ["package/dist/calc.js"]],
+      ["calc-observer-ellipsoid", ["package/dist/calc.js"]],
+      ["calc-measured-bounds", ["package/dist/calc.js"]],
+      ["vedic-sign-lords-and-kp", ["package/dist/vedic.d.ts", "package/dist/vedic.js"]],
+      ["varga-rules", ["package/dist/vedic.d.ts", "package/dist/vedic.js"]],
+      ["vedic-motion-rates", ["package/dist/vedic.js"]]
+    ]) expect(byId(id)?.files, id).toEqual(files);
+    expect(byId("minor-body-tables").files).toEqual(["package/dist/minor-bodies.d.ts", "package/dist/minor-bodies.js"]);
+    expect(byId("gregorian-adoption").files).toEqual(["package/dist/chunk-ETZONQFT.js", "package/dist/geo.d.ts"]);
+    // Every dropped notice section's subject is an excluded dataset.
+    const dropped = { "DE440 entry": "de440-iau2006-frames", "DE440 pack": "de440-pack", "Minor-body tables": "minor-body-tables", "Star positions and motions": "ayanamsa-star-values" };
+    for (const [section, id] of Object.entries(dropped)) expect(byId(id)?.status, section).toBe("excluded");
+  });
+
+  it("[P2] checks the probes' raw output for birth input before anything else, and names no part of it", () => {
+    for (const leak of ['{"input":{"utc":"x"}}', "2000-01-01T12:00:00Z", "lat 51.5,", "lon -0.1}", "1950-06-15", "Europe/London", '"latitude":1']) expect(BIRTH_TOKENS.test(leak), leak).toBe(true);
+    for (const clean of ['{"digest":"ab","summary":{"offsetMinutes":60,"houseSystem":"placidus"}}', "-0.12", "151.5", "0.15"]) expect(BIRTH_TOKENS.test(clean), clean).toBe(false);
+    const source = readFileSync(SCRIPT.replace(/\.mjs$/u, ".test.mjs"), "utf8");
+    const helper = source.slice(source.indexOf("const child = (directory, file) => {"), source.indexOf("const expectOmitted"));
+    expect(helper.indexOf("BIRTH_TOKENS.test(result.stdout")).toBeGreaterThan(-1);
+    expect(helper.indexOf("BIRTH_TOKENS.test(result.stdout")).toBeLessThan(helper.indexOf("JSON.parse"));
+    expect(helper.indexOf("BIRTH_TOKENS.test(result.stdout")).toBeLessThan(helper.indexOf("expect(result.status"));
+  });
+
+  it("[P3] ends a hashbang comment at any ECMAScript line terminator", () => {
+    for (const code of [0x0a, 0x0d, 0x2028, 0x2029]) {
+      const end = String.fromCharCode(code);
+      expect(moduleSpecifiers(`#!/usr/bin/env node${end}import("secret");`), code.toString(16)).toEqual({ static: [], dynamic: ["secret"], problems: [] });
+    }
+    expect(moduleSpecifiers('#!/usr/bin/env node import("hidden")')).toEqual({ static: [], dynamic: [], problems: [] });
   });
 });
