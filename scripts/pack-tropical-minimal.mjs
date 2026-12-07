@@ -489,10 +489,10 @@ export const REVIEWED_ARCHIVES = Object.freeze({
         ["dist/chunk-2DXLUHM5.js", "dist/index.d.ts", "dist/timing.js"],
         { "dist/chunk-2DXLUHM5.js": "var PROGRESSION_DAYS_PER_YEAR = 365.2422;", "dist/index.d.ts": "declare const PROGRESSION_DAYS_PER_YEAR = 365.2422;", "dist/timing.js": "var SUN_MEAN_MOTION = 0.98564736;" }),
       dataset("tt-minus-tai", "retained", "TT - TAI and the continuous-UTC offset",
-        "TT - TAI, 32.184 s exactly (TT_MINUS_TAI_MS), and the continuous-UTC rule after the IERS table, TT = UTC + 69.184 s (TAI - UTC of 37 s plus 32.184 s), which the declarations state",
+        "TT - TAI, 32.184 s exactly (TT_MINUS_TAI_MS), and the continuous-UTC rule after the IERS table, TT = UTC + 69.184 s (TAI - UTC of 37 s plus 32.184 s), which the declarations state and the receipt's continuous-UTC convention names",
         "the defining offset of TT from TAI, as upstream src/time-scale.ts states it",
-        ["dist/chunk-LTALVVC6.js", "dist/time-bands-BCmfa8FR.d.ts", "dist/time-scale-9vmKQPCn.d.ts"],
-        { "dist/chunk-LTALVVC6.js": "var TT_MINUS_TAI_MS = 32184;", "dist/time-bands-BCmfa8FR.d.ts": "TT is UTC + 69.184 s exactly", "dist/time-scale-9vmKQPCn.d.ts": "TT = UTC + 69.184 s" }),
+        ["dist/chunk-LTALVVC6.js", "dist/receipt.js", "dist/time-bands-BCmfa8FR.d.ts", "dist/time-scale-9vmKQPCn.d.ts"],
+        { "dist/chunk-LTALVVC6.js": ["var TT_MINUS_TAI_MS = 32184;", "32.184 s + TAI"], "dist/receipt.js": "tt-utc-plus-69.184s", "dist/time-bands-BCmfa8FR.d.ts": "TT is UTC + 69.184 s exactly", "dist/time-scale-9vmKQPCn.d.ts": "TT = UTC + 69.184 s" }),
       dataset("void-of-course-convention", "retained", "The void-of-course Moon's convention",
         "the void-of-course Moon as the last exact Ptolemaic aspect before the Moon leaves its sign (VOID_OF_COURSE_CONVENTION), with its source",
         "W. Lilly, Christian Astrology (London, 1647), p. 112, as the techniques entry cites it",
@@ -972,7 +972,7 @@ export function moduleSpecifiers(text) {
       found.problems.push("it calls require()");
     }
   }
-  for (const comment of comments) if (/^\/\/\/\s*<reference\b/u.test(comment)) found.problems.push(`it has a triple-slash directive (${comment.trim()})`);
+  for (const comment of comments) if (/^\/\/\/\s*<reference\b/iu.test(comment)) found.problems.push(`it has a triple-slash directive (${comment.trim()})`);
   return found;
 }
 
@@ -1760,17 +1760,14 @@ export function safeGitEnv(source, path) {
  * node_modules/.bin, by the PATH
  * entry's spelling or by where it and the executable resolve to (the
  * system's realpath, compared case-folded on case-folding platforms), with
+ * its resolved path as `git` (what runs), and
  * the PATH it was found on (relative entries, node_modules/.bin directories
  * and the checkout's own left out), which git runs with. A git the checkout
  * supplies never decides the registry, the tag or an ancestry.
  */
-const FOUND_GIT = new Map();
 export function gitExecutable({ path = process.env[PATH_KEY] ?? "", checkout = ROOT, roots = [] } = {}) {
-  // Found once for each PATH and set of excluded directories: the lookup is the same until either changes.
-  const homes = [...new Set([checkout, ...roots].map(realOr))];
-  const key = `${homes.join("\0")}\0\0${path}`;
-  if (!FOUND_GIT.has(key)) FOUND_GIT.set(key, findGit(path, homes));
-  return FOUND_GIT.get(key);
+  // Looked up afresh for every git run, so a symbolic link retargeted since the last one is judged by its new target.
+  return findGit(path, [...new Set([checkout, ...roots].map(realOr))]);
 }
 
 function findGit(path, homes) {
@@ -1786,7 +1783,8 @@ function findGit(path, homes) {
       try {
         accessSync(candidate, constants.X_OK);
         const real = nativeRealpath(candidate);
-        if (statSync(candidate).isFile() && outside(real) && !isBinDirectory(dirname(real))) return { git: candidate, path: entries.join(delimiter) };
+        // The resolved executable is what runs, so a link cannot be retargeted between this check and the run.
+        if (statSync(real).isFile() && outside(real) && !isBinDirectory(dirname(real))) return { git: real, path: entries.join(delimiter) };
       } catch {
         // Not here.
       }
@@ -2092,7 +2090,7 @@ function realOrResolved(path) {
     if (dirname(at) === at) break;
     at = dirname(at);
   }
-  return join(realpathSync(at), ...rest);
+  return join(nativeRealpath(at), ...rest);
 }
 
 /** The output directory: absolute and outside the checkout `root` (compared case-insensitively where the file system may be). */
@@ -2176,16 +2174,26 @@ function occupied(path) {
   }
 }
 
+/** A file's identity: its device and inode. */
+const identity = (stat) => ({ dev: stat.dev, ino: stat.ino });
+const sameIdentity = (a, b) => a.dev === b.dev && a.ino === b.ino;
+/** Exclusive creation, never through a symbolic link (O_NOFOLLOW where the platform has it). */
+const CREATE_EXCLUSIVE = constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | (constants.O_NOFOLLOW ?? 0);
+
 /**
  * Writes the tarball and then the manifest into `out`, each only where
- * nothing is (a dangling symbolic link counts): each file is opened
- * exclusively ("wx") and counted as this call's from that moment, then
- * written through `writeTo(fd, bytes, path)` and closed. If anything fails,
- * every file this call created, even one written in part, and the
+ * nothing is (a dangling symbolic link counts). The directory is pinned: its
+ * resolved path must stay `out`, outside the checkout `root`, and its device
+ * and inode the same, checked before each file is created and after. Each
+ * file is created exclusively, never through a symbolic link, and its device
+ * and inode are recorded from the open descriptor; it is then written through
+ * `writeTo(fd, bytes, path)` and closed. If anything fails, a file this call
+ * created is removed only while the path still names that very file and the
+ * directory is still the pinned one; anything else is left and named. The
  * directories it made, while empty, are removed, and nothing that was there
  * before is touched.
  */
-function writeOutputs(out, outputs, writeTo, mkdir = mkdirSync, unlink = unlinkSync) {
+function writeOutputs(out, outputs, writeTo, mkdir = mkdirSync, unlink = unlinkSync, root = ROOT) {
   for (const [path] of outputs) {
     if (!directlyIn(out, path)) throw new Refusal(1, `${path} is not a file directly in ${out}`);
     if (occupied(path)) throw new Refusal(2, `${path} exists; write to a new --out directory`);
@@ -2206,25 +2214,60 @@ function writeOutputs(out, outputs, writeTo, mkdir = mkdirSync, unlink = unlinkS
       throw new Refusal(1, `cannot create the output directory ${out} (${error.code ?? error.message})`);
     }
   }
+  /** The directory as it is now: its resolved path, which must be `out` and outside the checkout, and its identity. */
+  const directoryNow = () => {
+    const real = nativeRealpath(out);
+    if (real !== out || insideOf(real, realOr(root))) throw new Refusal(1, `the output directory ${out} now resolves to ${real}; nothing more is written there`);
+    const stat = statSync(real);
+    if (!stat.isDirectory()) throw new Refusal(1, `the output directory ${out} is no longer a directory`);
+    return identity(stat);
+  };
+  const pinned = directoryNow();
+  const directoryUnchanged = () => {
+    if (!sameIdentity(directoryNow(), pinned)) throw new Refusal(1, `the output directory ${out} was replaced while the package was written`);
+  };
   const written = [];
   try {
     for (const [path, bytes] of outputs) {
-      const fd = openSync(path, "wx");
-      written.push(path);
+      directoryUnchanged();
+      const fd = openSync(path, CREATE_EXCLUSIVE, 0o644);
       try {
+        written.push({ path, ...identity(fstatSync(fd)) });
+        directoryUnchanged();
         writeTo(fd, bytes, path);
       } finally {
         closeSync(fd);
       }
     }
   } catch (error) {
+    let directoryKept = true;
+    try {
+      directoryUnchanged();
+    } catch {
+      directoryKept = false;
+    }
     const stuck = [];
-    for (const path of written.reverse()) {
+    for (const created of written.reverse()) {
+      if (!directoryKept) {
+        stuck.push(`${created.path} (the output directory changed; not removed)`);
+        continue;
+      }
+      let now;
       try {
-        unlink(path);
+        now = lstatSync(created.path);
       } catch (failure) {
         // Only ENOENT means already gone; anything else leaves the file, and the refusal says so.
-        if (failure?.code !== "ENOENT") stuck.push(`${path} (${failure?.code ?? failure?.message})`);
+        if (failure?.code !== "ENOENT") stuck.push(`${created.path} (${failure?.code ?? failure?.message})`);
+        continue;
+      }
+      if (!now.isFile() || !sameIdentity(identity(now), created)) {
+        stuck.push(`${created.path} (replaced since this run created it; not removed)`);
+        continue;
+      }
+      try {
+        unlink(created.path);
+      } catch (failure) {
+        if (failure?.code !== "ENOENT") stuck.push(`${created.path} (${failure?.code ?? failure?.message})`);
       }
     }
     if (made !== undefined && stuck.length === 0) {
@@ -2238,7 +2281,8 @@ function writeOutputs(out, outputs, writeTo, mkdir = mkdirSync, unlink = unlinkS
         if (directory === made || dirname(directory) === directory) break;
       }
     }
-    throw new Refusal(1, `cannot write ${outputs.map(([path]) => path).join(" and ")} (${error.code ?? error.message}); ` +
+    const reason = error instanceof Refusal ? error.message : `${error.code ?? error.message}`;
+    throw new Refusal(1, `cannot write ${outputs.map(([path]) => path).join(" and ")} (${reason}); ` +
       (stuck.length === 0 ? "removed what this run wrote" : `could not remove ${listOf(stuck)}, which this run wrote: remove ${stuck.length === 1 ? "it" : "them"} before a new run`));
   }
 }
@@ -2281,7 +2325,7 @@ export async function run(args, { stdout = process.stdout, stderr = process.stde
     if (options.requireC04Free && built.c04.status !== "absent-verified") throw c04Refusal(built.c04, source.record.version, source.record.sha256);
     const tarballPath = join(out, built.tarballName);
     const manifestPath = join(out, MANIFEST_NAME);
-    writeOutputs(out, [[tarballPath, built.tarball], [manifestPath, built.manifestText]], writeTo, mkdir, unlink);
+    writeOutputs(out, [[tarballPath, built.tarball], [manifestPath, built.manifestText]], writeTo, mkdir, unlink, root);
     stdout.write(`pack-tropical-minimal: wrote ${tarballPath} (${built.manifest.tarball.bytes} bytes, SHA-256 ${built.manifest.tarball.sha256}) and ${manifestPath}, ` +
       `from ${UPSTREAM_NAME} ${source.record.version} (${source.record.file}, SHA-256 ${source.record.sha256}): ${built.manifest.exports.length} entry points, ` +
       `${built.manifest.files.length} files; c04 ${built.c04.status}${built.c04.markers.length > 0 ? ` (${built.c04.markers.length} markers)` : ""}\n`);

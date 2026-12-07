@@ -34,7 +34,7 @@
 // A regression test of the packager's output, not accuracy evidence: the
 // parity checks hold the package to the archive it was cut from.
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, existsSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readSync, readdirSync, realpathSync, rmSync, symlinkSync, truncateSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, fstatSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readSync, readdirSync, realpathSync, renameSync, rmSync, symlinkSync, truncateSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, delimiter, dirname, join, posix, resolve, sep, win32 } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -95,8 +95,8 @@ const archiveOf = (version) => at(`artifacts/${CARRIED.find((entry) => entry.ver
 /** The golden package of 3.0.0: the SHA-256 and size of its tarball, the same on every host and supported Node. */
 const GOLDEN_TARBALL_SHA256 = "5fa9d62b2f330aac22f6942ee3256fe5e78e6973766f3af3d5e805524e981cbe";
 const GOLDEN_TARBALL_BYTES = 901_208;
-/** And of its detached manifest, which carries the data inventory (from the review of 8363d4b7; the timing tables from that of 48e39ffa; the day rulers, the dasha periods and the later transitions from that of 6d410b96; the IERS terms and Yogini from that of 6a53cb01; the IAU 2006 polynomials from that of 0eda1c1c; the Delta T band, sidereal time and the declaration files from that of 1808e65d; the lunar elements and formal errors from that of a524961b; equation (5.1), the sect lists and the ayanamsa epochs from that of 1f9708a8; the vedic and timing declarations, the nakshatras, the Trimsamsa and the UT1 spans from that of cd440d3e; the frame bias in the notices and the UT1 knots from that of 1cfc78b7; the notice copies and the sweep of every file and section from that of fadd5abd). */
-const GOLDEN_MANIFEST_SHA256 = "0d3514da1c22ecf16cacfc910b5e33d1f02b517d97fa1a3f375b6d35f70f73c3";
+/** And of its detached manifest, which carries the data inventory (from the review of 8363d4b7; the timing tables from that of 48e39ffa; the day rulers, the dasha periods and the later transitions from that of 6d410b96; the IERS terms and Yogini from that of 6a53cb01; the IAU 2006 polynomials from that of 0eda1c1c; the Delta T band, sidereal time and the declaration files from that of 1808e65d; the lunar elements and formal errors from that of a524961b; equation (5.1), the sect lists and the ayanamsa epochs from that of 1f9708a8; the vedic and timing declarations, the nakshatras, the Trimsamsa and the UT1 spans from that of cd440d3e; the frame bias in the notices and the UT1 knots from that of 1cfc78b7; the notice copies and the sweep of every file and section from that of fadd5abd; dist/receipt.js among the TT offset's holders from that of 48bcf41f). */
+const GOLDEN_MANIFEST_SHA256 = "6c7935c7d6108fb196c7f8c5ec3fd547b71536533c4c57dcd57729f2b18e267e";
 
 /** The audit's 3.0.0 inventory (ZOD-456): 14 entry pairs, the four lite parts, 24 of the 26 chunks, ten shared declarations and 16 shards. */
 const ENTRY_FILES = ["index", "conventions", "core", "crossings", "deltat", "geo", "houses-extra", "lite", "receipt", "sky", "techniques", "time", "timing", "window"];
@@ -750,15 +750,21 @@ export const used = [chart, ${SUBPATHS.slice(1).map((_, index) => `entry${index}
 
   it("type-checks every kept subpath under nodenext with skipLibCheck off, and fails when a shared declaration is missing", () => {
     const tsc = at("node_modules/typescript/bin/tsc");
+    // tsc echoes source lines, and types.mts holds a synthetic birth: its output is checked for birth input first, and
+    // a failure reports only the exit status and the TS error codes, never the output itself.
+    const codesOf = (result) => [...new Set(`${result.stdout}${result.stderr}`.match(/TS\d{4}/gu) ?? [])].join(", ") || "none";
+    const quiet = (result, what) => expect(BIRTH_TOKENS.test(result.stdout ?? "") || BIRTH_TOKENS.test(result.stderr ?? ""), `${what} printed part of a birth input; its output is not shown`).toBe(false);
     const checked = spawnSync(process.execPath, [tsc, "-p", join(consumer, "tsconfig.json")], { cwd: consumer, encoding: "utf8", timeout: TIMEOUT });
-    expect(checked.status, `${checked.stdout}${checked.stderr}`).toBe(0);
+    quiet(checked, "tsc on the consumer");
+    expect(checked.status, `tsc exited with ${checked.status}; error codes: ${codesOf(checked)}`).toBe(0);
     const broken = join(temp, "consumer-broken");
     unpackInto(withMember(minimal, "dist/houses-DSlr3oIq.d.ts", null), join(broken, "node_modules", "@zodiacs", "engine-tropical-minimal"));
     cpSync(join(consumer, "node_modules", "astronomy-engine"), join(broken, "node_modules", "astronomy-engine"), { recursive: true });
     for (const file of ["types.mts", "tsconfig.json"]) cpSync(join(consumer, file), join(broken, file));
     const failed = spawnSync(process.execPath, [tsc, "-p", join(broken, "tsconfig.json")], { cwd: broken, encoding: "utf8", timeout: TIMEOUT });
-    expect(failed.status).not.toBe(0);
-    expect(failed.stdout).toMatch(/TS2307: Cannot find module '\.\/houses-DSlr3oIq\.js'/u);
+    quiet(failed, "tsc on the broken consumer");
+    expect(failed.status !== 0, `tsc exited with ${failed.status}; error codes: ${codesOf(failed)}`).toBe(true);
+    expect(/TS2307: Cannot find module '\.\/houses-DSlr3oIq\.js'/u.test(failed.stdout), `tsc did not report the missing declaration; error codes: ${codesOf(failed)}`).toBe(true);
   }, TIMEOUT);
 });
 
@@ -2299,7 +2305,7 @@ describe("review findings of fadd5abd, and the sweep of every file and section",
       ["jdn-calendar-algorithm", ["package/dist/chunk-KFTJMMG7.js"]],
       ["hellenistic-lots", ["package/dist/api-BeFh-zKT.d.ts", "package/dist/chunk-U2TDDX6E.js", "package/dist/index.d.ts"]],
       ["solar-year-conventions", ["package/dist/chunk-2DXLUHM5.js", "package/dist/index.d.ts", "package/dist/timing.js"]],
-      ["tt-minus-tai", ["package/dist/chunk-LTALVVC6.js", "package/dist/time-bands-BCmfa8FR.d.ts", "package/dist/time-scale-9vmKQPCn.d.ts"]],
+      ["tt-minus-tai", ["package/dist/chunk-LTALVVC6.js", "package/dist/receipt.js", "package/dist/time-bands-BCmfa8FR.d.ts", "package/dist/time-scale-9vmKQPCn.d.ts"]],
       ["void-of-course-convention", ["package/dist/techniques.d.ts", "package/dist/techniques.js"]],
       ["astrometric-reduction-constants", ["package/dist/chunk-ID5EAAFY.js", "package/dist/chunk-VPDIH5FF.js", "package/dist/minor-bodies.js"]],
       ["tdb-tt-series", ["package/dist/chunk-VPDIH5FF.js", "package/dist/minor-bodies.js"]],
@@ -2320,8 +2326,10 @@ describe("review findings of fadd5abd, and the sweep of every file and section",
   });
 
   it("[P2] checks the probes' raw output for birth input before anything else, and names no part of it", () => {
-    for (const leak of ['{"input":{"utc":"x"}}', "2000-01-01T12:00:00Z", "lat 51.5,", "lon -0.1}", "1950-06-15", "Europe/London", '"latitude":1']) expect(BIRTH_TOKENS.test(leak), leak).toBe(true);
-    for (const clean of ['{"digest":"ab","summary":{"offsetMinutes":60,"houseSystem":"placidus"}}', "-0.12", "151.5", "0.15"]) expect(BIRTH_TOKENS.test(clean), clean).toBe(false);
+    const leaks = ['{"input":{"utc":"x"}}', "2000-01-01T12:00:00Z", "lat 51.5,", "lon -0.1}", "1950-06-15", "Europe/London", '"latitude":1'];
+    leaks.forEach((leak, index) => expect(BIRTH_TOKENS.test(leak), `synthetic token #${index}`).toBe(true));
+    const cleans = ['{"digest":"ab","summary":{"offsetMinutes":60,"houseSystem":"placidus"}}', "-0.12", "151.5", "0.15"];
+    cleans.forEach((clean, index) => expect(BIRTH_TOKENS.test(clean), `clean sample #${index}`).toBe(false));
     const source = readFileSync(SCRIPT.replace(/\.mjs$/u, ".test.mjs"), "utf8");
     const helper = source.slice(source.indexOf("const child = (directory, file) => {"), source.indexOf("const expectOmitted"));
     expect(helper.indexOf("BIRTH_TOKENS.test(result.stdout")).toBeGreaterThan(-1);
@@ -2335,5 +2343,93 @@ describe("review findings of fadd5abd, and the sweep of every file and section",
       expect(moduleSpecifiers(`#!/usr/bin/env node${end}import("secret");`), code.toString(16)).toEqual({ static: [], dynamic: ["secret"], problems: [] });
     }
     expect(moduleSpecifiers('#!/usr/bin/env node import("hidden")')).toEqual({ static: [], dynamic: [], problems: [] });
+  });
+});
+
+describe("review findings of 48bcf41f", () => {
+  it("[P1] leaves a file that replaced one it created, removing only its own", async () => {
+    const out = join(temp, "review12", "replaced");
+    mkdirSync(out, { recursive: true });
+    const tarball = join(out, built.tarballName);
+    const replacing = (fd, bytes, path) => {
+      if (basename(path) !== "MANIFEST.json") return writeFileSync(fd, bytes);
+      // Another file renamed over the tarball this run created: a new inode, made while the old one still exists.
+      writeFileSync(join(out, "other.tmp"), "someone else's file\n");
+      renameSync(join(out, "other.tmp"), tarball);
+      throw Object.assign(new Error("simulated"), { code: "EIO" });
+    };
+    const result = await cli(["--archive", ARCHIVE, "--out", out], { writeTo: replacing });
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain(`could not remove ${tarball} (replaced since this run created it; not removed)`);
+    expect(readFileSync(tarball, "utf8")).toBe("someone else's file\n");
+    expect(existsSync(join(out, "MANIFEST.json"))).toBe(false);
+  });
+
+  it("[P1] stops, and removes nothing, when the output directory is moved or swapped while it is written", async () => {
+    for (const [name, swap, message] of [
+      ["moved", (out) => {
+        renameSync(out, `${out}-moved`);
+        mkdirSync(out);
+      }, "was replaced while the package was written"],
+      ["linked", (out) => {
+        renameSync(out, `${out}-moved`);
+        symlinkSync(`${out}-moved`, out, "dir");
+      }, "now resolves to"]
+    ]) {
+      const out = join(temp, "review12", name);
+      mkdirSync(out, { recursive: true });
+      const swapping = (fd, bytes, path) => {
+        writeFileSync(fd, bytes);
+        if (basename(path) !== "MANIFEST.json") swap(out);
+      };
+      const result = await cli(["--archive", ARCHIVE, "--out", out], { writeTo: swapping });
+      expect(result.code, name).toBe(1);
+      expect(result.stderr, name).toContain(message);
+      expect(result.stderr, name).toContain(`${join(out, built.tarballName)} (the output directory changed; not removed)`);
+      // The tarball written before the swap is where the directory went, untouched; no manifest was created.
+      expect(readFileSync(join(`${out}-moved`, built.tarballName)).equals(built.tarball), name).toBe(true);
+      expect(existsSync(join(`${out}-moved`, "MANIFEST.json")), name).toBe(false);
+    }
+  });
+
+  it("[P2] returns the resolved git and looks it up afresh, so a retargeted link is judged by its new target", () => {
+    const base = join(temp, "review12", "git-link");
+    const [first, second, bin] = ["first", "second", "bin"].map((name) => join(base, name));
+    for (const directory of [first, second, bin]) mkdirSync(directory, { recursive: true });
+    writeFileSync(join(first, "git-first"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    writeFileSync(join(second, "git-second"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    symlinkSync(join(first, "git-first"), join(bin, "git"));
+    const options = { path: bin, checkout: join(temp, "review12", "no-checkout") };
+    expect(gitExecutable(options).git).toBe(realpathSync(join(first, "git-first")));
+    unlinkSync(join(bin, "git"));
+    symlinkSync(join(second, "git-second"), join(bin, "git"));
+    expect(gitExecutable(options).git).toBe(realpathSync(join(second, "git-second")));
+    // Retargeted into a node_modules/.bin, the same link is refused at once.
+    const npmBin = join(base, "node_modules", ".bin");
+    mkdirSync(npmBin, { recursive: true });
+    writeFileSync(join(npmBin, "git-npm"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    unlinkSync(join(bin, "git"));
+    symlinkSync(join(npmBin, "git-npm"), join(bin, "git"));
+    expect(() => gitExecutable(options)).toThrow(/no git was found on PATH/u);
+  });
+
+  it("[P2] refuses a triple-slash directive in any capitalization", () => {
+    for (const directive of ['/// <Reference path="./secret.d.ts" />', '/// <REFERENCE types="node" />', '/// <reference path="./x.d.ts" />']) {
+      expect(moduleSpecifiers(`${directive}\nexport {};`).problems.join(), directive).toContain("triple-slash directive");
+    }
+    const planted = withMember(upstream, "dist/time.d.ts", `/// <Reference path="./secret.d.ts" />\n${text(upstream, "dist/time.d.ts")}`);
+    expect(() => planProfile(planted, JSON.parse(text(upstream, "package.json")))).toThrow(/dist\/time\.d\.ts: it has a triple-slash directive/u);
+  });
+
+  it("[P2] lists dist/receipt.js, whose continuous-UTC convention names TT = UTC + 69.184 s, with the TT offset", () => {
+    const offset = built.manifest.dataInventory.retained.find((item) => item.id === "tt-minus-tai");
+    expect(offset.files).toContain("package/dist/receipt.js");
+    expect(text(minimal, "dist/receipt.js")).toContain("tt-utc-plus-69.184s");
+    expect(text(minimal, "dist/chunk-LTALVVC6.js")).toContain("32.184 s + TAI");
+    // No other kept file states either value.
+    const stating = [...minimal].filter(([path, bytes]) => !path.includes("/tzdb-") && /69\.184|32\.184|32184/u.test(bytes.toString("utf8"))).map(([path]) => path);
+    expect(stating.every((path) => offset.files.includes(path)), stating.join(" ")).toBe(true);
+    const changed = withMember(upstream, "dist/receipt.js", text(upstream, "dist/receipt.js").replace("tt-utc-plus-69.184s", "tt-utc-plus-69.2s"));
+    expect(() => buildMinimal({ members: changed, source, reviewedArchives: auditedFor(changed) })).toThrow(/receipt\.js should hold the retained dataset tt-minus-tai/u);
   });
 });
