@@ -156,6 +156,18 @@ const withMember = (files, path, bytes) => {
  * parsed or compared, and a failure names no part of them.
  */
 const BIRTH_TOKENS = /2000-01-01T12|1950-06-15|Europe\/London|"input"|"latitude"|"longitude"|(?<![0-9.])51\.5(?![0-9])|(?<![0-9.])-0\.1(?![0-9])/u;
+/** The probes' synthetic birth, as the line of source they run. Kept here, far from every assertion's code frame. */
+const SYNTHETIC_BIRTH_SOURCE = 'const birth = { utc: "2000-01-01T12:00:00Z", latitude: 51.5, longitude: -0.1, houseSystem: "placidus" };';
+/**
+ * Samples for the redaction test, kept here and not beside its assertions, so that a failing assertion's code
+ * frame shows none of them: `leaks` each hold part of the synthetic birth input, `cleans` none.
+ */
+function syntheticBirthSamples() {
+  return {
+    leaks: ['{"input":{"utc":"x"}}', "2000-01-01T12:00:00Z", "lat 51.5,", "lon -0.1}", "1950-06-15", "Europe/London", '"latitude":1'],
+    cleans: ['{"digest":"ab","summary":{"offsetMinutes":60,"houseSystem":"placidus"}}', "-0.12", "151.5", "0.15"]
+  };
+}
 /** REVIEWED_ARCHIVES with 3.0.0's audit remade for `members`: the kept files' audit of those bytes, all else the same. */
 const auditedFor = (members) => {
   const plan = planProfile(members, JSON.parse(text(members, "package.json")));
@@ -606,7 +618,7 @@ const NAME = ${JSON.stringify(name)};
 const KEPT = ${JSON.stringify(SUBPATHS)};
 const OMITTED = ${JSON.stringify(OMITTED_SUBPATHS)};
 const shape = (module) => Object.keys(module).sort().map((key) => [key, typeof module[key]]);
-const birth = { utc: "2000-01-01T12:00:00Z", latitude: 51.5, longitude: -0.1, houseSystem: "placidus" };
+${SYNTHETIC_BIRTH_SOURCE}
 `;
       writeFileSync(join(directory, "esm.mjs"), `import { createHash } from "node:crypto";
 ${shared}
@@ -732,7 +744,7 @@ export const used = [chart, ${SUBPATHS.slice(1).map((_, index) => `entry${index}
     });
     expect(mine.summary.receiptBytes).toBeGreaterThan(1000);
     // Nothing of the birth input reaches stdout.
-    expect(JSON.stringify(mine)).not.toMatch(/2000-01-01T12|51\.5|1950-06-15|"input"/u);
+    expect(BIRTH_TOKENS.test(JSON.stringify(mine)), "the probe's result holds part of a birth input").toBe(false);
     expectOmitted(mine.omitted);
     expect(Object.values(full.omitted).every((outcome) => outcome === "loaded")).toBe(true);
   }, TIMEOUT);
@@ -744,7 +756,7 @@ export const used = [chart, ${SUBPATHS.slice(1).map((_, index) => `entry${index}
     expect(Object.keys(mine.shapes)).toEqual(SUBPATHS.map((subpath) => subpath || "."));
     expect(mine.digest).toBe(full.digest);
     expect(mine.lite).toEqual([expect.any(Number), ["domicile"], "day", 30]);
-    expect(JSON.stringify(mine)).not.toMatch(/2000-01-01T12|51\.5|"input"/u);
+    expect(BIRTH_TOKENS.test(JSON.stringify(mine)), "the probe's result holds part of a birth input").toBe(false);
     expectOmitted(mine.omitted);
   }, TIMEOUT);
 
@@ -1245,6 +1257,20 @@ describe("git fixtures: repositories that borrow this one's objects", () => {
       rmSync(inCheckout, { recursive: true, force: true });
     }
     expect(existsSync(ran)).toBe(false);
+  }, TIMEOUT);
+
+  it("[P2] writes to a POSIX sibling named <root>\\output, which outputDirectory and the write-time pin both take as outside the root", async () => {
+    const out = `${repo}${String.fromCharCode(92)}output`;
+    if (process.platform === "win32") {
+      // On Windows the backslash separates, so the same spelling is inside the root, and both refuse it.
+      expect((await cli(["--archive", ARCHIVE, "--out", out], { root: repo })).code).toBe(2);
+      return;
+    }
+    expect(outputDirectory(out, { root: repo })).toBe(out);
+    const result = await cli(["--archive", ARCHIVE, "--out", out], { root: repo });
+    expect(result.code, result.stderr).toBe(0);
+    expect(readFileSync(join(out, built.tarballName)).equals(built.tarball)).toBe(true);
+    expect(existsSync(join(repo, "output"))).toBe(false);
   }, TIMEOUT);
 
   it("[P3] refuses a tag that carries a version HEAD records only as withdrawn", () => {
@@ -2227,7 +2253,7 @@ describe("review findings of 1cfc78b7", () => {
   });
 
   it("[P2] compares path roots and segments itself, so fold: false is case-sensitive on Windows paths too", () => {
-    const windows = { paths: { resolve: win32.resolve, parse: win32.parse } };
+    const windows = { paths: { resolve: win32.resolve, parse: win32.parse, sep: win32.sep } };
     expect(insideOf("C:\\Repo\\tools\\git.exe", "C:\\repo", { fold: false, ...windows })).toBe(false);
     expect(insideOf("C:\\Repo\\tools\\git.exe", "C:\\repo", { fold: true, ...windows })).toBe(true);
     expect(insideOf("C:\\Repo\\tools", "C:\\Repo", { fold: false, ...windows })).toBe(true);
@@ -2236,7 +2262,7 @@ describe("review findings of 1cfc78b7", () => {
     expect(insideOf("C:\\Repo\\..\\Other", "C:\\Repo", { fold: true, ...windows })).toBe(false);
     // path.win32.relative folds case itself, which is why it is not used.
     expect(win32.relative("C:\\repo", "C:\\Repo\\tools")).toBe("tools");
-    const posixPaths = { paths: { resolve: posix.resolve, parse: posix.parse } };
+    const posixPaths = { paths: { resolve: posix.resolve, parse: posix.parse, sep: posix.sep } };
     expect(insideOf("/Repo/tools", "/repo", { fold: false, ...posixPaths })).toBe(false);
     expect(insideOf("/Repo/tools", "/repo", { fold: true, ...posixPaths })).toBe(true);
     expect(insideOf("/repo", "/repo", { fold: false, ...posixPaths })).toBe(true);
@@ -2326,9 +2352,8 @@ describe("review findings of fadd5abd, and the sweep of every file and section",
   });
 
   it("[P2] checks the probes' raw output for birth input before anything else, and names no part of it", () => {
-    const leaks = ['{"input":{"utc":"x"}}', "2000-01-01T12:00:00Z", "lat 51.5,", "lon -0.1}", "1950-06-15", "Europe/London", '"latitude":1'];
+    const { leaks, cleans } = syntheticBirthSamples();
     leaks.forEach((leak, index) => expect(BIRTH_TOKENS.test(leak), `synthetic token #${index}`).toBe(true));
-    const cleans = ['{"digest":"ab","summary":{"offsetMinutes":60,"houseSystem":"placidus"}}', "-0.12", "151.5", "0.15"];
     cleans.forEach((clean, index) => expect(BIRTH_TOKENS.test(clean), `clean sample #${index}`).toBe(false));
     const source = readFileSync(SCRIPT.replace(/\.mjs$/u, ".test.mjs"), "utf8");
     const helper = source.slice(source.indexOf("const child = (directory, file) => {"), source.indexOf("const expectOmitted"));
@@ -2360,7 +2385,9 @@ describe("review findings of 48bcf41f", () => {
     };
     const result = await cli(["--archive", ARCHIVE, "--out", out], { writeTo: replacing });
     expect(result.code).toBe(1);
-    expect(result.stderr).toContain(`could not remove ${tarball} (replaced since this run created it; not removed)`);
+    expect(result.stderr).toContain(`left ${tarball} (another file than the one this run created) untouched: it is no longer verifiably what this run wrote, so check it before a new run`);
+    expect(result.stderr).not.toContain("could not remove");
+    expect(result.stderr).not.toContain("which this run wrote: remove");
     expect(readFileSync(tarball, "utf8")).toBe("someone else's file\n");
     expect(existsSync(join(out, "MANIFEST.json"))).toBe(false);
   });
@@ -2385,7 +2412,8 @@ describe("review findings of 48bcf41f", () => {
       const result = await cli(["--archive", ARCHIVE, "--out", out], { writeTo: swapping });
       expect(result.code, name).toBe(1);
       expect(result.stderr, name).toContain(message);
-      expect(result.stderr, name).toContain(`${join(out, built.tarballName)} (the output directory changed; not removed)`);
+      expect(result.stderr, name).toContain(`left ${join(out, built.tarballName)} (the output directory changed) untouched: it is no longer verifiably what this run wrote`);
+      expect(result.stderr, name).not.toContain("could not remove");
       // The tarball written before the swap is where the directory went, untouched; no manifest was created.
       expect(readFileSync(join(`${out}-moved`, built.tarballName)).equals(built.tarball), name).toBe(true);
       expect(existsSync(join(`${out}-moved`, "MANIFEST.json")), name).toBe(false);
@@ -2431,5 +2459,73 @@ describe("review findings of 48bcf41f", () => {
     expect(stating.every((path) => offset.files.includes(path)), stating.join(" ")).toBe(true);
     const changed = withMember(upstream, "dist/receipt.js", text(upstream, "dist/receipt.js").replace("tt-utc-plus-69.184s", "tt-utc-plus-69.2s"));
     expect(() => buildMinimal({ members: changed, source, reviewedArchives: auditedFor(changed) })).toThrow(/receipt\.js should hold the retained dataset tt-minus-tai/u);
+  });
+});
+
+describe("review findings of 071d4c9d", () => {
+  it("[P1] checks the directory and both files after the manifest's write, and reports a swap then as untouched paths", async () => {
+    for (const [name, change, message] of [
+      ["directory", (out) => {
+        renameSync(out, `${out}-moved`);
+        mkdirSync(out);
+      }, "was replaced while the package was written"],
+      ["tarball", (out) => {
+        writeFileSync(join(out, "other.tmp"), "someone else's file\n");
+        renameSync(join(out, "other.tmp"), join(out, built.tarballName));
+      }, `${built.tarballName} was replaced while the package was written`]
+    ]) {
+      const out = join(temp, "review13", name);
+      mkdirSync(out, { recursive: true });
+      // The change comes after the manifest's own bytes are written, the last write before success.
+      const late = (fd, bytes, path) => {
+        writeFileSync(fd, bytes);
+        if (basename(path) === "MANIFEST.json") change(out);
+      };
+      const result = await cli(["--archive", ARCHIVE, "--out", out], { writeTo: late });
+      expect(result.code, name).toBe(1);
+      expect(result.stderr, name).toContain(message);
+      expect(result.stdout, name).toBe("");
+      expect(result.stderr, name).not.toContain("which this run wrote: remove");
+      if (name === "directory") {
+        // Both files were made in the directory that moved: left there, untouched, and named as unverifiable.
+        for (const file of [built.tarballName, "MANIFEST.json"]) {
+          expect(result.stderr, file).toContain(`${join(out, file)} (the output directory changed)`);
+          expect(existsSync(join(`${out}-moved`, file)), file).toBe(true);
+        }
+      } else {
+        // The other file is left; the manifest, still this run's, is removed.
+        expect(result.stderr).toContain(`left ${join(out, built.tarballName)} (another file than the one this run created) untouched`);
+        expect(readFileSync(join(out, built.tarballName), "utf8")).toBe("someone else's file\n");
+        expect(existsSync(join(out, "MANIFEST.json"))).toBe(false);
+      }
+    }
+  });
+
+  it("[P1] reports partial outputs it could not remove apart from paths it left because they changed", async () => {
+    const out = join(temp, "review13", "both");
+    mkdirSync(out, { recursive: true });
+    const failing = (fd, bytes, path) => {
+      writeFileSync(fd, bytes);
+      if (basename(path) !== "MANIFEST.json") return;
+      writeFileSync(join(out, "other.tmp"), "someone else's file\n");
+      renameSync(join(out, "other.tmp"), join(out, built.tarballName));
+      throw Object.assign(new Error("simulated"), { code: "EIO" });
+    };
+    const refusing = () => {
+      throw Object.assign(new Error("simulated read-only file system"), { code: "EROFS" });
+    };
+    const result = await cli(["--archive", ARCHIVE, "--out", out], { writeTo: failing, unlink: refusing });
+    expect(result.code).toBe(1);
+    expect(result.stderr).toContain(`could not remove ${join(out, "MANIFEST.json")} (EROFS), which this run wrote: remove it before a new run`);
+    expect(result.stderr).toContain(`left ${join(out, built.tarballName)} (another file than the one this run created) untouched: it is no longer verifiably what this run wrote, so check it before a new run`);
+    expect(result.stderr).not.toMatch(new RegExp(`could not remove [^;]*${built.tarballName.replace(/\./gu, "\\.")}`, "u"));
+  });
+
+  it("[P2] treats a backslash in a POSIX name as part of the name in outputDirectory and the write-time pin alike", () => {
+    const bs = String.fromCharCode(92);
+    expect(insideOf(`/work/repo${bs}output`, "/work/repo", { fold: false, paths: posix })).toBe(false);
+    expect(insideOf(`/work/repo${bs}output`, "/work/repo", { fold: false, paths: { resolve: posix.resolve, parse: posix.parse, sep: posix.sep } })).toBe(false);
+    expect(insideOf(`C:${bs}repo${bs}output`, `C:${bs}repo`, { fold: false, paths: win32 })).toBe(true);
+    expect(insideOf(`C:/repo/output`, `C:${bs}repo`, { fold: false, paths: win32 })).toBe(true);
   });
 });

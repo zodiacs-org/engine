@@ -78,7 +78,7 @@ import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { accessSync, closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, rmdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { devNull } from "node:os";
-import { basename, delimiter, dirname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
+import { basename, delimiter, dirname, isAbsolute, join, parse, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 
@@ -1718,17 +1718,20 @@ const realOr = (path) => {
   }
 };
 /** Whether `path` is `directory` or inside it, by path components, compared case-folded where `fold` (the platform's default). */
-export function insideOf(path, directory, { fold = FOLDS_CASE, paths = { resolve, parse } } = {}) {
+export function insideOf(path, directory, { fold = FOLDS_CASE, paths = { resolve, parse, sep } } = {}) {
   // Root and segments compared one by one, not path.relative, which on Windows folds case whatever `fold` says.
+  // Segments split on the path module's own separators: / and \\ for Windows paths, / alone for POSIX paths, where
+  // a backslash is a character of a name.
+  const separators = paths.sep === "\\" ? /[\\/]+/u : /\/+/u;
   const split = (value) => {
     const full = paths.resolve(value);
     const root = paths.parse(full).root;
-    return { root, segments: full.slice(root.length).split(/[\\/]+/u).filter(Boolean) };
+    return { root: paths.sep === "\\" ? root.replace(/[\\/]+/gu, "/") : root, segments: full.slice(root.length).split(separators).filter(Boolean) };
   };
   const same = fold ? (a, b) => a.toLowerCase() === b.toLowerCase() : (a, b) => a === b;
   const inner = split(path);
   const outer = split(directory);
-  return same(inner.root.replace(/[\\/]+/gu, "/"), outer.root.replace(/[\\/]+/gu, "/"))
+  return same(inner.root, outer.root)
     && inner.segments.length >= outer.segments.length
     && outer.segments.every((segment, index) => same(segment, inner.segments[index]));
 }
@@ -2097,11 +2100,9 @@ function realOrResolved(path) {
 export function outputDirectory(out, { root = ROOT } = {}) {
   if (typeof out !== "string" || !isAbsolute(out)) throw new Refusal(2, `--out must be an absolute path, not ${JSON.stringify(out)}`);
   const target = realOrResolved(out);
-  const repository = realpathSync(root);
-  const fold = process.platform === "darwin" || process.platform === "win32" ? (path) => path.toLowerCase() : (path) => path;
-  // By path components, not by stripping characters: on POSIX a backslash at the end of a name is part of it.
-  const within = relative(fold(repository), fold(target));
-  if (within === "" || (!isAbsolute(within) && within.split(sep)[0] !== "..")) {
+  const repository = nativeRealpath(root);
+  // insideOf, as the write-time pin uses it: by path components, so on POSIX a backslash in a name is part of it.
+  if (insideOf(target, repository)) {
     throw new Refusal(2, `--out ${out} is inside the checkout ${repository}; write the package outside it`);
   }
   return target;
@@ -2239,6 +2240,18 @@ function writeOutputs(out, outputs, writeTo, mkdir = mkdirSync, unlink = unlinkS
         closeSync(fd);
       }
     }
+    // After the last write, before success: the directory is still the pinned one, and each path still names the
+    // very file this run created.
+    directoryUnchanged();
+    for (const created of written) {
+      let now = null;
+      try {
+        now = lstatSync(created.path);
+      } catch {
+        now = null;
+      }
+      if (!now?.isFile() || !sameIdentity(identity(now), created)) throw new Refusal(1, `${created.path} was replaced while the package was written`);
+    }
   } catch (error) {
     let directoryKept = true;
     try {
@@ -2246,10 +2259,13 @@ function writeOutputs(out, outputs, writeTo, mkdir = mkdirSync, unlink = unlinkS
     } catch {
       directoryKept = false;
     }
+    // `stuck`: files this run made and could not remove. `untouched`: paths it no longer owns verifiably (another
+    // file there, or the directory moved), left as they are and never called this run's.
     const stuck = [];
+    const untouched = [];
     for (const created of written.reverse()) {
       if (!directoryKept) {
-        stuck.push(`${created.path} (the output directory changed; not removed)`);
+        untouched.push(`${created.path} (the output directory changed)`);
         continue;
       }
       let now;
@@ -2261,7 +2277,7 @@ function writeOutputs(out, outputs, writeTo, mkdir = mkdirSync, unlink = unlinkS
         continue;
       }
       if (!now.isFile() || !sameIdentity(identity(now), created)) {
-        stuck.push(`${created.path} (replaced since this run created it; not removed)`);
+        untouched.push(`${created.path} (another file than the one this run created)`);
         continue;
       }
       try {
@@ -2270,7 +2286,7 @@ function writeOutputs(out, outputs, writeTo, mkdir = mkdirSync, unlink = unlinkS
         if (failure?.code !== "ENOENT") stuck.push(`${created.path} (${failure?.code ?? failure?.message})`);
       }
     }
-    if (made !== undefined && stuck.length === 0) {
+    if (made !== undefined && stuck.length === 0 && untouched.length === 0) {
       for (let directory = out; ; directory = dirname(directory)) {
         try {
           if (readdirSync(directory).length > 0) break;
@@ -2282,8 +2298,12 @@ function writeOutputs(out, outputs, writeTo, mkdir = mkdirSync, unlink = unlinkS
       }
     }
     const reason = error instanceof Refusal ? error.message : `${error.code ?? error.message}`;
-    throw new Refusal(1, `cannot write ${outputs.map(([path]) => path).join(" and ")} (${reason}); ` +
-      (stuck.length === 0 ? "removed what this run wrote" : `could not remove ${listOf(stuck)}, which this run wrote: remove ${stuck.length === 1 ? "it" : "them"} before a new run`));
+    const outcome = [];
+    if (stuck.length > 0) outcome.push(`could not remove ${listOf(stuck)}, which this run wrote: remove ${stuck.length === 1 ? "it" : "them"} before a new run`);
+    if (untouched.length > 0) {
+      outcome.push(`left ${listOf(untouched)} untouched: ${untouched.length === 1 ? "it is" : "they are"} no longer verifiably what this run wrote, so check ${untouched.length === 1 ? "it" : "them"} before a new run`);
+    }
+    throw new Refusal(1, `cannot write ${outputs.map(([path]) => path).join(" and ")} (${reason}); ${outcome.length === 0 ? "removed what this run wrote" : outcome.join("; ")}`);
   }
 }
 
