@@ -63,6 +63,7 @@ import {
   moduleSpecifiers,
   outputDirectory,
   planProfile,
+  readRegularFileBounded,
   readArchive,
   readTar,
   retainedAudit,
@@ -89,8 +90,8 @@ const archiveOf = (version) => at(`artifacts/${CARRIED.find((entry) => entry.ver
 /** The golden package of 3.0.0: the SHA-256 and size of its tarball, the same on every host and supported Node. */
 const GOLDEN_TARBALL_SHA256 = "5fa9d62b2f330aac22f6942ee3256fe5e78e6973766f3af3d5e805524e981cbe";
 const GOLDEN_TARBALL_BYTES = 901_208;
-/** And of its detached manifest, which carries the data inventory (from the review of 8363d4b7; the timing tables from that of 48e39ffa; the day rulers, the dasha periods and the later transitions from that of 6d410b96; the IERS terms and Yogini from that of 6a53cb01). */
-const GOLDEN_MANIFEST_SHA256 = "7fa1c8423ec986df942259ceeffff4e2bc316301dc880b8217891f7ae0af21df";
+/** And of its detached manifest, which carries the data inventory (from the review of 8363d4b7; the timing tables from that of 48e39ffa; the day rulers, the dasha periods and the later transitions from that of 6d410b96; the IERS terms and Yogini from that of 6a53cb01; the IAU 2006 polynomials from that of 0eda1c1c). */
+const GOLDEN_MANIFEST_SHA256 = "a98b039f93fe0ac75f988af23086a12a5364e9b574d2bf6e7b700a9afb5e4313";
 
 /** The audit's 3.0.0 inventory (ZOD-456): 14 entry pairs, the four lite parts, 24 of the 26 chunks, ten shared declarations and 16 shards. */
 const ENTRY_FILES = ["index", "conventions", "core", "crossings", "deltat", "geo", "houses-extra", "lite", "receipt", "sky", "techniques", "time", "timing", "window"];
@@ -760,7 +761,15 @@ describe("refusals", () => {
     writeFileSync(uncarried, built.tarball);
     const result = await cli(["--archive", uncarried, "--out", join(temp, "uncarried")]);
     expect(result.code).toBe(1);
-    expect(result.stderr).toMatch(new RegExp(`\\(SHA-256 ${sha256(built.tarball)}\\) is not an archive that artifacts/archives\\.json at HEAD carries`, "u"));
+    // A size no carried archive has: refused before it is read (review of 0eda1c1c).
+    expect(result.stderr).toContain(`${uncarried} is ${built.tarball.length} bytes, the size of no archive artifacts/archives.json at HEAD carries; it is not read`);
+    // The size of a carried archive, other bytes: read, bounded, and refused on its digest.
+    const changed = Buffer.from(readFileSync(ARCHIVE));
+    changed[changed.length >> 1] ^= 1;
+    writeFileSync(uncarried, changed);
+    const digest = await cli(["--archive", uncarried, "--out", join(temp, "uncarried")]);
+    expect(digest.code).toBe(1);
+    expect(digest.stderr).toMatch(new RegExp(`\\(SHA-256 ${sha256(changed)}\\) is not an archive that artifacts/archives\\.json at HEAD carries`, "u"));
     expect((await cli(["--archive", join(temp, "no-such.tgz"), "--out", join(temp, "uncarried")])).code).toBe(1);
   });
 
@@ -824,6 +833,7 @@ describe("git fixtures: repositories that borrow this one's objects", () => {
   const tree = (files) => {
     const rows = Object.entries(files).map(([name, value]) => {
       if (value?.symlink !== undefined) return `120000 blob ${git(["hash-object", "-w", "--stdin"], value.symlink)}\t${name}`;
+      if (value?.executable !== undefined) return `100755 blob ${git(["hash-object", "-w", "--stdin"], value.executable)}\t${name}`;
       if (typeof value === "string" || Buffer.isBuffer(value)) {
         if (!blobs.has(value)) blobs.set(value, git(["hash-object", "-w", "--stdin"], value));
         return `100644 blob ${blobs.get(value)}\t${name}`;
@@ -875,6 +885,7 @@ describe("git fixtures: repositories that borrow this one's objects", () => {
     // The right bytes under the wrong mode: a symbolic link whose target text is the receipt, or the registry.
     tagged("v3.0.0-symlink-receipt", tagFiles({ receipt: { symlink: receiptOf(RECORD) } }));
     tagged("v3.0.0-symlink-registry", tagFiles({ registryText: { symlink: registry } }));
+    tagged("v3.0.0-executable-receipt", tagFiles({ receipt: { executable: receiptOf(RECORD) } }));
     // A version that is a path: its package.json and its entry agree on it.
     const escape = "3.0.0/../../escape";
     tagged("v3.0.0-escape", tagFiles({
@@ -968,7 +979,7 @@ describe("git fixtures: repositories that borrow this one's objects", () => {
     rmSync(working);
     const alone = await cli(["--archive", uncarried, "--out", join(temp, "registry", "alone")], { root: repo });
     expect(alone.code).toBe(1);
-    expect(alone.stderr).toMatch(/is not an archive that artifacts\/archives\.json at HEAD carries/u);
+    expect(alone.stderr).toMatch(/the size of no archive artifacts\/archives\.json at HEAD carries; it is not read/u);
     expect((await cli(["--archive", ARCHIVE, "--out", join(temp, "registry", "head-only")], { root: repo })).code).toBe(0);
     writeFileSync(working, registry);
     expect(existsSync(join(temp, "registry", "edited"))).toBe(false);
@@ -1041,9 +1052,9 @@ describe("git fixtures: repositories that borrow this one's objects", () => {
 
   it("[P2] refuses a tag whose receipt or registry is a symbolic link in its tree, though the link's text is the right bytes", () => {
     expect(() => sourceFromTag("v3.0.0-symlink-receipt", { repo, checkout: repo }))
-      .toThrow(/artifacts\/zodiacs-engine-3\.0\.0\.sha256 at v3\.0\.0-symlink-receipt \([0-9a-f]{40}\) is not a regular file \(mode 120000, blob\)/u);
+      .toThrow(/artifacts\/zodiacs-engine-3\.0\.0\.sha256 at v3\.0\.0-symlink-receipt \([0-9a-f]{40}\) is not a regular file of mode 100644 \(mode 120000, blob\)/u);
     expect(() => sourceFromTag("v3.0.0-symlink-registry", { repo, checkout: repo }))
-      .toThrow(/artifacts\/archives\.json at v3\.0\.0-symlink-registry \([0-9a-f]{40}\) is not a regular file \(mode 120000, blob\)/u);
+      .toThrow(/artifacts\/archives\.json at v3\.0\.0-symlink-registry \([0-9a-f]{40}\) is not a regular file of mode 100644 \(mode 120000, blob\)/u);
   }, TIMEOUT);
 
   it("[P2] refuses an archive whose committed record gives another file count, or none", async () => {
@@ -1061,6 +1072,12 @@ describe("git fixtures: repositories that borrow this one's objects", () => {
     }
     expect(existsSync(join(temp, "counts-out"))).toBe(false);
     expect(RECORD.files).toBe(107);
+  }, TIMEOUT);
+
+  it("[P3] requires mode 100644 for the tag's files under artifacts/, as the archive check does: an executable receipt is refused", () => {
+    expect(() => sourceFromTag("v3.0.0-executable-receipt", { repo, checkout: repo }))
+      .toThrow(/artifacts\/zodiacs-engine-3\.0\.0\.sha256 at v3\.0\.0-executable-receipt \([0-9a-f]{40}\) is not a regular file of mode 100644 \(mode 100755, blob\)/u);
+    expect(readFileSync(at("scripts/verify-archive-binding.mjs"), "utf8")).toContain('"100644"');
   }, TIMEOUT);
 
   it("[P3] refuses a tag that carries a version HEAD records only as withdrawn", () => {
@@ -1226,7 +1243,7 @@ describe("review findings of 8363d4b7", () => {
   it("[P2] reports the audited data inventory in the manifest, bound to the bytes, and validates it strictly", () => {
     const { dataInventory } = built.manifest;
     expect(dataInventory.retained.map((item) => item.id)).toEqual([
-      "delta-t-table", "time-scale-tables", "iau-2000b-nutation", "iers-equinox-complementary-terms", "tzdb-2026f-zone-histories", "tzdb-2026f-later-transitions", "host-zone-probes",
+      "delta-t-table", "time-scale-tables", "iau-2000b-nutation", "iau-2006-precession", "iau-2006-mean-obliquity", "iers-equinox-complementary-terms", "tzdb-2026f-zone-histories", "tzdb-2026f-later-transitions", "host-zone-probes",
       "gregorian-adoption", "essential-dignities", "hellenistic-timing-tables", "planetary-day-rulers", "sky-constants"
     ]);
     expect(dataInventory.omitted.map((item) => item.id)).toEqual(["de440-pack", "minor-body-tables", "ayanamsa-star-values", "vedic-dasha-periods", "jpl-near-sun-rule"]);
@@ -1674,5 +1691,105 @@ describe("review findings of 6a53cb01", () => {
     const notDirectory = await cli(["--archive", ARCHIVE, "--out", file]);
     expect(notDirectory.code).toBe(1);
     expect(notDirectory.stderr).toContain(`the output directory ${file} is not a directory`);
+  });
+});
+
+describe("review findings of 0eda1c1c", () => {
+  let pair;
+  beforeAll(async () => {
+    const out = join(temp, "review5", "good");
+    expect((await cli(["--archive", ARCHIVE, "--out", out])).code).toBe(0);
+    pair = { manifest: readFileSync(join(out, "MANIFEST.json"), "utf8"), tarball: readFileSync(join(out, built.tarballName)) };
+  }, TIMEOUT);
+  let copies = 0;
+  const directoryFor = () => {
+    const directory = join(temp, "review5", `copy-${(copies += 1)}`);
+    mkdirSync(directory, { recursive: true });
+    return directory;
+  };
+  /** A path that is not a regular file and would block a plain read: a FIFO where the platform has them, and a directory. */
+  const nonRegular = (directory, name) => {
+    const path = join(directory, name);
+    if (process.platform === "win32") mkdirSync(path);
+    else execFileSync("mkfifo", [path]);
+    return path;
+  };
+
+  it("[P2] opens each --verify input once, refuses what is not a regular file without blocking, and reads no more than its limit", () => {
+    const fifoManifest = nonRegular(directoryFor(), "MANIFEST.json");
+    expect(verifyBundle(fifoManifest)).toEqual([`the manifest ${fifoManifest} is not a regular file; it is not read`]);
+    const directory = directoryFor();
+    writeFileSync(join(directory, "MANIFEST.json"), pair.manifest);
+    const fifoTarball = nonRegular(directory, built.tarballName);
+    expect(verifyBundle(join(directory, "MANIFEST.json"))).toEqual([`the tarball ${fifoTarball} is not a regular file; it is not read`]);
+    const folder = directoryFor();
+    expect(verifyBundle(folder)).toEqual([`the manifest ${folder} is not a regular file; it is not read`]);
+    // The reader itself: the limit holds on what is read, and the bytes come from the one descriptor.
+    const small = join(directoryFor(), "ten.bin");
+    writeFileSync(small, Buffer.alloc(10, 0x61));
+    expect(() => readRegularFileBounded(small, 9, { label: "the file" })).toThrow(/the file .*ten\.bin is 10 bytes, over the 9 it may have; it is not read/u);
+    expect(readRegularFileBounded(small, 10).bytes.equals(Buffer.alloc(10, 0x61))).toBe(true);
+    expect(() => readRegularFileBounded(join(directoryFor(), "absent"), 10, { label: "the file" })).toThrow(/cannot read the file .*absent \(ENOENT\)/u);
+  });
+
+  it("[P2] reads an --archive only after the committed registry, and only a file of a carried archive's size, from one descriptor", async () => {
+    const directory = directoryFor();
+    const huge = join(directory, "huge.tgz");
+    writeFileSync(huge, "");
+    truncateSync(huge, 5 * 2 ** 30);
+    const sized = await cli(["--archive", huge, "--out", join(directory, "out")]);
+    expect(sized.code).toBe(1);
+    expect(sized.stderr).toContain(`${huge} is ${5 * 2 ** 30} bytes, the size of no archive artifacts/archives.json at HEAD carries; it is not read`);
+    const fifo = nonRegular(directory, "fifo.tgz");
+    const blocked = await cli(["--archive", fifo, "--out", join(directory, "out")]);
+    expect(blocked.code).toBe(1);
+    expect(blocked.stderr).toContain(`the archive ${fifo} is not a regular file; it is not read`);
+    expect(existsSync(join(directory, "out"))).toBe(false);
+  }, TIMEOUT);
+
+  it("[P2] reports the IAU 2006 precession and mean-obliquity polynomials the package keeps, checked against their files", () => {
+    const { retained } = built.manifest.dataInventory;
+    const precession = retained.find((item) => item.id === "iau-2006-precession");
+    expect(precession).toMatchObject({ status: "retained", files: ["package/dist/chunk-EEW7746S.js"] });
+    expect(precession.scope).toContain("5038.481507");
+    expect(precession.licence).toContain("Capitaine, Wallace and Chapront 2003 (A&A 412, 567-586), adopted by IAU 2006 Resolution B1");
+    expect(text(minimal, "dist/chunk-EEW7746S.js")).toContain("5038.481507) * t");
+    const obliquity = retained.find((item) => item.id === "iau-2006-mean-obliquity");
+    expect(obliquity).toMatchObject({ status: "retained", files: ["package/dist/chunk-SCRO6HWB.js", "package/dist/receipt.js"] });
+    for (const file of ["dist/chunk-SCRO6HWB.js", "dist/receipt.js"]) expect(text(minimal, file), file).toContain("84381.406 - 46.836769 * t");
+    expect(text(upstream, "NOTICE")).toContain("84381.406\", from");
+    const without = withMember(upstream, "dist/receipt.js", text(upstream, "dist/receipt.js").replace("84381.406 - 46.836769 * t", "84381.406 - 46.84 * t"));
+    expect(() => buildMinimal({ members: without, source, reviewedArchives: auditedFor(without) }))
+      .toThrow(/package\/dist\/receipt\.js should hold the retained dataset iau-2006-mean-obliquity/u);
+  });
+
+  it("[P3] names a file a failed write left behind instead of saying it removed it, and ignores only ENOENT", async () => {
+    const failing = (fd, bytes, path) => {
+      if (basename(path) === "MANIFEST.json") throw Object.assign(new Error("simulated failure"), { code: "EIO" });
+      writeFileSync(fd, bytes);
+    };
+    const out = directoryFor();
+    const stuck = await cli(["--archive", ARCHIVE, "--out", out], {
+      writeTo: failing,
+      unlink: () => {
+        throw Object.assign(new Error("simulated read-only file system"), { code: "EROFS" });
+      }
+    });
+    expect(stuck.code).toBe(1);
+    // Both files were created by their exclusive opens (the manifest's write is what failed), and both are named.
+    expect(stuck.stderr).toContain(`could not remove ${join(out, "MANIFEST.json")} (EROFS) and ${join(out, built.tarballName)} (EROFS), which this run wrote: remove them before a new run`);
+    expect(stuck.stderr).not.toContain("removed what this run wrote");
+    expect(readdirSync(out).sort()).toEqual(["MANIFEST.json", built.tarballName].sort());
+    for (const name of readdirSync(out)) rmSync(join(out, name));
+    const gone = await cli(["--archive", ARCHIVE, "--out", out], {
+      writeTo: failing,
+      unlink: (path) => {
+        rmSync(path);
+        throw Object.assign(new Error("already gone"), { code: "ENOENT" });
+      }
+    });
+    expect(gone.code).toBe(1);
+    expect(gone.stderr).toContain("removed what this run wrote");
+    expect(readdirSync(out)).toEqual([]);
   });
 });

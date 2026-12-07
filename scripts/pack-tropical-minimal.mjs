@@ -76,7 +76,7 @@
 // decides its bytes.
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, rmdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, rmdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { devNull } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -346,6 +346,14 @@ export const REVIEWED_ARCHIVES = Object.freeze({
         "the 77 luni-solar terms, fundamental arguments and fixed planetary offsets, transcribed from iau2000b of NOVAS C 3.1",
         "NOVAS: a work of the US Government, not subject to copyright as its distribution states; cited in NOTICE",
         ["dist/chunk-CV53HA7R.js"], "// src/nutation.ts"),
+      dataset("iau-2006-precession", "retained", "IAU 2006 precession polynomials",
+        "the precession angles of the frame of date (psi_A from 5038.481507 arcseconds per Julian century, omega_A, chi_A) from the obliquity of J2000.0, 84381.406 arcseconds",
+        "published by Capitaine, Wallace and Chapront 2003 (A&A 412, 567-586), adopted by IAU 2006 Resolution B1; the code reproduces astronomy-engine's precession_rot under its MIT notice (upstream NOTICE, Astronomy Engine)",
+        ["dist/chunk-EEW7746S.js"], ["// src/frame.ts", "5038.481507) * t"]),
+      dataset("iau-2006-mean-obliquity", "retained", "IAU 2006 mean obliquity polynomial",
+        "the mean obliquity of the ecliptic as a polynomial in Julian centuries from 84381.406 arcseconds, for the houses and the receipt",
+        "published by Capitaine, Wallace and Chapront 2003 (A&A 412, 567-586), adopted by IAU 2006 Resolution B1, as the upstream NOTICE, Calculation entry, cites",
+        ["dist/chunk-SCRO6HWB.js", "dist/receipt.js"], "84381.406 - 46.836769 * t - 1831e-7 * t * t + 20034e-7 * t ** 3"),
       dataset("iers-equinox-complementary-terms", "retained", "Complementary terms of the equation of the equinoxes",
         "the two largest complementary terms, 2640.96 microarcseconds sin(Omega) and 63.52 microarcseconds sin(2 Omega), that the nutation module adds to the equation of the equinoxes",
         "published in the IERS Conventions (2010), table 5.2e (IERS, https://www.iers.org/), as the upstream LICENSING.md, Nutation (IAU 2000B), records; cited in NOTICE",
@@ -1290,6 +1298,41 @@ export function buildMinimal({ members, source, reviews = REVIEWS, c04Registry =
 
 // ---------------------------------------------------------------- verifying a delivered package
 
+/**
+ * The bytes of the regular file at `path`, opened once and read from that one
+ * descriptor, never more than `maxBytes`: opened without blocking (a FIFO is
+ * refused, not waited on), checked with fstat to be a regular file whose size
+ * `accept(size)` lets through (a message refuses it, null accepts it; by
+ * default any size up to `maxBytes`), then read up to `maxBytes + 1` bytes, so
+ * a file that grows past the limit while it is read is refused too. A
+ * Refusal (exit 1) names `label` and the path. Returns { bytes, size }.
+ */
+export function readRegularFileBounded(path, maxBytes, { label = "the file", accept } = {}) {
+  let fd;
+  try {
+    fd = openSync(path, constants.O_RDONLY | (constants.O_NONBLOCK ?? 0));
+  } catch (error) {
+    throw new Refusal(1, `cannot read ${label} ${path} (${error.code ?? error.message})`);
+  }
+  try {
+    const stat = fstatSync(fd);
+    if (!stat.isFile()) throw new Refusal(1, `${label} ${path} is not a regular file; it is not read`);
+    const refused = accept ? accept(stat.size) : stat.size > maxBytes ? `${label} ${path} is ${stat.size} bytes, over the ${maxBytes} it may have; it is not read` : null;
+    if (refused) throw new Refusal(1, refused);
+    const buffer = Buffer.alloc(maxBytes + 1);
+    let total = 0;
+    for (;;) {
+      const count = readSync(fd, buffer, total, buffer.length - total, null);
+      if (count === 0) break;
+      total += count;
+      if (total > maxBytes) throw new Refusal(1, `${label} ${path} grew past ${maxBytes} bytes while it was read`);
+    }
+    return { bytes: buffer.subarray(0, total), size: stat.size };
+  } finally {
+    closeSync(fd);
+  }
+}
+
 /** The most a manifest may weigh before --verify reads it: the reviewed 3.0.0 manifest is under 30,000 bytes. */
 export const MANIFEST_LIMIT = 1_048_576;
 
@@ -1316,11 +1359,13 @@ export function verifyBundle(manifestPath, { tarballPath, reviewedArchives = REV
   const problems = [];
   let text;
   try {
-    const bytes = statSync(manifestPath).size;
-    if (bytes > MANIFEST_LIMIT) return [`the manifest ${manifestPath} is ${bytes} bytes, over the ${MANIFEST_LIMIT} bytes a manifest may have; it is not read`];
-    text = readFileSync(manifestPath, "utf8");
+    text = readRegularFileBounded(manifestPath, MANIFEST_LIMIT, {
+      label: "the manifest",
+      accept: (size) => (size > MANIFEST_LIMIT ? `the manifest ${manifestPath} is ${size} bytes, over the ${MANIFEST_LIMIT} bytes a manifest may have; it is not read` : null)
+    }).bytes.toString("utf8");
   } catch (error) {
-    return [`cannot read the manifest ${manifestPath} (${error.code ?? error.message})`];
+    if (error instanceof Refusal) return [error.message];
+    throw error;
   }
   let manifest;
   try {
@@ -1352,18 +1397,15 @@ export function verifyBundle(manifestPath, { tarballPath, reviewedArchives = REV
       `${audit.expectedTarballBytes} bytes with SHA-256 ${audit.expectedTarballSha256}`];
   }
   const path = tarballPath ?? join(dirname(manifestPath), manifest.tarball.name);
-  let size;
-  try {
-    size = statSync(path).size;
-  } catch (error) {
-    return [...problems, `cannot read the tarball ${path} (${error.code ?? error.message})`];
-  }
-  if (size !== audit.expectedTarballBytes) return [...problems, `the tarball is ${size} bytes, not the ${audit.expectedTarballBytes} of the reviewed build the manifest names; it is not read`];
   let tarball;
   try {
-    tarball = readFileSync(path);
+    tarball = readRegularFileBounded(path, audit.expectedTarballBytes, {
+      label: "the tarball",
+      accept: (size) => (size !== audit.expectedTarballBytes ? `the tarball is ${size} bytes, not the ${audit.expectedTarballBytes} of the reviewed build the manifest names; it is not read` : null)
+    }).bytes;
   } catch (error) {
-    return [...problems, `cannot read the tarball ${path} (${error.code ?? error.message})`];
+    if (error instanceof Refusal) return [...problems, error.message];
+    throw error;
   }
   const digest = sha256(tarball);
   if (tarball.length !== audit.expectedTarballBytes || digest !== audit.expectedTarballSha256) {
@@ -1576,13 +1618,6 @@ function checkSourceCommit(repo, record, head, where) {
  * holds cannot vouch for an archive.
  */
 export function sourceFromArchive(path, { root = ROOT } = {}) {
-  let bytes;
-  try {
-    bytes = readFileSync(path);
-  } catch (error) {
-    throw new Refusal(1, `cannot read the archive ${path} (${error.code ?? error.message})`);
-  }
-  const digest = sha256(bytes);
   const committed = committedRegistry(root);
   if (!committed) throw new Refusal(1, `cannot read artifacts/archives.json as committed at HEAD of ${root}`);
   const where = "artifacts/archives.json at HEAD";
@@ -1597,6 +1632,13 @@ export function sourceFromArchive(path, { root = ROOT } = {}) {
     }
     if (!same) throw new Refusal(1, `${working} differs from the one committed at HEAD: an archive is trusted only from a committed entry, so commit the change or restore the file`);
   }
+  // Read no more than the largest carried archive, and only a file whose size some carried entry records.
+  const sizes = new Set(entries.map((entry) => entry.bytes).filter((bytes) => Number.isSafeInteger(bytes) && bytes >= 0));
+  const { bytes } = readRegularFileBounded(path, Math.max(0, ...sizes), {
+    label: "the archive",
+    accept: (size) => (sizes.has(size) ? null : `${path} is ${size} bytes, the size of no archive ${where} carries; it is not read`)
+  });
+  const digest = sha256(bytes);
   const record = entries.find((entry) => entry.sha256 === digest);
   if (!record) throw new Refusal(1, `${path} (SHA-256 ${digest}) is not an archive that ${where} carries`);
   checkRecord(record, bytes, where);
@@ -1636,8 +1678,10 @@ export function sourceFromTag(tag, { repo = ROOT, checkout = ROOT } = {}) {
   const what = `${tag} (${commit})`;
   const regular = (entries, path) => {
     const entry = entries.get(path);
-    if (entry && (!["100644", "100755"].includes(entry.mode) || entry.type !== "blob")) {
-      throw new Refusal(1, `${path} at ${what} is not a regular file (mode ${entry.mode}, ${entry.type})`);
+    // Under artifacts/ exactly 100644, as scripts/verify-archive-binding.mjs requires; elsewhere 100644 or 100755.
+    const modes = path.startsWith("artifacts/") ? ["100644"] : ["100644", "100755"];
+    if (entry && (!modes.includes(entry.mode) || entry.type !== "blob")) {
+      throw new Refusal(1, `${path} at ${what} is not a regular file of mode ${modes.join(" or ")} (mode ${entry.mode}, ${entry.type})`);
     }
     return entry ?? null;
   };
@@ -1793,7 +1837,7 @@ function occupied(path) {
  * directories it made, while empty, are removed, and nothing that was there
  * before is touched.
  */
-function writeOutputs(out, outputs, writeTo, mkdir = mkdirSync) {
+function writeOutputs(out, outputs, writeTo, mkdir = mkdirSync, unlink = unlinkSync) {
   for (const [path] of outputs) {
     if (!directlyIn(out, path)) throw new Refusal(1, `${path} is not a file directly in ${out}`);
     if (occupied(path)) throw new Refusal(2, `${path} exists; write to a new --out directory`);
@@ -1826,14 +1870,16 @@ function writeOutputs(out, outputs, writeTo, mkdir = mkdirSync) {
       }
     }
   } catch (error) {
+    const stuck = [];
     for (const path of written.reverse()) {
       try {
-        unlinkSync(path);
-      } catch {
-        // Already gone.
+        unlink(path);
+      } catch (failure) {
+        // Only ENOENT means already gone; anything else leaves the file, and the refusal says so.
+        if (failure?.code !== "ENOENT") stuck.push(`${path} (${failure?.code ?? failure?.message})`);
       }
     }
-    if (made !== undefined) {
+    if (made !== undefined && stuck.length === 0) {
       for (let directory = out; ; directory = dirname(directory)) {
         try {
           if (readdirSync(directory).length > 0) break;
@@ -1844,7 +1890,8 @@ function writeOutputs(out, outputs, writeTo, mkdir = mkdirSync) {
         if (directory === made || dirname(directory) === directory) break;
       }
     }
-    throw new Refusal(1, `cannot write ${outputs.map(([path]) => path).join(" and ")} (${error.code ?? error.message}); removed what this run wrote`);
+    throw new Refusal(1, `cannot write ${outputs.map(([path]) => path).join(" and ")} (${error.code ?? error.message}); ` +
+      (stuck.length === 0 ? "removed what this run wrote" : `could not remove ${listOf(stuck)}, which this run wrote: remove ${stuck.length === 1 ? "it" : "them"} before a new run`));
   }
 }
 
@@ -1853,9 +1900,10 @@ function writeOutputs(out, outputs, writeTo, mkdir = mkdirSync) {
  * refusal to `stderr`. `root` is the checkout (its artifacts/archives.json at
  * HEAD, its tags, and the tree --out must stay out of); `writeTo(fd, bytes,
  * path)` writes one output file's bytes to the descriptor writeOutputs opened;
- * `mkdir` makes a missing output directory.
+ * `mkdir` makes a missing output directory; `unlink` removes a file a failed
+ * write left.
  */
-export async function run(args, { stdout = process.stdout, stderr = process.stderr, root = ROOT, writeTo = (fd, bytes) => writeFileSync(fd, bytes), mkdir = mkdirSync } = {}) {
+export async function run(args, { stdout = process.stdout, stderr = process.stderr, root = ROOT, writeTo = (fd, bytes) => writeFileSync(fd, bytes), mkdir = mkdirSync, unlink = unlinkSync } = {}) {
   try {
     const options = parseArgs(args);
     if (options.verify !== undefined) {
@@ -1885,7 +1933,7 @@ export async function run(args, { stdout = process.stdout, stderr = process.stde
     if (options.requireC04Free && built.c04.status !== "absent-verified") throw c04Refusal(built.c04, source.record.version, source.record.sha256);
     const tarballPath = join(out, built.tarballName);
     const manifestPath = join(out, MANIFEST_NAME);
-    writeOutputs(out, [[tarballPath, built.tarball], [manifestPath, built.manifestText]], writeTo, mkdir);
+    writeOutputs(out, [[tarballPath, built.tarball], [manifestPath, built.manifestText]], writeTo, mkdir, unlink);
     stdout.write(`pack-tropical-minimal: wrote ${tarballPath} (${built.manifest.tarball.bytes} bytes, SHA-256 ${built.manifest.tarball.sha256}) and ${manifestPath}, ` +
       `from ${UPSTREAM_NAME} ${source.record.version} (${source.record.file}, SHA-256 ${source.record.sha256}): ${built.manifest.exports.length} entry points, ` +
       `${built.manifest.files.length} files; c04 ${built.c04.status}${built.c04.markers.length > 0 ? ` (${built.c04.markers.length} markers)` : ""}\n`);
