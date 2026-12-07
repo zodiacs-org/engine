@@ -156,8 +156,16 @@ const withMember = (files, path, bytes) => {
  * parsed or compared, and a failure names no part of them.
  */
 const BIRTH_TOKENS = /2000-01-01T12|1950-06-15|Europe\/London|"input"|"latitude"|"longitude"|(?<![0-9.])51\.5(?![0-9])|(?<![0-9.])-0\.1(?![0-9])/u;
-/** The probes' synthetic birth, as the line of source they run. Kept here, far from every assertion's code frame. */
+/** The probes' synthetic birth and probe inputs, kept here far from every assertion and fixture write frame. */
 const SYNTHETIC_BIRTH_SOURCE = 'const birth = { utc: "2000-01-01T12:00:00Z", latitude: 51.5, longitude: -0.1, houseSystem: "placidus" };';
+const SYNTHETIC_BIRTH_TYPED_SOURCE = 'const birth: BirthInput = { utc: "2000-01-01T12:00:00Z", latitude: 51.5, longitude: -0.1 };';
+const SYNTHETIC_LOCAL_SOURCE = [
+  'const LOCAL_DATE = "1950-06-15";',
+  'const LOCAL_TIME = "12:00";',
+  'const LOCAL_ZONE = "Europe/London";',
+  'const SKY_POINT = { latitude: 51.5, longitude: -0.1 };',
+  'const SKY_DATE = "2000-01-01";'
+].join("\n");
 /**
  * Samples for the redaction test, kept here and not beside its assertions, so that a failing assertion's code
  * frame shows none of them: `leaks` each hold part of the synthetic birth input, `cleans` none.
@@ -619,6 +627,7 @@ const KEPT = ${JSON.stringify(SUBPATHS)};
 const OMITTED = ${JSON.stringify(OMITTED_SUBPATHS)};
 const shape = (module) => Object.keys(module).sort().map((key) => [key, typeof module[key]]);
 ${SYNTHETIC_BIRTH_SOURCE}
+${SYNTHETIC_LOCAL_SOURCE}
 `;
       writeFileSync(join(directory, "esm.mjs"), `import { createHash } from "node:crypto";
 ${shared}
@@ -638,12 +647,12 @@ const chart = root.natalChart(birth);
 const body = (which) => chart.bodies.find((row) => row.body === which);
 let before;
 try {
-  geo.resolveLocalToUtc("1950-06-15", "12:00", "Europe/London");
+  geo.resolveLocalToUtc(LOCAL_DATE, LOCAL_TIME, LOCAL_ZONE);
   before = "resolved";
 } catch (error) {
   before = error.name;
 }
-await geo.prepareLocalTime("1950-06-15", "Europe/London");
+await geo.prepareLocalTime(LOCAL_DATE, LOCAL_ZONE);
 const results = {
   chart, core: core.natalChart(birth), moonLon: body("Moon").lon, angles: chart.angles, points: root.chartPoints(chart),
   receipt: receipt.serializeNatalEnvelope(receipt.createNatalEnvelope(chart, { reference: "supplied-instant" })),
@@ -653,8 +662,8 @@ const results = {
     composite: lite.compositeMidpoints([{ body: "Sun", lon: 10 }, { body: "Moon", lon: 200 }], [{ body: "Sun", lon: 50 }, { body: "Moon", lon: 20 }]),
     dignities: lite.dignitiesFor("Mars", "aries")
   },
-  before, local: geo.resolveLocalToUtc("1950-06-15", "12:00", "Europe/London"),
-  sky: sky.skyEventsOn("Sun", { latitude: 51.5, longitude: -0.1 }, "2000-01-01"),
+  before, local: geo.resolveLocalToUtc(LOCAL_DATE, LOCAL_TIME, LOCAL_ZONE),
+  sky: sky.skyEventsOn("Sun", SKY_POINT, SKY_DATE),
   profection: timing.annualProfection("aries", 30), basis: time.timeBasis(Date.UTC(2000, 0, 1, 12)), deltaT: deltat.deltaT(0)
 };
 out.digest = createHash("sha256").update(JSON.stringify(results)).digest("hex");
@@ -687,7 +696,7 @@ console.log(JSON.stringify(out));
     const imports = SUBPATHS.slice(1).map((subpath, index) => `import * as entry${index} from "${MINIMAL}${subpath}";`).join("\n");
     writeFileSync(join(consumer, "types.mts"), `import { natalChart, type BirthInput, type Chart } from "${MINIMAL}";
 ${imports}
-const birth: BirthInput = { utc: "2000-01-01T12:00:00Z", latitude: 51.5, longitude: -0.1 };
+${SYNTHETIC_BIRTH_TYPED_SOURCE}
 const chart: Chart = natalChart(birth);
 export const used = [chart, ${SUBPATHS.slice(1).map((_, index) => `entry${index}`).join(", ")}];
 `);
@@ -2527,5 +2536,68 @@ describe("review findings of 071d4c9d", () => {
     expect(insideOf(`/work/repo${bs}output`, "/work/repo", { fold: false, paths: { resolve: posix.resolve, parse: posix.parse, sep: posix.sep } })).toBe(false);
     expect(insideOf(`C:${bs}repo${bs}output`, `C:${bs}repo`, { fold: false, paths: win32 })).toBe(true);
     expect(insideOf(`C:/repo/output`, `C:${bs}repo`, { fold: false, paths: win32 })).toBe(true);
+  });
+});
+
+describe("review findings of 113e7b76", () => {
+  it("keeps the tarball descriptor open through the manifest write and final check, then closes both", async () => {
+    const out = join(temp, "review14", "open-fds");
+    mkdirSync(out, { recursive: true });
+    let tarballFd = null;
+    let manifestFd = null;
+    let tarballOpenDuringManifest = false;
+    const observing = (fd, bytes, path) => {
+      writeFileSync(fd, bytes);
+      if (basename(path) === built.tarballName) tarballFd = fd;
+      if (basename(path) === "MANIFEST.json") {
+        manifestFd = fd;
+        tarballOpenDuringManifest = fstatSync(tarballFd).isFile();
+      }
+    };
+    const result = await cli(["--archive", ARCHIVE, "--out", out], { writeTo: observing });
+    expect(result.code).toBe(0);
+    expect(tarballOpenDuringManifest).toBe(true);
+    expect(() => fstatSync(tarballFd)).toThrow();
+    expect(() => fstatSync(manifestFd)).toThrow();
+  });
+
+  it("classifies an unverified lstat failure during rollback as untouched rather than telling the operator to remove it", async () => {
+    const out = join(temp, "review14", "lstat-eacces");
+    mkdirSync(out, { recursive: true });
+    let unlinkCalledForTarball = false;
+    const failing = (fd, bytes, path) => {
+      writeFileSync(fd, bytes);
+      if (basename(path) === "MANIFEST.json") throw Object.assign(new Error("simulated"), { code: "EIO" });
+    };
+    const lstatDenied = (path) => {
+      if (basename(path) === built.tarballName) throw Object.assign(new Error("permission denied"), { code: "EACCES" });
+      return lstatSync(path);
+    };
+    const unlinkSpy = (path) => {
+      if (basename(path) === built.tarballName) unlinkCalledForTarball = true;
+      return unlinkSync(path);
+    };
+    const result = await cli(["--archive", ARCHIVE, "--out", out], { writeTo: failing, lstat: lstatDenied, unlink: unlinkSpy });
+    expect(result.code).toBe(1);
+    expect(unlinkCalledForTarball).toBe(false);
+    expect(existsSync(join(out, "MANIFEST.json"))).toBe(false);
+    expect(result.stderr).toContain(`left ${join(out, built.tarballName)} (could not verify identity: EACCES) untouched`);
+    expect(result.stderr).not.toContain("which this run wrote: remove");
+  });
+
+  it("keeps every synthetic birth literal out of every assertion and fixture-write code frame", () => {
+    const lines = readFileSync(at("scripts/pack-tropical-minimal.test.mjs"), "utf8").split("\n");
+    const literalLines = lines
+      .map((line, index) => ({ line, number: index + 1 }))
+      .filter(({ line }) => BIRTH_TOKENS.test(line))
+      .map(({ number }) => number);
+    const frameLines = lines
+      .map((line, index) => ({ line, number: index + 1 }))
+      .filter(({ line }) => /\b(?:expect|writeFileSync)\s*\(/u.test(line))
+      .map(({ number }) => number);
+    for (const literal of literalLines) {
+      const nearest = Math.min(...frameLines.map((frame) => Math.abs(frame - literal)));
+      expect(nearest, `literal on line ${literal} is too close to an assertion or fixture write`).toBeGreaterThan(15);
+    }
   });
 });

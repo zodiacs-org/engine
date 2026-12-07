@@ -2194,7 +2194,7 @@ const CREATE_EXCLUSIVE = constants.O_WRONLY | constants.O_CREAT | constants.O_EX
  * directories it made, while empty, are removed, and nothing that was there
  * before is touched.
  */
-function writeOutputs(out, outputs, writeTo, mkdir = mkdirSync, unlink = unlinkSync, root = ROOT) {
+function writeOutputs(out, outputs, writeTo, mkdir = mkdirSync, unlink = unlinkSync, root = ROOT, lstat = lstatSync) {
   for (const [path] of outputs) {
     if (!directlyIn(out, path)) throw new Refusal(1, `${path} is not a file directly in ${out}`);
     if (occupied(path)) throw new Refusal(2, `${path} exists; write to a new --out directory`);
@@ -2228,17 +2228,24 @@ function writeOutputs(out, outputs, writeTo, mkdir = mkdirSync, unlink = unlinkS
     if (!sameIdentity(directoryNow(), pinned)) throw new Refusal(1, `the output directory ${out} was replaced while the package was written`);
   };
   const written = [];
+  const closeEntry = (entry) => {
+    if (entry.closed) return;
+    entry.closed = true;
+    try {
+      closeSync(entry.fd);
+    } catch {}
+  };
   try {
+    // Keep every output descriptor open through the post-write identity check and rollback (except right before
+    // unlink on Windows, where an open handle blocks deletion) so the filesystem cannot reuse a created inode.
     for (const [path, bytes] of outputs) {
       directoryUnchanged();
       const fd = openSync(path, CREATE_EXCLUSIVE, 0o644);
-      try {
-        written.push({ path, ...identity(fstatSync(fd)) });
-        directoryUnchanged();
-        writeTo(fd, bytes, path);
-      } finally {
-        closeSync(fd);
-      }
+      const entry = { path, fd, closed: false };
+      written.push(entry);
+      Object.assign(entry, identity(fstatSync(fd)));
+      directoryUnchanged();
+      writeTo(fd, bytes, path);
     }
     // After the last write, before success: the directory is still the pinned one, and each path still names the
     // very file this run created.
@@ -2246,7 +2253,7 @@ function writeOutputs(out, outputs, writeTo, mkdir = mkdirSync, unlink = unlinkS
     for (const created of written) {
       let now = null;
       try {
-        now = lstatSync(created.path);
+        now = lstat(created.path);
       } catch {
         now = null;
       }
@@ -2260,26 +2267,32 @@ function writeOutputs(out, outputs, writeTo, mkdir = mkdirSync, unlink = unlinkS
       directoryKept = false;
     }
     // `stuck`: files this run made and could not remove. `untouched`: paths it no longer owns verifiably (another
-    // file there, or the directory moved), left as they are and never called this run's.
+    // file there, lstat failed so identity could not be verified, or the directory moved), left as they are and
+    // never called this run's.
     const stuck = [];
     const untouched = [];
-    for (const created of written.reverse()) {
+    for (const created of [...written].reverse()) {
       if (!directoryKept) {
         untouched.push(`${created.path} (the output directory changed)`);
         continue;
       }
+      if (created.ino === undefined) {
+        untouched.push(`${created.path} (could not verify identity before write)`);
+        continue;
+      }
       let now;
       try {
-        now = lstatSync(created.path);
+        now = lstat(created.path);
       } catch (failure) {
-        // Only ENOENT means already gone; anything else leaves the file, and the refusal says so.
-        if (failure?.code !== "ENOENT") stuck.push(`${created.path} (${failure?.code ?? failure?.message})`);
+        // Only ENOENT means already gone; any other failure leaves ownership unverified, so inspect rather than remove.
+        if (failure?.code !== "ENOENT") untouched.push(`${created.path} (could not verify identity: ${failure?.code ?? failure?.message})`);
         continue;
       }
       if (!now.isFile() || !sameIdentity(identity(now), created)) {
         untouched.push(`${created.path} (another file than the one this run created)`);
         continue;
       }
+      if (process.platform === "win32") closeEntry(created);
       try {
         unlink(created.path);
       } catch (failure) {
@@ -2304,6 +2317,8 @@ function writeOutputs(out, outputs, writeTo, mkdir = mkdirSync, unlink = unlinkS
       outcome.push(`left ${listOf(untouched)} untouched: ${untouched.length === 1 ? "it is" : "they are"} no longer verifiably what this run wrote, so check ${untouched.length === 1 ? "it" : "them"} before a new run`);
     }
     throw new Refusal(1, `cannot write ${outputs.map(([path]) => path).join(" and ")} (${reason}); ${outcome.length === 0 ? "removed what this run wrote" : outcome.join("; ")}`);
+  } finally {
+    for (const created of written) closeEntry(created);
   }
 }
 
@@ -2315,7 +2330,7 @@ function writeOutputs(out, outputs, writeTo, mkdir = mkdirSync, unlink = unlinkS
  * `mkdir` makes a missing output directory; `unlink` removes a file a failed
  * write left.
  */
-export async function run(args, { stdout = process.stdout, stderr = process.stderr, root = ROOT, writeTo = (fd, bytes) => writeFileSync(fd, bytes), mkdir = mkdirSync, unlink = unlinkSync } = {}) {
+export async function run(args, { stdout = process.stdout, stderr = process.stderr, root = ROOT, writeTo = (fd, bytes) => writeFileSync(fd, bytes), mkdir = mkdirSync, unlink = unlinkSync, lstat = lstatSync } = {}) {
   try {
     const options = parseArgs(args);
     if (options.verify !== undefined) {
@@ -2345,7 +2360,7 @@ export async function run(args, { stdout = process.stdout, stderr = process.stde
     if (options.requireC04Free && built.c04.status !== "absent-verified") throw c04Refusal(built.c04, source.record.version, source.record.sha256);
     const tarballPath = join(out, built.tarballName);
     const manifestPath = join(out, MANIFEST_NAME);
-    writeOutputs(out, [[tarballPath, built.tarball], [manifestPath, built.manifestText]], writeTo, mkdir, unlink, root);
+    writeOutputs(out, [[tarballPath, built.tarball], [manifestPath, built.manifestText]], writeTo, mkdir, unlink, root, lstat);
     stdout.write(`pack-tropical-minimal: wrote ${tarballPath} (${built.manifest.tarball.bytes} bytes, SHA-256 ${built.manifest.tarball.sha256}) and ${manifestPath}, ` +
       `from ${UPSTREAM_NAME} ${source.record.version} (${source.record.file}, SHA-256 ${source.record.sha256}): ${built.manifest.exports.length} entry points, ` +
       `${built.manifest.files.length} files; c04 ${built.c04.status}${built.c04.markers.length > 0 ? ` (${built.c04.markers.length} markers)` : ""}\n`);
