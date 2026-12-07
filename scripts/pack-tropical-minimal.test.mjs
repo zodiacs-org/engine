@@ -52,6 +52,7 @@ import {
   REVIEWED_ARCHIVES,
   REVIEWS,
   Refusal,
+  C04_PATTERNS,
   buildMinimal,
   byBytes,
   directlyIn,
@@ -94,8 +95,8 @@ const archiveOf = (version) => at(`artifacts/${CARRIED.find((entry) => entry.ver
 /** The golden package of 3.0.0: the SHA-256 and size of its tarball, the same on every host and supported Node. */
 const GOLDEN_TARBALL_SHA256 = "5fa9d62b2f330aac22f6942ee3256fe5e78e6973766f3af3d5e805524e981cbe";
 const GOLDEN_TARBALL_BYTES = 901_208;
-/** And of its detached manifest, which carries the data inventory (from the review of 8363d4b7; the timing tables from that of 48e39ffa; the day rulers, the dasha periods and the later transitions from that of 6d410b96; the IERS terms and Yogini from that of 6a53cb01; the IAU 2006 polynomials from that of 0eda1c1c; the Delta T band, sidereal time and the declaration files from that of 1808e65d; the lunar elements and formal errors from that of a524961b; equation (5.1), the sect lists and the ayanamsa epochs from that of 1f9708a8; the vedic and timing declarations, the nakshatras, the Trimsamsa and the UT1 spans from that of cd440d3e). */
-const GOLDEN_MANIFEST_SHA256 = "b8b9ceb2935b1b3732de17d24230cc4e9a3ad1ee289420d5f02c3ad2e6981daa";
+/** And of its detached manifest, which carries the data inventory (from the review of 8363d4b7; the timing tables from that of 48e39ffa; the day rulers, the dasha periods and the later transitions from that of 6d410b96; the IERS terms and Yogini from that of 6a53cb01; the IAU 2006 polynomials from that of 0eda1c1c; the Delta T band, sidereal time and the declaration files from that of 1808e65d; the lunar elements and formal errors from that of a524961b; equation (5.1), the sect lists and the ayanamsa epochs from that of 1f9708a8; the vedic and timing declarations, the nakshatras, the Trimsamsa and the UT1 spans from that of cd440d3e; the frame bias in the notices and the UT1 knots from that of 1cfc78b7). */
+const GOLDEN_MANIFEST_SHA256 = "75ca1b8860337819b472d02f5a9234cdd31bbeef338bd379289c848368ef3b4f";
 
 /** The audit's 3.0.0 inventory (ZOD-456): 14 entry pairs, the four lite parts, 24 of the 26 chunks, ten shared declarations and 16 shards. */
 const ENTRY_FILES = ["index", "conventions", "core", "crossings", "deltat", "geo", "houses-extra", "lite", "receipt", "sky", "techniques", "time", "timing", "window"];
@@ -1367,7 +1368,7 @@ describe("review findings of 8363d4b7", () => {
   it("[P2] reports the audited data inventory in the manifest, bound to the bytes, and validates it strictly", () => {
     const { dataInventory } = built.manifest;
     expect(dataInventory.retained.map((item) => item.id)).toEqual([
-      "delta-t-table", "delta-t-equation-5-1", "delta-t-uncertainty", "time-scale-tables", "iau-2000b-nutation", "iau-2006-precession", "iau-2006-mean-obliquity", "iers-equinox-complementary-terms",
+      "delta-t-table", "delta-t-equation-5-1", "delta-t-uncertainty", "time-scale-tables", "iau-2000b-nutation", "iau-2000-frame-bias-text", "iau-2006-precession", "iau-2006-mean-obliquity", "iers-equinox-complementary-terms",
       "earth-rotation-sidereal-time", "lunar-mean-elements", "tzdb-2026f-zone-histories", "tzdb-2026f-later-transitions", "host-zone-probes",
       "gregorian-adoption", "essential-dignities", "hellenistic-timing-tables", "sect-planet-lists", "planetary-day-rulers", "sky-constants"
     ]);
@@ -2115,5 +2116,85 @@ describe("review findings of cd440d3e", () => {
     const changed = withMember(upstream, "dist/timing.d.ts", text(upstream, "dist/timing.d.ts").replace("declare const RELEASING_CYCLE_UNITS = 211;", "declare const RELEASING_CYCLE_UNITS = 210;"));
     expect(() => buildMinimal({ members: changed, source, reviewedArchives: auditedFor(changed) }))
       .toThrow(/package\/dist\/timing\.d\.ts should hold the retained dataset hellenistic-timing-tables \("declare const RELEASING_CYCLE_UNITS = 211;"\)/u);
+  });
+});
+
+describe("review findings of 1cfc78b7", () => {
+  it("[P2] finds C04 named in any delivered file, dist/deltat.d.ts's IERS 20 C04 among them, and nothing else", async () => {
+    const named = built.c04.markers.filter((item) => C04_PATTERNS.some(({ what }) => what === item.what));
+    expect([...new Set(named.map((item) => item.path))].sort()).toEqual(["package/LICENSING.md", "package/NOTICE", "package/dist/chunk-LTALVVC6.js", "package/dist/deltat.d.ts"]);
+    expect(built.c04.markers).toEqual(expect.arrayContaining([{ path: "package/dist/deltat.d.ts", marker: "IERS 20 C04", what: "the IERS C04 series named as a source" }]));
+    expect(text(minimal, "dist/deltat.d.ts")).toContain("IERS 20 C04");
+    // The patterns, on their own: the spellings of the series, and no word that merely contains C04.
+    const hits = (value) => c04Status({ files: new Map([["package/x.js", Buffer.from(value)]]), archiveSha256: "ab".repeat(32), registry: { ["ab".repeat(32)]: {} } });
+    for (const value of ["IERS 20 C04", "IERS EOP 14C04", "IERS  EOP\n20 C04", "a C04 row"]) expect(hits(value).status, value).toBe("present");
+    for (const value of ["chunk-C04XYZ.js", "XC04", "C040", "c04"]) expect(hits(value).status, value).toBe("absent-verified");
+    const strict = await cli(["--archive", ARCHIVE, "--out", join(temp, "c04-deltat"), "--require-c04-free"]);
+    expect(strict.code).toBe(4);
+    expect(strict.stderr).toContain('package/dist/deltat.d.ts: "IERS 20 C04" (the IERS C04 series named as a source)');
+    expect(existsSync(join(temp, "c04-deltat"))).toBe(false);
+  });
+
+  it("[P2] refuses a / it cannot classify, after }, ++, -- or of, and classifies the rest soundly", () => {
+    // Division after an object literal: taken for a regular expression, the import between the slashes would vanish.
+    const hidden = moduleSpecifiers("const result = {} / (await import(name)).value / 2;");
+    expect(hidden.problems.join()).toMatch(/a \/ after "\}", which may begin a regular expression or divide/u);
+    for (const [source, token] of [["a++ / import(name) / 2;", "++"], ["a-- / import(name) / 2;", "--"], ["const of = 4; of / import(name) / 2;", "of"]]) {
+      expect(moduleSpecifiers(source).problems.join(), source).toContain(`a / after "${token}"`);
+    }
+    // Sound either way: after a control head a / begins a regular expression, after a value it divides.
+    expect(moduleSpecifiers('if (a) /"/.test(s); import("./x.js");')).toEqual({ static: [], dynamic: ["./x.js"], problems: [] });
+    expect(moduleSpecifiers('const q = (a) / import("./y.js") / 2;')).toEqual({ static: [], dynamic: ["./y.js"], problems: [] });
+    expect(moduleSpecifiers('const r = x.return / import("./z.js") / 2;')).toEqual({ static: [], dynamic: ["./z.js"], problems: [] });
+    expect(moduleSpecifiers('export default /"/; import "./w.js";')).toEqual({ static: ["./w.js"], dynamic: [], problems: [] });
+    expect(moduleSpecifiers("const t = [a] / b; while (c) /x/.test(d);")).toEqual({ static: [], dynamic: [], problems: [] });
+    expect(moduleSpecifiers("f(a));").problems.join()).toContain("an unmatched )");
+    // And the planner refuses a kept file that holds one.
+    const planted = withMember(upstream, "dist/chunk-RMBWKZI2.js", Buffer.concat([upstream.get("package/dist/chunk-RMBWKZI2.js"), Buffer.from("const result = {} / (await import(name)).value / 2;\n")]));
+    expect(() => planProfile(planted, JSON.parse(text(upstream, "package.json")))).toThrow(/dist\/chunk-RMBWKZI2\.js: it cannot be read \(a \/ after "\}"/u);
+  });
+
+  it("[P2] reports the IAU 2000 frame-bias angles that the kept notice sections restate", () => {
+    const bias = built.manifest.dataInventory.retained.find((item) => item.id === "iau-2000-frame-bias-text");
+    expect(bias).toMatchObject({ status: "retained", files: ["package/LICENSING.md", "package/NOTICE"] });
+    expect(bias.scope).toContain('dpsi = -0.041775", deps = -0.0068192" and dalpha0 = -0.0146"');
+    for (const value of ['dpsi = -0.041775"', 'deps = -0.0068192"', 'dalpha0 = -0.0146"']) expect(text(minimal, "NOTICE"), value).toContain(value);
+    for (const value of ["0.041775", "0.0068192", "0.0146", "## Calculation entry values"]) expect(text(minimal, "LICENSING.md"), value).toContain(value);
+    expect(minimal.has("package/dist/calc.js")).toBe(false);
+    // Bound to the kept text: a review that dropped the Calculation entry section would leave the marker unmet.
+    const notice = REVIEWS.NOTICE[sha256(upstream.get("package/NOTICE"))];
+    const dropping = {
+      ...REVIEWS,
+      NOTICE: { [sha256(upstream.get("package/NOTICE"))]: { ...notice, sections: notice.sections.map((row) => (row[0] === "Calculation entry" ? ["Calculation entry", "drop", ["dpsi = -0.041775"]] : row)) } }
+    };
+    expect(() => buildMinimal({ members: upstream, source, reviews: dropping })).toThrow(/package\/NOTICE should hold the retained dataset iau-2000-frame-bias-text/u);
+  });
+
+  it("[P3] describes the UT1 knots as they are: a first knot on 1972-01-01, a three-day grid from 1972-01-02, and the last day", () => {
+    const scales = built.manifest.dataInventory.retained.find((item) => item.id === "time-scale-tables");
+    expect(scales.scope).toContain("a separate first knot on 1972-01-01 (MJD 41317), then every third day from 1972-01-02 (MJD 41318), then the table's last day (MJD 61680) as the final knot");
+    for (const field of ["from: 41317,", "finalsFrom: 41684,", "to: 61680,", "step: 3,"]) expect(text(minimal, "dist/chunk-LTALVVC6.js"), field).toContain(field);
+    // The grid's start as the build computes it: finalsFrom - step * floor((finalsFrom - from - 1) / step).
+    expect(41684 - 3 * Math.floor((41684 - 41317 - 1) / 3)).toBe(41318);
+    const builder = execFileSync("git", ["-C", ROOT, "show", `${RECORD.sourceCommit}:scripts/build-time-scales.mjs`]).toString("utf8");
+    expect(builder).toContain("const gridFrom = finalsFrom - STEP * Math.floor((finalsFrom - from - 1) / STEP);");
+    expect(builder).toContain("knots.push(to);");
+  });
+
+  it("[P2] compares path roots and segments itself, so fold: false is case-sensitive on Windows paths too", () => {
+    const windows = { paths: { resolve: win32.resolve, parse: win32.parse } };
+    expect(insideOf("C:\\Repo\\tools\\git.exe", "C:\\repo", { fold: false, ...windows })).toBe(false);
+    expect(insideOf("C:\\Repo\\tools\\git.exe", "C:\\repo", { fold: true, ...windows })).toBe(true);
+    expect(insideOf("C:\\Repo\\tools", "C:\\Repo", { fold: false, ...windows })).toBe(true);
+    expect(insideOf("C:\\Repo2\\tools", "C:\\Repo", { fold: true, ...windows })).toBe(false);
+    expect(insideOf("D:\\Repo\\tools", "C:\\Repo", { fold: true, ...windows })).toBe(false);
+    expect(insideOf("C:\\Repo\\..\\Other", "C:\\Repo", { fold: true, ...windows })).toBe(false);
+    // path.win32.relative folds case itself, which is why it is not used.
+    expect(win32.relative("C:\\repo", "C:\\Repo\\tools")).toBe("tools");
+    const posixPaths = { paths: { resolve: posix.resolve, parse: posix.parse } };
+    expect(insideOf("/Repo/tools", "/repo", { fold: false, ...posixPaths })).toBe(false);
+    expect(insideOf("/Repo/tools", "/repo", { fold: true, ...posixPaths })).toBe(true);
+    expect(insideOf("/repo", "/repo", { fold: false, ...posixPaths })).toBe(true);
+    expect(insideOf("/", "/repo", { fold: false, ...posixPaths })).toBe(false);
   });
 });

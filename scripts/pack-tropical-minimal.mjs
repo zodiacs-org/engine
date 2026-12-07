@@ -78,7 +78,7 @@ import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { accessSync, closeSync, constants, existsSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, readSync, readdirSync, realpathSync, rmdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { devNull } from "node:os";
-import { basename, delimiter, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { basename, delimiter, dirname, isAbsolute, join, parse, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 
@@ -260,8 +260,7 @@ export const REVIEWS = Object.freeze({
 
 /**
  * Markers of values derived from IERS EOP 20 C04 (ZOD-451), searched in every
- * output file; "C04" alone is searched in the two notices only, where it is
- * prose. Their absence is necessary and not sufficient: a rounded number can
+ * output file, with C04_PATTERNS for the series named in any of them. Their absence is necessary and not sufficient: a rounded number can
  * come from C04 or from another series, so "absent-verified" also needs the
  * archive's entry in C04_FREE_ARCHIVES.
  */
@@ -272,7 +271,17 @@ export const C04_MARKERS = Object.freeze([
   Object.freeze({ marker: "EOP 20 C04", what: "the C04 series named as a source" }),
   Object.freeze({ marker: "DJ9UAUID[CT7iAMAB", what: "the start of the packed UT1 grid, whose 1972 rows come from C04" })
 ]);
-const C04_PROSE = Object.freeze({ marker: "C04", what: "the C04 series named in the text", in: Object.freeze(["NOTICE", "LICENSING.md"]) });
+/**
+ * The C04 series named in any delivered file, code, declaration or notice:
+ * "IERS 20 C04", "IERS EOP 20 C04", "IERS EOP 14C04" and the like, and C04 as
+ * a word. Every distinct match is reported with its file. In 3.0.0 these
+ * find dist/chunk-LTALVVC6.js, dist/deltat.d.ts (its knots from "IERS 20
+ * C04"), NOTICE and LICENSING.md, and nothing else.
+ */
+export const C04_PATTERNS = Object.freeze([
+  Object.freeze({ pattern: /IERS\s+(?:EOP\s+)?(?:14|20)?\s*C04\b/gu, what: "the IERS C04 series named as a source" }),
+  Object.freeze({ pattern: /\bC04\b/gu, what: "the C04 series named" })
+]);
 /**
  * Archives established free of C04-derived values, by SHA-256: the archive's
  * version and the evidence that established it. Empty in this script: no
@@ -350,13 +359,21 @@ export const REVIEWED_ARCHIVES = Object.freeze({
         "Zodiacs.org's own band; its sources, licences and numbers are in docs/platform/evidence/deltat-2026-09-25/ of the Zodiacs site repository, as src/deltat.ts says",
         ["dist/chunk-BHJXUY67.js"], "var SIG = ["),
       dataset("time-scale-tables", "retained", "TAI - UTC and UT1 - UTC tables, with their formal errors",
-        "the 28 changes of the IERS leap-second list (updated 2026-07-06, expiring 2027-06-28); UT1 - TAI in whole milliseconds, on 1972-01-01 and then every third day, from which the engine rebuilds UT1 - UTC with the leap-second list: from IERS EOP 20 C04 (eopc04.1962-now of 2026-09-28) for 1972-01-01 to 1973-01-01 inclusive (MJD 41317 to 41683, 367 daily rows), and from IERS finals2000A.all (Bulletin A) of 2026-09-24 from 1973-01-02 (MJD 41684); and the formal errors derived with them: earlyError, the largest of C04's formal errors over those 367 rows, and observedErrors and predictedErrors from finals2000A.all",
+        "the 28 changes of the IERS leap-second list (updated 2026-07-06, expiring 2027-06-28); UT1 - TAI in whole milliseconds, at a separate first knot on 1972-01-01 (MJD 41317), then every third day from 1972-01-02 (MJD 41318), then the table's last day (MJD 61680) as the final knot whether or not it falls on that grid, from which the engine rebuilds UT1 - UTC with the leap-second list: from IERS EOP 20 C04 (eopc04.1962-now of 2026-09-28) for 1972-01-01 to 1973-01-01 inclusive (MJD 41317 to 41683, 367 daily rows), and from IERS finals2000A.all (Bulletin A) of 2026-09-24 from 1973-01-02 (MJD 41684); and the formal errors derived with them: earlyError, the largest of C04's formal errors over those 367 rows, and observedErrors and predictedErrors from finals2000A.all",
         "leap-seconds.list: in the public domain, as its header states; finals2000A.all: Distribution Statement A, approved for public release; EOP 20 C04: no statement of terms or licence was found (LICENSING.md, IERS data)",
-        ["dist/chunk-LTALVVC6.js"], ["// src/time-scale-data.ts", "from: 41317,", "finalsFrom: 41684,", "earlyError:", "observedErrors:", "predictedErrors:"]),
+        ["dist/chunk-LTALVVC6.js"], ["// src/time-scale-data.ts", "from: 41317,", "finalsFrom: 41684,", "to: 61680,", "step: 3,", "earlyError:", "observedErrors:", "predictedErrors:"]),
       dataset("iau-2000b-nutation", "retained", "IAU 2000B nutation series",
         "the 77 luni-solar terms, fundamental arguments and fixed planetary offsets, transcribed from iau2000b of NOVAS C 3.1",
         "NOVAS: a work of the US Government, not subject to copyright as its distribution states; cited in NOTICE",
         ["dist/chunk-CV53HA7R.js"], "// src/nutation.ts"),
+      dataset("iau-2000-frame-bias-text", "retained", "IAU 2000 frame-bias angles, as the notices restate them",
+        "the three frame-bias angles of the IAU 2000 precession-nutation model, dpsi = -0.041775\", deps = -0.0068192\" and dalpha0 = -0.0146\" (IERS Conventions (2010), eq. 5.21), which the kept Calculation entry sections of NOTICE and LICENSING.md restate; the calc code that applies them, dist/calc.js, is left out",
+        "single published constants: G. Petit and B. Luzum (eds.) 2010, IERS Conventions (2010), IERS Technical Note No. 36, chapter 5, as NOTICE cites",
+        ["LICENSING.md", "NOTICE"],
+        {
+          "LICENSING.md": ["## Calculation entry values", "0.041775", "0.0068192", "0.0146", "IERS Conventions\n(2010), chapter 5, eq. 5.21"],
+          NOTICE: ['dpsi = -0.041775"', 'deps = -0.0068192"', 'dalpha0 = -0.0146"', "Note No. 36, chapter 5, eq. 5.21"]
+        }),
       dataset("iau-2006-precession", "retained", "IAU 2006 precession polynomials",
         "the precession angles of the frame of date (psi_A from 5038.481507 arcseconds per Julian century, omega_A, chi_A) from the obliquity of J2000.0, 84381.406 arcseconds",
         "published by Capitaine, Wallace and Chapront 2003 (A&A 412, 567-586), adopted by IAU 2006 Resolution B1; the code reproduces astronomy-engine's precession_rot under its MIT notice (upstream NOTICE, Astronomy Engine)",
@@ -640,7 +657,10 @@ export function readArchive(bytes) {
 
 // ---------------------------------------------------------------- the import graph
 
-const REGEX_AFTER = new Set(["return", "typeof", "instanceof", "in", "of", "new", "delete", "void", "throw", "case", "do", "else", "yield", "await", "extends"]);
+/** Reserved words after which a / begins a regular expression (in a module, where await and yield are reserved too). */
+const REGEX_AFTER = new Set(["return", "typeof", "instanceof", "in", "new", "delete", "void", "throw", "case", "do", "else", "yield", "await", "extends", "default"]);
+/** Statements whose parenthesized head a statement, and so a regular expression, may follow. */
+const CONTROL_HEADS = new Set(["if", "while", "for", "with"]);
 const ID_START = /[A-Za-z_$]/u;
 const ID_PART = /[A-Za-z0-9_$]/u;
 /** ECMAScript's WhiteSpace and LineTerminator: TAB, VT, FF, SP, NBSP, ZWNBSP, every Zs space, LF, CR, LS and PS (JavaScript's \\s). */
@@ -665,12 +685,25 @@ export function lex(text) {
     throw new Error(`${what} at offset ${at}`);
   };
   const push = (type, value, at, extra) => tokens.push({ type, value, at, ...extra });
-  const regexAllowed = () => {
+  const parens = [];
+  // What a / is, from the token before it: "regex", "division", or "ambiguous" where only a parser could tell,
+  // and the file is refused rather than guessed at (either guess can swallow an import between two slashes).
+  const slashKind = () => {
     const last = tokens[tokens.length - 1];
-    if (!last) return true;
-    if (last.type === "name") return REGEX_AFTER.has(last.value);
-    if (last.type === "punct") return !(last.value === ")" || last.value === "]" || last.value === "++" || last.value === "--");
-    return false;
+    if (!last) return "regex";
+    if (last.type === "name") {
+      const before = tokens[tokens.length - 2];
+      if (before?.type === "punct" && before.value === ".") return "division";
+      if (last.value === "of") return "ambiguous";
+      return REGEX_AFTER.has(last.value) ? "regex" : "division";
+    }
+    if (last.type === "punct") {
+      if (last.value === ")") return last.control ? "regex" : "division";
+      if (last.value === "]") return "division";
+      if (last.value === "}" || last.value === "++" || last.value === "--") return "ambiguous";
+      return "regex";
+    }
+    return "division";
   };
   const template = (from) => {
     for (let j = from; ;) {
@@ -743,8 +776,20 @@ export function lex(text) {
       while (j < n && /[0-9A-Za-z_.]/u.test(text[j])) j += 1;
       push("number", text.slice(i, j), i);
       i = j;
+    } else if (c === "(") {
+      const last = tokens[tokens.length - 1];
+      const before = tokens[tokens.length - 2];
+      parens.push(last?.type === "name" && CONTROL_HEADS.has(last.value) && !(before?.type === "punct" && before.value === "."));
+      push("punct", "(", i);
+      i += 1;
+    } else if (c === ")") {
+      if (parens.length === 0) fail("an unmatched )", i);
+      push("punct", ")", i, { control: parens.pop() });
+      i += 1;
     } else if (c === "/") {
-      if (!regexAllowed()) {
+      const kind = slashKind();
+      if (kind === "ambiguous") fail(`a / after ${JSON.stringify(tokens[tokens.length - 1].value)}, which may begin a regular expression or divide`, i);
+      if (kind === "division") {
         push("punct", "/", i);
         i += 1;
         continue;
@@ -783,6 +828,7 @@ export function lex(text) {
     }
   }
   if (braces.length > 0) fail("an unclosed {", n);
+  if (parens.length > 0) fail("an unclosed (", n);
   return { tokens, comments };
 }
 
@@ -1083,7 +1129,11 @@ export function c04Status({ files, archiveSha256, registry = C04_FREE_ARCHIVES }
   for (const [path, bytes] of files) {
     const text = bytes.toString("latin1");
     for (const { marker, what } of C04_MARKERS) if (text.includes(marker)) markers.push({ path, marker, what });
-    if (C04_PROSE.in.includes(path.replace(/^package\//u, "")) && text.includes(C04_PROSE.marker)) markers.push({ path, marker: C04_PROSE.marker, what: C04_PROSE.what });
+    for (const { pattern, what } of C04_PATTERNS) {
+      for (const marker of new Set([...text.matchAll(pattern)].map((match) => match[0].replace(/\s+/gu, " ")))) {
+        if (!markers.some((found) => found.path === path && found.marker === marker)) markers.push({ path, marker, what });
+      }
+    }
   }
   const listed = Object.hasOwn(registry, archiveSha256);
   return { status: markers.length === 0 && listed ? "absent-verified" : "present", markers, listed };
@@ -1566,10 +1616,19 @@ const realOr = (path) => {
   }
 };
 /** Whether `path` is `directory` or inside it, by path components, compared case-folded where `fold` (the platform's default). */
-export function insideOf(path, directory, { fold = FOLDS_CASE } = {}) {
-  const casing = fold ? (text) => text.toLowerCase() : (text) => text;
-  const rest = relative(casing(directory), casing(path));
-  return rest === "" || (rest !== ".." && !rest.startsWith(`..${sep}`) && !isAbsolute(rest));
+export function insideOf(path, directory, { fold = FOLDS_CASE, paths = { resolve, parse } } = {}) {
+  // Root and segments compared one by one, not path.relative, which on Windows folds case whatever `fold` says.
+  const split = (value) => {
+    const full = paths.resolve(value);
+    const root = paths.parse(full).root;
+    return { root, segments: full.slice(root.length).split(/[\\/]+/u).filter(Boolean) };
+  };
+  const same = fold ? (a, b) => a.toLowerCase() === b.toLowerCase() : (a, b) => a === b;
+  const inner = split(path);
+  const outer = split(directory);
+  return same(inner.root.replace(/[\\/]+/gu, "/"), outer.root.replace(/[\\/]+/gu, "/"))
+    && inner.segments.length >= outer.segments.length
+    && outer.segments.every((segment, index) => same(segment, inner.segments[index]));
 }
 /** Whether `path` is a node_modules/.bin directory, in any capitalization where `fold` (the platform's default). */
 export function isBinDirectory(path, { fold = FOLDS_CASE } = {}) {
