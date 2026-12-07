@@ -85,8 +85,8 @@ const archiveOf = (version) => at(`artifacts/${CARRIED.find((entry) => entry.ver
 /** The golden package of 3.0.0: the SHA-256 and size of its tarball, the same on every host and supported Node. */
 const GOLDEN_TARBALL_SHA256 = "5fa9d62b2f330aac22f6942ee3256fe5e78e6973766f3af3d5e805524e981cbe";
 const GOLDEN_TARBALL_BYTES = 901_208;
-/** And of its detached manifest, which from the review of 8363d4b7 carries the data inventory. */
-const GOLDEN_MANIFEST_SHA256 = "e895426cbed64c45af839f2fb0e4079ebec55fe823d442bc9e41936a941cf671";
+/** And of its detached manifest, which carries the data inventory (from the review of 8363d4b7, with the timing tables from that of 48e39ffa). */
+const GOLDEN_MANIFEST_SHA256 = "faffab916c1c3d740df94ca626d0f7f19615d6e4e759e739a5b853914e15b205";
 
 /** The audit's 3.0.0 inventory (ZOD-456): 14 entry pairs, the four lite parts, 24 of the 26 chunks, ten shared declarations and 16 shards. */
 const ENTRY_FILES = ["index", "conventions", "core", "crossings", "deltat", "geo", "houses-extra", "lite", "receipt", "sky", "techniques", "time", "timing", "window"];
@@ -868,6 +868,20 @@ describe("git fixtures: repositories that borrow this one's objects", () => {
     tagged("v3.0.0-orphan-source", tagFiles({ registryText: registryWith((archives) => (entry3(archives).sourceCommit = orphan)) }));
     const older = CARRIED.find((item) => item.version === "2.1.0").sourceCommit;
     tagged("v3.0.0-older-source", tagFiles({ registryText: registryWith((archives) => (entry3(archives).sourceCommit = older)) }));
+    // 1.1.0-rc.8, which HEAD records only as superseded (withdrawn): a tag whose own registry carries it, with a
+    // source commit in its history that names it, and the receipt and archive bytes its entry records.
+    const rc8 = "1.1.0-rc.8";
+    const rc8Package = JSON.stringify({ name: "@zodiacs/engine", version: rc8 });
+    const rc8Source = commit({ "package.json": rc8Package });
+    const rc8Entry = { version: rc8, file: `zodiacs-engine-${rc8}.tgz`, sha256: RECORD.sha256, bytes: RECORD.bytes, files: RECORD.files, sourceCommit: rc8Source, status: "carried" };
+    tagged("v1.1.0-rc.8-withdrawn", {
+      "package.json": rc8Package,
+      artifacts: {
+        "archives.json": registryWith((archives) => archives.push(rc8Entry)),
+        [rc8Entry.file]: archiveBytes,
+        [`zodiacs-engine-${rc8}.sha256`]: receiptOf(rc8Entry)
+      }
+    }, [rc8Source]);
   }, TIMEOUT);
 
   it("reads a tag's archive, receipt and record from git objects alone, and builds the package the archive builds", async () => {
@@ -949,6 +963,15 @@ describe("git fixtures: repositories that borrow this one's objects", () => {
     }
     // And the record itself, read with no committed registry to compare with, still names its true source.
     expect(sourceFromTag("v3.0.0-test", { repo, checkout: empty }).commit).toBe(RECORD.sourceCommit);
+  }, TIMEOUT);
+
+  it("[P3] refuses a tag that carries a version HEAD records only as withdrawn", () => {
+    const atHead = JSON.parse(registry.toString("utf8")).archives.filter((item) => item.version === "1.1.0-rc.8");
+    expect(atHead.length).toBeGreaterThan(0);
+    expect(atHead.every((item) => item.status === "superseded")).toBe(true);
+    // Everything else holds: the receipt, the bytes, a source commit in the tag's history that names the version.
+    expect(() => sourceFromTag("v1.1.0-rc.8-withdrawn", { repo, checkout: repo }))
+      .toThrow(/records 1\.1\.0-rc\.8 as .*, and artifacts\/archives\.json at HEAD of .* records it \(superseded\) as /u);
   }, TIMEOUT);
 });
 
@@ -1104,7 +1127,8 @@ describe("review findings of 8363d4b7", () => {
   it("[P2] reports the audited data inventory in the manifest, bound to the bytes, and validates it strictly", () => {
     const { dataInventory } = built.manifest;
     expect(dataInventory.retained.map((item) => item.id)).toEqual([
-      "delta-t-table", "time-scale-tables", "iau-2000b-nutation", "tzdb-2026f-zone-histories", "host-zone-probes", "gregorian-adoption", "essential-dignities", "sky-constants"
+      "delta-t-table", "time-scale-tables", "iau-2000b-nutation", "tzdb-2026f-zone-histories", "host-zone-probes", "gregorian-adoption", "essential-dignities",
+      "hellenistic-timing-tables", "sky-constants"
     ]);
     expect(dataInventory.omitted.map((item) => item.id)).toEqual(["de440-pack", "minor-body-tables", "ayanamsa-star-values", "jpl-near-sun-rule"]);
     for (const item of dataInventory.retained) {
@@ -1163,19 +1187,19 @@ describe("review findings of 8363d4b7", () => {
   }, TIMEOUT);
 
   it("[P3] removes what it wrote when the manifest cannot be written, keeps what was there, and can run again", async () => {
-    const failing = (path, bytes, options) => {
+    const failing = (fd, bytes, path) => {
       if (basename(path) === "MANIFEST.json") throw Object.assign(new Error("simulated failure"), { code: "EIO" });
-      writeFileSync(path, bytes, options);
+      writeFileSync(fd, bytes);
     };
     const kept = join(temp, "partial", "kept");
     mkdirSync(kept, { recursive: true });
     writeFileSync(join(kept, "keep.txt"), "here before\n");
-    const result = await cli(["--archive", ARCHIVE, "--out", kept], { writeFile: failing });
+    const result = await cli(["--archive", ARCHIVE, "--out", kept], { writeTo: failing });
     expect(result.code).toBe(1);
     expect(result.stderr).toMatch(/\(EIO\); removed what this run wrote/u);
     expect(readdirSync(kept)).toEqual(["keep.txt"]);
     const made = join(temp, "partial", "made", "deep");
-    expect((await cli(["--archive", ARCHIVE, "--out", made], { writeFile: failing })).code).toBe(1);
+    expect((await cli(["--archive", ARCHIVE, "--out", made], { writeTo: failing })).code).toBe(1);
     expect(existsSync(join(temp, "partial", "made"))).toBe(false);
     expect((await cli(["--archive", ARCHIVE, "--out", kept])).code).toBe(0);
     expect(readdirSync(kept).sort()).toEqual(["MANIFEST.json", "keep.txt", built.tarballName].sort());
@@ -1190,5 +1214,128 @@ describe("review findings of 8363d4b7", () => {
     expect(result.stderr).toMatch(/MANIFEST\.json exists; write to a new --out directory/u);
     expect(existsSync(join(out, built.tarballName))).toBe(false);
     expect(lstatSync(join(out, "MANIFEST.json")).isSymbolicLink()).toBe(true);
+  });
+});
+
+describe("review findings of 48e39ffa", () => {
+  /** The good pair, written by the command, read back. */
+  let pair;
+  beforeAll(async () => {
+    const out = join(temp, "review2", "good");
+    expect((await cli(["--archive", ARCHIVE, "--out", out])).code).toBe(0);
+    pair = { manifest: JSON.parse(readFileSync(join(out, "MANIFEST.json"), "utf8")), tarball: readFileSync(join(out, built.tarballName)) };
+  }, TIMEOUT);
+  let copies = 0;
+  /** `manifest` and `tarball` written as a delivered pair in a directory of their own: the manifest's path. */
+  const deliver = (manifest, tarball) => {
+    const directory = join(temp, "review2", `copy-${(copies += 1)}`);
+    mkdirSync(directory, { recursive: true });
+    writeFileSync(join(directory, "MANIFEST.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+    writeFileSync(join(directory, built.tarballName), tarball);
+    return join(directory, "MANIFEST.json");
+  };
+
+  it("[P1] pins the reviewed build per archive and refuses a repack with other generated files, even under rewritten digests", () => {
+    const audit = REVIEWED_ARCHIVES[RECORD.sha256];
+    expect(audit.expectedTarballSha256).toBe(GOLDEN_TARBALL_SHA256);
+    expect(audit.expectedCommit).toBe(RECORD.sourceCommit);
+    // An empty NOTICE and another astronomy-engine, repacked, with every digest and size in the manifest rewritten to match.
+    const members = readArchive(pair.tarball);
+    members.set("package/NOTICE", Buffer.alloc(0));
+    const inner = JSON.parse(members.get("package/package.json").toString("utf8"));
+    inner.dependencies = { "astronomy-engine": "2.1.20" };
+    members.set("package/package.json", Buffer.from(`${JSON.stringify(inner, null, 2)}\n`));
+    const repacked = gzipStored(writeTar([...members].map(([path, bytes]) => ({ path, bytes }))));
+    const manifest = structuredClone(pair.manifest);
+    for (const file of manifest.files) {
+      file.bytes = members.get(file.path).length;
+      file.sha256 = sha256(members.get(file.path));
+    }
+    manifest.tarball.bytes = repacked.length;
+    manifest.tarball.sha256 = sha256(repacked);
+    expect(manifestProblems(manifest)).toEqual([]);
+    const problems = verifyBundle(deliver(manifest, repacked));
+    expect(problems).toEqual([`the tarball (SHA-256 ${sha256(repacked)}) is not the reviewed build of that archive, ${GOLDEN_TARBALL_SHA256}: its generated files or its upstream files differ`]);
+    // And the build itself refuses to produce anything but the reviewed tarball: here another archive name changes the preambles.
+    expect(() => buildMinimal({ members: upstream, source: { ...source, archiveFile: "renamed.tgz" } }))
+      .toThrow(new RegExp(`the package built from renamed\\.tgz \\(SHA-256 [0-9a-f]{64}\\) is not the reviewed build, ${GOLDEN_TARBALL_SHA256}`, "u"));
+  });
+
+  it("[P2] binds the manifest's source commit to the archive's record, in --verify and in the build", () => {
+    const manifest = structuredClone(pair.manifest);
+    manifest.source.commit = "f".repeat(40);
+    expect(verifyBundle(deliver(manifest, pair.tarball))).toEqual([
+      `the manifest's source.commit ${"f".repeat(40)} is not the commit artifacts/archives.json records for that archive, ${RECORD.sourceCommit}`
+    ]);
+    const refusal = (() => {
+      try {
+        buildMinimal({ members: upstream, source: { ...source, commit: "f".repeat(40) } });
+      } catch (error) {
+        return error;
+      }
+      return null;
+    })();
+    expect(refusal).toBeInstanceOf(Refusal);
+    expect(refusal.code).toBe(1);
+    expect(refusal.message).toContain(`is not the commit the audit of 3.0.0 records for zodiacs-engine-3.0.0.tgz, ${RECORD.sourceCommit}`);
+  });
+
+  it("[P2] reports the Hellenistic timing tables that dist/timing.js and its rulers chunk keep", () => {
+    const timing = built.manifest.dataInventory.retained.find((item) => item.id === "hellenistic-timing-tables");
+    expect(timing).toMatchObject({ dataset: "Hellenistic timing tables", status: "retained", files: ["package/dist/chunk-A3U2ZS2W.js", "package/dist/timing.js"] });
+    expect(timing.scope).toMatch(/FIRDARIA_YEARS[\s\S]*VALENS_MINOR_YEARS/u);
+    expect(timing.licence).toContain("docs/timing-hellenistic.md");
+    expect(timing.licence).toContain("Timing and Vedic values");
+    for (const name of ["var FIRDARIA_YEARS =", "var DAY_SEQUENCE =", "var NIGHT_SEQUENCES =", "var VALENS_MINOR_YEARS ="]) expect(text(minimal, "dist/timing.js"), name).toContain(name);
+    for (const name of ["var TRADITIONAL_RULERS =", "var CHALDEAN_ORDER ="]) expect(text(minimal, "dist/chunk-A3U2ZS2W.js"), name).toContain(name);
+    expect(text(upstream, "LICENSING.md")).toContain("`@zodiacs/engine/timing` and `@zodiacs/engine/vedic` carry the period\nlengths, rulers and sequences of the techniques they implement, from the\nclassical texts that `docs/timing-hellenistic.md` and `docs/vedic.md` cite.");
+    expect(built.plan.files).toEqual(expect.arrayContaining(["dist/timing.js", "dist/chunk-A3U2ZS2W.js"]));
+  });
+
+  it("[P2] removes a file it created and wrote in part when the write fails, and the manifest's too, so a retry can run", async () => {
+    const out = join(temp, "review2", "partial");
+    mkdirSync(out, { recursive: true });
+    writeFileSync(join(out, "keep.txt"), "here before\n");
+    const created = [];
+    /** Writes half of `target`'s bytes, then fails as a full disk would. */
+    const halfThenFull = (target) => (fd, bytes, path) => {
+      created.push([basename(path), lstatSync(path).isFile()]);
+      if (basename(path) !== target) return writeFileSync(fd, bytes);
+      writeFileSync(fd, Buffer.from(bytes).subarray(0, Buffer.byteLength(bytes) >> 1));
+      throw Object.assign(new Error("simulated full disk"), { code: "ENOSPC" });
+    };
+    for (const target of [built.tarballName, "MANIFEST.json"]) {
+      const result = await cli(["--archive", ARCHIVE, "--out", out], { writeTo: halfThenFull(target) });
+      expect(result.code, target).toBe(1);
+      expect(result.stderr).toMatch(/\(ENOSPC\); removed what this run wrote/u);
+      expect(readdirSync(out), target).toEqual(["keep.txt"]);
+    }
+    // Each file existed, created by the exclusive open, when its write began.
+    expect(created).toEqual([[built.tarballName, true], [built.tarballName, true], ["MANIFEST.json", true]]);
+    expect((await cli(["--archive", ARCHIVE, "--out", out])).code).toBe(0);
+    expect(readFileSync(join(out, built.tarballName)).equals(built.tarball)).toBe(true);
+  });
+
+  it("[P3] keeps a backslash at the start of a directory --out has yet to create as part of its name", async () => {
+    const backslash = String.fromCharCode(92);
+    const out = join(temp, "review2", `${backslash}new`, `${backslash}deeper`);
+    const result = await cli(["--archive", ARCHIVE, "--out", out]);
+    expect(result.code, result.stderr).toBe(0);
+    expect(readFileSync(join(out, built.tarballName)).equals(built.tarball)).toBe(true);
+    expect(readdirSync(join(temp, "review2")).filter((name) => name.endsWith("new"))).toEqual([`${backslash}new`]);
+    expect(readdirSync(join(temp, "review2", `${backslash}new`))).toEqual([`${backslash}deeper`]);
+  });
+
+  it("[P3] ends a // comment at LINE SEPARATOR and PARAGRAPH SEPARATOR, so the import after one is followed", () => {
+    for (const code of [0x2028, 0x2029]) {
+      const end = String.fromCharCode(code);
+      expect(moduleSpecifiers(`// a note${end}import "./after.js";`), code.toString(16)).toEqual({ static: ["./after.js"], dynamic: [], problems: [] });
+      expect(moduleSpecifiers(`var r = /a${end}b/;`).problems.join(), code.toString(16)).toMatch(/unterminated regular expression/u);
+      const planted = withMember(upstream, "dist/chunk-RMBWKZI2.js", Buffer.concat([upstream.get("package/dist/chunk-RMBWKZI2.js"), Buffer.from(`// planted${end}import "./zz-after.js";\n`)]));
+      expect(() => planProfile(planted, JSON.parse(text(upstream, "package.json"))), code.toString(16))
+        .toThrow(/dist\/chunk-RMBWKZI2\.js -> dist\/zz-after\.js: dist\/zz-after\.js is not in the archive/u);
+    }
+    // In a string a separator is a character, as ECMAScript 2019 allows.
+    expect(moduleSpecifiers(`var s = "a${String.fromCharCode(0x2028)}b"; import "./x.js";`)).toEqual({ static: ["./x.js"], dynamic: [], problems: [] });
   });
 });

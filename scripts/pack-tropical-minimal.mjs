@@ -76,7 +76,7 @@
 // decides its bytes.
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
@@ -281,9 +281,18 @@ const C04_PROSE = Object.freeze({ marker: "C04", what: "the C04 series named in 
  */
 export const C04_FREE_ARCHIVES = Object.freeze({});
 
-/** A dataset of the inventory, frozen, with its files under package/. */
+/**
+ * A dataset of the inventory, frozen, with its files under package/ and its
+ * marker: one string every file holds, or one string for each file.
+ */
 const dataset = (id, status, name, scope, licence, files, marker) =>
-  Object.freeze({ id, dataset: name, scope, licence, status, files: Object.freeze(files.map((file) => `package/${file}`)), marker });
+  Object.freeze({
+    id, dataset: name, scope, licence, status,
+    files: Object.freeze(files.map((file) => `package/${file}`)),
+    marker: typeof marker === "string" ? marker : Object.freeze(Object.fromEntries(Object.entries(marker).map(([file, text]) => [`package/${file}`, text])))
+  });
+/** What `item`'s file `path` holds upstream that marks the dataset. */
+const markerOf = (item, path) => (typeof item.marker === "string" ? item.marker : item.marker[path]);
 
 /**
  * The exclusion audit, per archive by SHA-256: `retained`, the count, total
@@ -291,8 +300,12 @@ const dataset = (id, status, name, scope, licence, files, marker) =>
  * `omitted`, the upstream files it leaves out; and `datasets`, the data
  * inventory the manifest reports, each dataset with the files that hold it
  * and a `marker` that each of those files holds upstream (the module's
- * banner, or the one constant). An archive not listed here, or whose kept
- * files or omitted files differ from its audit, is refused: the probes
+ * banner, or the one constant); `expectedCommit`, the source commit
+ * artifacts/archives.json records for the archive; and
+ * `expectedTarballSha256`, the SHA-256 of the package this script builds
+ * from it, so that the reviewed build, generated files included, is the only
+ * one --verify accepts. An archive not listed here, or whose kept files,
+ * omitted files or built tarball differ from its audit, is refused: the probes
  * (FORBIDDEN_HOLDERS, the dropped sections') cannot prove the absence of a
  * value they do not name, so another build needs a new audit. The scopes and
  * licences summarize the upstream NOTICE and LICENSING.md of that archive.
@@ -300,6 +313,8 @@ const dataset = (id, status, name, scope, licence, files, marker) =>
 export const REVIEWED_ARCHIVES = Object.freeze({
   "0addb2f4d39ea4d8e87f54ad82a033a16a94859c78845f055d2208e04259a9a3": Object.freeze({
     version: "3.0.0",
+    expectedCommit: "2e4310ff42d4bc85cb5e33a5a4d9f3295fd36322",
+    expectedTarballSha256: "5fa9d62b2f330aac22f6942ee3256fe5e78e6973766f3af3d5e805524e981cbe",
     retained: Object.freeze({ files: 83, bytes: 785_809, digest: "c29b0ee5fb98568c5750874dd47a62fa79ed7088d7c266f3afca2e002e548eaa" }),
     omitted: Object.freeze([
       "CHANGELOG.md", "README.md", "dist/ayanamsa-DZTI8P1P.d.ts", "dist/calc.d.ts", "dist/calc.js", "dist/chunk-ID5EAAFY.js", "dist/chunk-VPDIH5FF.js",
@@ -340,6 +355,10 @@ export const REVIEWED_ARCHIVES = Object.freeze({
         "domiciles, exaltations, triplicities, terms and faces as Ptolemy, Dorotheus, al-Biruni and Lilly give them, without the editions' text",
         "the works are in the public domain; no licence is claimed for the modern editions; cited in NOTICE",
         ["dist/lite-dignities.js", "dist/techniques.js"], "// src/techniques/dignities.ts"),
+      dataset("hellenistic-timing-tables", "retained", "Hellenistic timing tables",
+        "the firdaria's period lengths (FIRDARIA_YEARS) and day and night sequences, Valens's minor years of the signs for zodiacal releasing (VALENS_MINOR_YEARS), and the traditional rulers and Chaldean order the timing entry uses",
+        "from the classical texts that docs/timing-hellenistic.md cites, as the upstream LICENSING.md, Timing and Vedic values, records",
+        ["dist/chunk-A3U2ZS2W.js", "dist/timing.js"], { "dist/chunk-A3U2ZS2W.js": "var CHALDEAN_ORDER =", "dist/timing.js": "var VALENS_MINOR_YEARS =" }),
       dataset("sky-constants", "retained", "Rise, set and transit constants",
         "34' of refraction (USNO), the Moon's mean radius (IAU WG 2015), the Sun's radius, the astronomical unit (IAU 2012 B2) and the WGS84 ellipsoid",
         "published constants, cited in NOTICE",
@@ -522,6 +541,8 @@ const REGEX_AFTER = new Set(["return", "typeof", "instanceof", "in", "of", "new"
 const ID_START = /[A-Za-z_$]/u;
 const ID_PART = /[A-Za-z0-9_$]/u;
 const isSpace = (code) => code === 0x20 || (code >= 0x09 && code <= 0x0d) || code === 0xa0 || code === 0xfeff || code === 0x2028 || code === 0x2029;
+/** ECMAScript's four line terminators: LF, CR, LINE SEPARATOR and PARAGRAPH SEPARATOR. A // comment ends at any of them. */
+const isLineEnd = (code) => code === 0x0a || code === 0x0d || code === 0x2028 || code === 0x2029;
 
 /**
  * The tokens and comments of an ECMAScript or declaration file, enough to
@@ -570,7 +591,7 @@ export function lex(text) {
       i += 1;
     } else if (c === "/" && text[i + 1] === "/") {
       let end = i;
-      while (end < n && text[end] !== "\n" && text[end] !== "\r") end += 1;
+      while (end < n && !isLineEnd(text.charCodeAt(end))) end += 1;
       comments.push(text.slice(i, end));
       i = end;
     } else if (c === "/" && text[i + 1] === "*") {
@@ -629,7 +650,7 @@ export function lex(text) {
         if (j >= n) fail("an unterminated regular expression", i);
         const d = text[j];
         if (d === "\\") j += 2;
-        else if (d === "\n" || d === "\r") fail("an unterminated regular expression", i);
+        else if (isLineEnd(text.charCodeAt(j))) fail("an unterminated regular expression", i);
         else {
           if (inClass) {
             if (d === "]") inClass = false;
@@ -1135,6 +1156,9 @@ export function buildMinimal({ members, source, reviews = REVIEWS, c04Registry =
     throw new Refusal(3, `the archive ${source.archiveFile} (SHA-256 ${source.archiveSha256}) has no exclusion audit in REVIEWED_ARCHIVES in scripts/pack-tropical-minimal.mjs: ` +
       "the content probes cannot prove that another build leaves out every excluded value, so audit the files it keeps and leaves out and its data inventory, and add them, after review");
   }
+  if (source.commit !== audit.expectedCommit) {
+    throw new Refusal(1, `the source commit ${source.commit} is not the commit the audit of ${audit.version} records for ${source.archiveFile}, ${audit.expectedCommit}`);
+  }
   const measured = retainedAudit(members, ["package/LICENSE", ...plan.files.map((path) => `package/${path}`)]);
   if (audit.version !== source.version || canonical(measured) !== canonical(audit.retained)) {
     throw new Refusal(3, `the upstream files the profile keeps from ${source.archiveFile} are not the audited ones: ${measured.files} files, ${measured.bytes} bytes, listing SHA-256 ${measured.digest}; ` +
@@ -1194,9 +1218,9 @@ export function buildMinimal({ members, source, reviews = REVIEWS, c04Registry =
   for (const item of audit.datasets) {
     for (const path of item.files) {
       if (item.status === "retained") {
-        if (!outputFiles.get(path)?.includes(item.marker)) leaks.push(`${path} should hold the retained dataset ${item.id} (${JSON.stringify(item.marker)})`);
+        if (!outputFiles.get(path)?.includes(markerOf(item, path))) leaks.push(`${path} should hold the retained dataset ${item.id} (${JSON.stringify(markerOf(item, path))})`);
       } else {
-        if (!members.get(path)?.includes(item.marker)) leaks.push(`${path} of the archive should hold the excluded dataset ${item.id} (${JSON.stringify(item.marker)})`);
+        if (!members.get(path)?.includes(markerOf(item, path))) leaks.push(`${path} of the archive should hold the excluded dataset ${item.id} (${JSON.stringify(markerOf(item, path))})`);
         if (outputFiles.has(path)) leaks.push(`${path} holds the excluded dataset ${item.id}, and the package would keep it`);
       }
     }
@@ -1212,6 +1236,10 @@ export function buildMinimal({ members, source, reviews = REVIEWS, c04Registry =
 
   const c04 = c04Status({ files: outputFiles, archiveSha256: source.archiveSha256, registry: c04Registry });
   const tarball = gzipStored(writeTar(entries));
+  if (sha256(tarball) !== audit.expectedTarballSha256) {
+    throw new Refusal(3, `the package built from ${source.archiveFile} (SHA-256 ${sha256(tarball)}) is not the reviewed build, ${audit.expectedTarballSha256}: ` +
+      "a change to what the script generates (the notices' preambles, package.json) needs a new review and a new expectedTarballSha256 in REVIEWED_ARCHIVES");
+  }
   const manifest = {
     schema: MANIFEST_SCHEMA,
     profile: PROFILE,
@@ -1237,8 +1265,10 @@ export function buildMinimal({ members, source, reviews = REVIEWS, c04Registry =
  * SHA-256; it unpacks strictly (readTar) into exactly the members the
  * manifest lists, in order, each with its size and SHA-256; the package.json
  * inside names the manifest's package, exports and files; the archive it
- * names has an audit whose data inventory and kept upstream files are the
- * manifest's and the tarball's; no member holds forbidden data; and a
+ * names has an audit whose recorded source commit, reviewed tarball, data
+ * inventory and kept upstream files are the manifest's and the tarball's (so
+ * a repack with other generated files, even under rewritten digests, is
+ * refused); no member holds forbidden data; and a
  * manifest that says "absent-verified" has no C04 marker. Returns the
  * problems, empty when the pair is verified.
  */
@@ -1307,6 +1337,12 @@ export function verifyBundle(manifestPath, { tarballPath, reviewedArchives = REV
     problems.push(`the manifest's source archive (SHA-256 ${manifest.source.archiveSha256}) has no exclusion audit in REVIEWED_ARCHIVES`);
   } else {
     if (audit.version !== manifest.source.version) problems.push(`the audit of that archive is of ${audit.version}, not ${manifest.source.version}`);
+    if (manifest.source.commit !== audit.expectedCommit) {
+      problems.push(`the manifest's source.commit ${manifest.source.commit} is not the commit artifacts/archives.json records for that archive, ${audit.expectedCommit}`);
+    }
+    if (manifest.tarball.sha256 !== audit.expectedTarballSha256 || sha256(tarball) !== audit.expectedTarballSha256) {
+      problems.push(`the tarball (SHA-256 ${sha256(tarball)}) is not the reviewed build of that archive, ${audit.expectedTarballSha256}: its generated files or its upstream files differ`);
+    }
     if (canonical(manifest.dataInventory) !== canonical(dataInventoryOf(audit.datasets))) problems.push("the manifest's data inventory is not the audited one");
     const upstream = manifest.files.filter((file) => file.origin === "upstream" && members.has(file.path)).map((file) => file.path);
     if (canonical(retainedAudit(members, upstream)) !== canonical(audit.retained)) problems.push("the tarball's upstream files are not the audited ones");
@@ -1336,8 +1372,8 @@ function committedRegistry(root) {
   }
 }
 
-/** The carried entries of an archives.json text: entries with the status "carried". */
-function carriedEntries(text, where) {
+/** Every entry of an archives.json text, carried, superseded or withdrawn. */
+function registryEntries(text, where) {
   let parsed;
   try {
     parsed = JSON.parse(text);
@@ -1345,8 +1381,11 @@ function carriedEntries(text, where) {
     throw new Refusal(1, `${where} is not JSON (${error.message})`);
   }
   if (parsed?.schema !== "zodiacs.engine-archives.v1" || !Array.isArray(parsed.archives)) throw new Refusal(1, `${where} is not a zodiacs.engine-archives.v1 manifest`);
-  return parsed.archives.filter((entry) => entry?.status === "carried");
+  return parsed.archives;
 }
+
+/** The carried entries of an archives.json text: entries with the status "carried". */
+const carriedEntries = (text, where) => registryEntries(text, where).filter((entry) => entry?.status === "carried");
 
 /** A carried entry checked for what this script builds on: a strict version, the file name made from it, a source commit, the archive's size. */
 function checkRecord(record, bytes, where) {
@@ -1429,7 +1468,8 @@ const TREE_FILES = Object.freeze(["package.json", "LICENSE", "NOTICE", "LICENSIN
  * archive of that version, with the receipt naming the same bytes; the
  * entry's source commit must be in the tag's history and name the version;
  * and where `checkout`'s HEAD has a committed artifacts/archives.json that
- * records the version, it must record this entry, field for field.
+ * records the version at all, carried, superseded or withdrawn, it must carry
+ * this entry, field for field.
  */
 export function sourceFromTag(tag, { repo = ROOT, checkout = ROOT } = {}) {
   if (typeof tag !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._/-]*$/u.test(tag) || tag.includes("..") || tag.includes("//") || tag.endsWith("/") || tag.endsWith(".lock")) {
@@ -1473,9 +1513,12 @@ export function sourceFromTag(tag, { repo = ROOT, checkout = ROOT } = {}) {
   checkSourceCommit(repo, record, commit, where);
   const committed = committedRegistry(checkout);
   if (committed) {
-    const same = carriedEntries(committed.toString("utf8"), "artifacts/archives.json at HEAD").filter((entry) => entry.version === version);
-    if (same.length > 0 && !same.some((entry) => canonical(entry) === canonical(record))) {
-      throw new Refusal(1, `${where} records ${version} as ${canonical(record)}, and artifacts/archives.json at HEAD of ${checkout} as ${same.map(canonical).join(", ")}`);
+    // Every record of the version at HEAD, withdrawn and superseded ones too: a version HEAD records at all
+    // must have a carried entry there that is this one, field for field.
+    const same = registryEntries(committed.toString("utf8"), "artifacts/archives.json at HEAD").filter((entry) => entry?.version === version);
+    if (same.length > 0 && !same.some((entry) => entry.status === "carried" && canonical(entry) === canonical(record))) {
+      const statuses = [...new Set(same.map((entry) => entry.status))].join(", ");
+      throw new Refusal(1, `${where} records ${version} as ${canonical(record)}, and artifacts/archives.json at HEAD of ${checkout} records it (${statuses}) as ${same.map(canonical).join(", ")}`);
     }
   }
   const tree = Object.fromEntries(TREE_FILES.map((path) => [path, blob(path)]));
@@ -1487,7 +1530,8 @@ function realOrResolved(path) {
   const rest = [];
   let at = resolve(path);
   while (!existsSync(at)) {
-    rest.unshift(at.slice(dirname(at).length).replace(/^[\\/]+/u, ""));
+    // basename, not a slice: on POSIX a backslash is a character of the name, not a separator.
+    rest.unshift(basename(at));
     if (dirname(at) === at) break;
     at = dirname(at);
   }
@@ -1565,11 +1609,14 @@ function occupied(path) {
 
 /**
  * Writes the tarball and then the manifest into `out`, each only where
- * nothing is (a dangling symbolic link counts). If a write fails, the files
- * this call wrote and the directories it made, while empty, are removed, and
- * nothing that was there before is touched.
+ * nothing is (a dangling symbolic link counts): each file is opened
+ * exclusively ("wx") and counted as this call's from that moment, then
+ * written through `writeTo(fd, bytes, path)` and closed. If anything fails,
+ * every file this call created, even one written in part, and the
+ * directories it made, while empty, are removed, and nothing that was there
+ * before is touched.
  */
-function writeOutputs(out, outputs, writeFile) {
+function writeOutputs(out, outputs, writeTo) {
   for (const [path] of outputs) {
     if (dirname(path) !== out || basename(path) !== path.slice(out.length + 1)) throw new Refusal(1, `${path} is not a file directly in ${out}`);
     if (occupied(path)) throw new Refusal(2, `${path} exists; write to a new --out directory`);
@@ -1578,8 +1625,13 @@ function writeOutputs(out, outputs, writeFile) {
   const written = [];
   try {
     for (const [path, bytes] of outputs) {
-      writeFile(path, bytes, { flag: "wx" });
+      const fd = openSync(path, "wx");
       written.push(path);
+      try {
+        writeTo(fd, bytes, path);
+      } finally {
+        closeSync(fd);
+      }
     }
   } catch (error) {
     for (const path of written.reverse()) {
@@ -1607,10 +1659,10 @@ function writeOutputs(out, outputs, writeFile) {
 /**
  * The command: returns its exit code, writing what it did to `stdout` and a
  * refusal to `stderr`. `root` is the checkout (its artifacts/archives.json at
- * HEAD, its tags, and the tree --out must stay out of); `writeFile` writes
- * one output file.
+ * HEAD, its tags, and the tree --out must stay out of); `writeTo(fd, bytes,
+ * path)` writes one output file's bytes to the descriptor writeOutputs opened.
  */
-export async function run(args, { stdout = process.stdout, stderr = process.stderr, root = ROOT, writeFile = writeFileSync } = {}) {
+export async function run(args, { stdout = process.stdout, stderr = process.stderr, root = ROOT, writeTo = (fd, bytes) => writeFileSync(fd, bytes) } = {}) {
   try {
     const options = parseArgs(args);
     if (options.verify !== undefined) {
@@ -1637,7 +1689,7 @@ export async function run(args, { stdout = process.stdout, stderr = process.stde
     if (options.requireC04Free && built.c04.status !== "absent-verified") throw c04Refusal(built.c04, source.record.version, source.record.sha256);
     const tarballPath = join(out, built.tarballName);
     const manifestPath = join(out, MANIFEST_NAME);
-    writeOutputs(out, [[tarballPath, built.tarball], [manifestPath, built.manifestText]], writeFile);
+    writeOutputs(out, [[tarballPath, built.tarball], [manifestPath, built.manifestText]], writeTo);
     stdout.write(`pack-tropical-minimal: wrote ${tarballPath} (${built.manifest.tarball.bytes} bytes, SHA-256 ${built.manifest.tarball.sha256}) and ${manifestPath}, ` +
       `from ${UPSTREAM_NAME} ${source.record.version} (${source.record.file}, SHA-256 ${source.record.sha256}): ${built.manifest.exports.length} entry points, ` +
       `${built.manifest.files.length} files; c04 ${built.c04.status}${built.c04.markers.length > 0 ? ` (${built.c04.markers.length} markers)` : ""}\n`);
