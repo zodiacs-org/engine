@@ -22,7 +22,7 @@ Suite 0.3.0: 640 vectors (L1 240, L2 150, L3 110, L4 140). Each vector names its
 | L4 | `event.station` | 30 | tt_s ±6270 s to ±50406 s; direction exact |
 | L4 | `event.lunation` | 40 | tt_s ±2 s to ±3 s, or utc_s ±2 s to ±3 s |
 
-## @zodiacs/engine 3.0.0
+## @zodiacs/engine 3.1.0-rc.1
 
 Adapter `zodiacs-engine` 0.3.0; results in [`results/zodiacs-engine.json`](results/zodiacs-engine.json).
 
@@ -30,7 +30,7 @@ Adapter `zodiacs-engine` 0.3.0; results in [`results/zodiacs-engine.json`](resul
 | --- | --- |
 | ephemeris | the default source: jpl-de440 from the sealed pack the package ships, SHA-256 51428874d9a47213abc0ff42cbcec65f338624eaa2d8831f0e6ddc3654bf1fa7, for instants from -76699.5 to 76699.5 days of TT from J2000.0; astronomy-engine 2.1.19 outside them |
 | deltaTModel | zodiacs-deltat/1 |
-| timeBasis | from 1972 to 2027-10-02, TT from the leap seconds and UT1 from IERS UT1 − UTC; the ΔT model otherwise |
+| timeBasis | from 1972 to 2027-10-02, TT from the leap seconds, with UT1 from the ΔT model in 1972 and from IERS UT1 − UTC from 1973-01-02; the ΔT model otherwise |
 | timeZones | before 1970 the shipped tzdb 2026f history (main+backzone), loaded with prepareLocalTime; from 1970 the host's Intl time zone data (Node 22.22.2, ICU 78.2, tz 2025c) |
 | positions | a plain natalChart with timeScale "tt", outside withEphemeris, after useDe440() where the build has it: the requested instant is read as TT; from the shipped pack, Mars to Pluto are system barycentres, as the vectors are |
 | angles | natalChart with timeScale "ut1": the requested instant is read as UT1 |
@@ -65,12 +65,12 @@ Adapter `zodiacs-engine` 0.3.0; results in [`results/zodiacs-engine.json`](resul
 - **Positions (L1).** From 3.0.0 a plain call computes on astronomy-engine until `useDe440()` from `@zodiacs/engine/de440/pack` makes the sealed DE440 pack the package ships the default source (`docs/de440.md`; from 1.1.0-rc.9 to 2.1.0 the pack was the default without that call). This run calls `useDe440()` and then answers the 240 position requests with a plain `natalChart`, outside `withEphemeris`: nothing is supplied to the adapter and nothing is fetched. All 240 pass. Against DE441 the largest differences are 0.0127″ in longitude and 0.0011″ in latitude, both the Moon's (L1-POS-0002 in 1851 and L1-POS-0222 in 2125); the other nine bodies are within 0.0038″ in longitude and 0.0003″ in latitude. The arbiter's own check against DE440s (`arbiters/l1/README.md`) puts the lunar difference between DE440 and DE441 at up to 12.63 mas in 1851. Mars to Pluto are system barycentres on both sides. Without `useDe440()`, outside the pack's years (1790 to 2210), and after `setDefaultEphemeris("astronomy-engine")`, the engine computes on astronomy-engine: the next section runs it that way, and 48 of the 240 pass.
 - **The pack.** SHA-256 `51428874d9a47213abc0ff42cbcec65f338624eaa2d8831f0e6ddc3654bf1fa7`, 2,489,664 bytes, refitted from NAIF's `de440.bsp` (SHA-256 `a4ce9bf9b3282becc9f4b2ac3cebe03a2ae7599981aabd7265fd8482fff7c4b5`) for 1790 to 2210. It is in the repository and in the package, so continuous integration reruns this section. The angles, houses and time vectors of this run come from the same plain calls; they do not depend on the ephemeris, and their verdicts are those of the next section.
 - **Time zones (L3).** Before 1970 the engine reads the tzdb 2026f history with `backzone` that it ships (from 2.0.0-rc.3; America/Yellowknife held at tzdata 2025c by the owner's decision), loaded with `prepareLocalTime`, so the 20 vectors tagged `backzone-history` pass; from 1970 it reads the host's `Intl` data. A repeated local time resolves to its earlier instant, and the transition the engine reports gives the offsets of both readings, so the five folds are answered. All 45 pass.
-- **TT − UTC and ΔT (L3).** From 1972 to 2027-10-02 the engine takes TAI − UTC from the IERS leap-second list updated 2026-07-06, and UT1 − UTC from IERS: the EOP 20 C04 series in 1972 and `finals2000A.all` of 2026-09-24 from 1973-01-02. The adapter reports TT − UTC as a chart's ΔT (TT − UT1) plus its UT1 − UTC. A leap second itself cannot be expressed as a JavaScript date, so that case is unsupported.
+- **TT − UTC and ΔT (L3).** From 1972 to 2027-10-02 the engine takes TAI − UTC from the IERS leap-second list updated 2026-07-06. From 1973-01-02 it takes UT1 − UTC from IERS `finals2000A.all` of 2026-09-24; from 3.1.0-rc.1 its UT1 in 1972 comes from the ΔT model `zodiacs-deltat/1` (basis `leap-utc-model-ut1`), where until 3.0.0 it came from another IERS series that the repository no longer carries. The adapter reports TT − UTC as a chart's ΔT (TT − UT1) plus its UT1 − UTC, which in 1972 is TAI − UTC + 32.184 s exactly: L3-TTU-0001 to L3-TTU-0003 record the new basis, pass as before, and have a residual of 0. A leap second itself cannot be expressed as a JavaScript date, so that case is unsupported.
 - **Calendars and local mean time (L3).** The 35 calendar vectors are answered by `julianDayNumber` and `dateOfJulianDayNumber`, and the 5 local mean time vectors by `localMeanTimeOffset`, all from `@zodiacs/engine/geo`, with years, months and days in astronomical numbering as the vectors give them. All 40 pass. They are new in 2.0.0-rc.3; earlier releases report these 40 vectors as unsupported.
 - **Unsupported (L3).** One vector: the leap second instant above, which a JavaScript date cannot express.
 - **Event times (L4).** New in suite 0.3.0. The 70 ingresses are answered by `events()` of `@zodiacs/engine/calc`, its longitude crossing search, on the window each vector gives (TT, or UTC for the 10 tagged `utc-input`); in this run it computes on the DE440 pack. All 70 pass; the largest residual is 1.53 s on TT, and no residual is more than 0.012 of its vector's tolerance. 2.1.0 adds `searchStations()` and `searchLunations()`. On the shipped pack all 30 stations meet their time tolerance and match direction, and all 40 lunations meet their time tolerance. The largest station residual is +16.155007362365723 s (L4-STA-0030, tolerance 49,110 s). The largest lunation residual is +0.001999590778723359 s (L4-LUN-0028, tolerance 2 s). The 2.0.0 archive reported these 70 requests as unsupported. The signed residuals for both sources and all 70 tolerances are in `docs/evidence/station-lunation-search/residuals.csv`. The design dropped one instant, L4-ING-0060, Pluto's first ingress after 2140-01-01, which falls after the end of the kernel's coverage; it is listed in `vectors/0.3.0/L4-events.json`.
 
-## @zodiacs/engine on astronomy-engine 3.0.0
+## @zodiacs/engine on astronomy-engine 3.1.0-rc.1
 
 Adapter `zodiacs-engine-astronomy-engine` 0.3.0; results in [`results/zodiacs-engine-astronomy-engine.json`](results/zodiacs-engine-astronomy-engine.json).
 
@@ -78,7 +78,7 @@ Adapter `zodiacs-engine-astronomy-engine` 0.3.0; results in [`results/zodiacs-en
 | --- | --- |
 | ephemeris | astronomy-engine 2.1.19 |
 | deltaTModel | zodiacs-deltat/1 |
-| timeBasis | from 1972 to 2027-10-02, TT from the leap seconds and UT1 from IERS UT1 − UTC; the ΔT model otherwise |
+| timeBasis | from 1972 to 2027-10-02, TT from the leap seconds, with UT1 from the ΔT model in 1972 and from IERS UT1 − UTC from 1973-01-02; the ΔT model otherwise |
 | timeZones | before 1970 the shipped tzdb 2026f history (main+backzone), loaded with prepareLocalTime; from 1970 the host's Intl time zone data (Node 22.22.2, ICU 78.2, tz 2025c) |
 | positions | natalChart with timeScale "tt", outside withEphemeris: the requested instant is read as TT |
 | angles | natalChart with timeScale "ut1": the requested instant is read as UT1 |

@@ -1,5 +1,199 @@
 # Engine changelog
 
+## 3.1.0-rc.1 (unreleased candidate)
+
+A candidate for 3.1.0, on 3.0.0 (main at `6e1cff55`), on a draft pull
+request; it is not tagged or published, and `artifacts/README.md` records
+what happens to it. It removes the IERS EOP 20 C04 series from the package
+and from the repository: from 1972-01-01 to 1973-01-01 TT still comes from
+the leap seconds and UT1 now comes from the ΔT model, the UT1 table begins
+on 1973-01-02 with IERS `finals2000A.all` alone, and the ΔT model's knots to
+1973 are USNO's. The evidence is in `docs/evidence/3.1.0-rc.1-20261207/`; sizes are measured on this
+build with Node 24.13.0.
+
+### Changed
+
+- **1972 is a bridge: TT from the leap seconds, UT1 from the ΔT model.**
+  From 1972-01-01 to 1973-01-01 a chart's `timeScale.basis` is
+  `"leap-utc-model-ut1"` (new in `TimeScale` and `NatalTimeScaleRecord`):
+  TT = UTC + (TAI − UTC) + 32.184 s exactly, as before, and UT1 = TT −
+  ΔT(UT1) from `zodiacs-deltat/1`, solved by the continuous-UTC rule's four
+  fixed-point steps. `ut1MinusUtc` is (TAI − UTC) + 32.184 s − ΔT with
+  `source: "model"` and `sigma: 0.03`, the model's observed band;
+  `leapSeconds` is `{ taiMinusUtc, listed: true }` with 10, 11 or 12 s; and
+  `deltaT` is the model's, segment `"observed"`. Up to 3.0.0 UT1 there was
+  interpolated from C04 (`"iers"`, `"iers-utc/1"`). Against C04, read from a
+  copy outside the repository at 0h UTC on each of the 367 days, the bridge's
+  UT1 − UTC differs by at most 0.0388 s, 0.0177 s RMS; TT is
+  the leap seconds' exactly, so the Moon is within 2.2e-7″ of 3.0.0's, and
+  the midheaven moves by up to 0.557″ and the ascendant at 51.48° N by up to
+  1.216″ (`docs/evidence/3.1.0-rc.1-20261207/c04/results.json`, aggregates only). On UTC input the band of
+  UT1 there is 0.03 s (up to 3.0.0, the 1972 table's own band), and `timeBands` gives `{ tt: 0,
+  ut1: 0.03 }`. Inside the leap seconds of 1972-06-30 and 1972-12-31, on TT
+  or UT1 input, the old TAI − UTC holds and ΔT = 32.184 s + (TAI − UTC) −
+  (UT1 − UTC) exactly. A pinned chart in 1972 reads UT1 − UTC as 0 within
+  0.9 s, as one past the table's end does (up to 3.0.0, from the table)
+  ([time.md](docs/time.md)).
+- **The seams of the time basis move.** 1972-01-01 is still a step on UTC
+  input: TT steps back 44.549 ms, as up to 3.0.0, and UT1 by the same, the
+  bridge's UT1 − UTC there (up to 3.0.0, the 1972 table's). It is no longer
+  one on UT1 and TT input, where the ΔT model gives TT − UT1 on both sides,
+  and `elapsedDays` takes a UT1 interval across it as given. 1973-01-02
+  is a new step: on UTC input TT runs on and UT1 steps back 2.2012 ms, from
+  the bridge's UT1 − UTC (0.8102 s) to the table's (0.808 s); UT1 input is on
+  the table from its first UT1, 1973-01-02T00:00:00.808Z
+  (`UT1_FINALS_FIRST_UT1_MS`); and the last 2.2013 ms of UTC labels before
+  1973-01-02 have a UT1 the table owns, so UTC to UT1 and back from one of
+  them comes back on the IERS basis up to 2.21 ms later
+  (`docs/evidence/3.1.0-rc.1-20261207/seams/results.json`). Birth windows keep 1973-01-02 as a seam, and a
+  reversed search window names it.
+- **The UT1 table begins on 1973-01-02.** It is built from the Bulletin A
+  columns of `finals2000A.all` of 2026-09-24 (58, the flag; 59 to 68; 69 to
+  78) and nothing else, digest `e9c16e213326bfa3` (3.0.0:
+  `064d98b4a531053a`). From 1973-01-02 every knot is 3.0.0's, and the time
+  basis at 0h UTC of every day of the table on UTC, UT1 and TT input, 59,991
+  records, is the carried 3.0.0 archive's to the bit but the digest; the
+  table still reproduces every daily value within its 0.79 ms bound (0.7881 ms
+  to four figures)
+  (`docs/evidence/3.1.0-rc.1-20261207/seams/results.json`, `src/time-scale.test.ts`).
+- **The ΔT model's knots of 1941.0 to 1973.0 are USNO's.** They are the
+  whole-year rows of USNO's `historic_deltat.data`, rounded to 0.01 s. Three
+  move from 3.0.0's, which came from C04, by 0.01 s each: those of 1962.0,
+  1966.0 and 1968.0; every other knot is 3.0.0's.
+  `DELTA_T_TABLE.digest` is `8b631e8e2776bd7d` (3.0.0: `6371988c510a1c6c`);
+  `scripts/build-deltat-table.mjs` rebuilds all 91 knots and the digest from
+  the committed files. The model is within 0.084 s of `finals2000A.all` on
+  each of its 19,624 observed days from 1973-01-02 to 2026-09-24 (0.023 s
+  RMS), within 0.031 s on gate 1's ten values, and within 0.031 s, to the
+  rounding of binary64 (0.0171 s RMS), of USNO's half-year values from 1962.5
+  to 1972.5, between its knots
+  (`docs/evidence/3.1.0-rc.1-20261207/deltat/results.json`). Its band is unchanged: derived again without
+  C04, the floor before 1956 is 0.46 s (Table S15 of 2016 against USNO over
+  the 3,652 days of 1962 to 1971, RMS 0.457233 s) and the slope ten years
+  after the last observation 0.61 s a year (0.602761 required, at 42 years
+  over 134 launches from 1851 to 2025) (`docs/evidence/3.1.0-rc.1-20261207/sigma/`).
+- **Records of the bridge have sets of their own.** A natal envelope of a
+  chart on the bridge is written under `NATAL_RECEIPT_CONVENTION_SETS[9]`
+  (astronomy-engine) or `[10]` (the DE440 pack), appended so that no earlier
+  index moves, and requires the feature `time-basis-leap-utc-model-ut1`; the
+  codec accepts them from engine 3.1.0-rc.1 and checks the bridge's record
+  strictly (time.md, *Receipts*). The carried 3.0.0 archive refuses such an
+  envelope as `unsupported_feature`, with the feature and with it taken out.
+  A pinned chart in 1972 keeps the earlier sets and needs no new feature.
+  Under every set the codec now checks a record's TAI − UTC against the
+  leap-second list at the record's own instant (on TT and UT1 input at its
+  TAI, where the old value holds through a leap second), whatever table its
+  ΔT names; until 3.0.0 only a record of its own table was recomputed. A
+  calc receipt with an instant on the bridge, or of a search whose window
+  reaches 1972 though neither end lies in it, names the time basis
+  `time:tt-from-leap-seconds-and-ut1-from-delta-t-model-1972-01-01-to-1973-01-01;tt-from-leap-seconds-and-ut1-from-iers-1973-01-02-to-table-end;tt-utc-plus-69.184s-and-ut1-from-delta-t-model-after;delta-t-model-before-1972`;
+  every other receipt keeps its id ([calc.md](docs/calc.md)).
+- **Both tables' digests change, so a timed record of 3.0.0 or earlier names
+  a table this engine does not carry.** The codec reads such a record as a
+  claim, does not recompute it and keeps it byte for byte; its replay reports
+  the change as a difference of `tableDigest`, with the same values to the
+  bit from 1973-01-02, and in 1972 of the basis and UT1, not as corruption
+  (`src/receipt-leap-utc-model-ut1.test.ts`, which runs the 3.0.0 archive's
+  records of 1972, 1973-01-05 and a pinned 1972).
+
+### Removed
+
+- The 367 rows of C04 the repository carried
+  (`scripts/time-scale-sources/eopc04-1972.txt`), the generator's code that
+  read them (and its `IERS_C04` variable), the fields of the UT1 table that
+  held their values (`head`, `earlyError`, `earlySource`, `earlySha256`,
+  `finalsFrom`; internal, in no entry's API), and the two C04 rows of gate 1's
+  fixture: `src/fixtures/iers-12.json` is replaced by `iers-10.json`, its ten
+  `finals2000A.all` rows cut to their Bulletin A columns, beside
+  `usno-deltat-holdout.json`, USNO's eleven half-year rows of 1962.5 to
+  1972.5.
+
+### Licensing
+
+- `NOTICE` no longer credits C04 or cites its technical note, credits USNO's
+  `historic_deltat.data` for the ΔT values of 1941.0 to 1973.0, and states
+  that UT1 − UTC comes from `finals2000A.all` from 1973-01-02 and from the ΔT
+  model in 1972. `LICENSING.md` records C04's removal, closing the question
+  of its terms (three remain: the CDS, Reid and Brunthaler, and ESA's
+  Hipparcos terms), and the owner's written confirmations of 7 December 2026
+  (*Owner confirmations*): the authority to publish the code ported from the
+  Zodiacs.org site under the MIT License, the acceptance of shipping the
+  DE440 refit and the five minor-body tables in 3.0.0 (recorded
+  retroactively) and 3.1.0-rc.1, and C04's removal. The SPDX expression stays
+  `MIT AND CC-BY-4.0`.
+
+### Sizes and budgets
+
+Import graphs beside the DE440 pack and the minor-body tables, as
+`npm run package:contents` measures them on this build. Twelve graphs grow
+over their 3.0.0 budgets, each by the bridge in the time basis the root's
+chunks hold, 500 bytes net of the 1972 table they lose, and `./receipt`,
+`./calc` and `./time` by more; each budget is set to the measurement rounded
+up to the next hundred bytes, for the owner to decide with the candidate
+(budget, 3.0.0's graph, this build's, new budget):
+
+| Entry | Budget | 3.0.0 | 3.1.0-rc.1 | New budget | Why |
+| --- | ---: | ---: | ---: | ---: | --- |
+| `.` | 122,100 | 122,049 | 122,549 | 122,600 | the bridge in the time basis |
+| `./calc` | 171,300 | 171,260 | 172,498 | 172,500 | the same, the bridge's time-basis id, for a search whose window reaches 1972 too, the steps a reversed window names, and its band |
+| `./core` | 122,100 | 122,049 | 122,549 | 122,600 | the root's graph |
+| `./internal` | 79,600 | 79,598 | 80,098 | 80,100 | the root's chunks |
+| `./minor-bodies` | 60,300 | 60,281 | 60,781 | 60,800 | the time basis it shares with the root |
+| `./receipt` | 81,300 | 81,203 | 84,884 | 84,900 | the time basis, the bridge's two sets, their feature, the checks of their record, and the check of every record's leap seconds |
+| `./sky` | 107,000 | 106,998 | 107,498 | 107,500 | the root's chunks |
+| `./techniques` | 174,900 | 174,899 | 175,399 | 175,400 | the root's chunks |
+| `./time` | 44,500 | 44,444 | 44,995 | 45,000 | the time basis and the bridge's band |
+| `./timing` | 142,100 | 142,014 | 142,514 | 142,600 | the root's chunks |
+| `./vedic` | 156,700 | 156,614 | 157,114 | 157,200 | the root's chunks |
+| `./window` | 120,200 | 120,174 | 120,674 | 120,700 | the root's chunks |
+
+The other eight graphs keep their sizes and budgets, but `./internal/math`,
+5 bytes larger at 19,331, inside its 20,000. The package beside the pack and
+the tables is 1,444,097 bytes, inside the cap of 1,463,000, which is not
+raised; `budgets.json` is not changed
+(`docs/evidence/3.1.0-rc.1-20261207/results/package-contents.txt`).
+
+### Conformance
+
+Every verdict equals 3.0.0's against suite 0.3.0 (640 vectors;
+`conformance/RESULTS.md`): after `useDe440()`, 639 pass and 1 unsupported;
+on astronomy-engine, 392 pass, 247 fail and 1 unsupported. The three 1972
+vectors of TT − UTC (L3-TTU-0001 to L3-TTU-0003) record the bridge's basis
+and the model's ΔT, and their residual is 0. One other residual moves:
+L2-ASC-0023, the angles of an instant in 1966, by under 1e-8″ in the
+ascendant and the midheaven, through the 1966.0 knot's 0.01 s. The adapter's
+handshake now reads the time basis it describes from the engine it loads.
+The results were written with Node 22.22.2 on Apple silicon (ICU 78.2,
+tz 2025c), as 3.0.0's were, which their configuration records.
+
+### Tests
+
+The tests of the 1972 table are rewritten for the bridge and the table from
+1973-01-02. New: the bridge's records, round trips, leap seconds and both
+seams (`src/time-scale.test.ts`, `src/window-table-end.test.ts`,
+`src/window.test.ts`, `src/vedic/varga-time.test.ts`); the UT1 table and the
+seam at 1972-01-01 against the carried 3.0.0 archive, and the time basis
+outside 1972 against the carried 1.1.0 and 2.0.0-rc.2 archives, each run at
+test time (`scripts/carried-archive.mjs`), so that no value those releases
+took from C04 is committed; the bridge's records across 3.0.0 and this
+candidate, the leap seconds a record lists and the id of a search whose
+window reaches 1972 (`src/receipt-leap-utc-model-ut1.test.ts`); the ΔT
+table against its sources and against 3.0.0's, read from its archive
+(`scripts/build-deltat-table.test.mjs`); the C04 comparison's results,
+which hold no date or sign of a difference
+(`scripts/evidence-c04-comparison.test.mjs`); and the conformance adapter's
+description of the engine it loads
+(`scripts/conformance-adapter-time-basis.test.mjs`). The
+site-parity fixtures (`src/techniques/fixtures/site-parity/`) keep every
+committed output but those of the 21 cases, each with a birth or a target in
+1961 to 1969, that the three ΔT knots move, which are the site's code run on
+this build (`docs/evidence/3.1.0-rc.1-20261207/site-parity/`).
+`src/fixtures/calc-roundtrip.json` is rebuilt by
+`scripts/build-calc-roundtrip.mjs`: its version fields, the two tables'
+digests, and one extrapolated band, in its last bit (1.299939313870871 to
+1.2999393138708708, built with Node 24.13.0 where 3.0.0's was built with
+22.22.2; the test compares to 1e-12 of each value).
+
 ## 3.0.0 (cut 2026-11-27)
 
 A major release, cut on 2026-11-27 on 2.1.0 (main at `7aeb1086`). It is

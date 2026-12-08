@@ -8,9 +8,18 @@ import { outsideReferenceSpan } from "./reference-span.js";
 import { compareVersions, isVersion } from "./semver.js";
 import { natalConventionIds } from "./convention-ids.js";
 import type { NatalConventionFields } from "./convention-ids.js";
-import { DELTA_T_IERS_MODEL, TIME_SCALE_NAMES, UT1_DATA, timeBasis, timeBasisBeforeContinuousUtc } from "./time-scale.js";
+import {
+  DELTA_T_IERS_MODEL,
+  LEAP_SECONDS_FROM,
+  TIME_SCALE_NAMES,
+  UT1_DATA,
+  taiMinusUtcAt,
+  taiMinusUtcAtTai,
+  timeBasis,
+  timeBasisBeforeContinuousUtc
+} from "./time-scale.js";
 import type { TimeScaleName } from "./time-scale.js";
-import { UT1_TO_MS } from "./time-scale-data.js";
+import { UT1_FROM_MS, UT1_TO_MS } from "./time-scale-data.js";
 import { EPHEMERIS } from "./types.js";
 import type { AspectType, BirthInput, BodyName, Chart, ChartFlag, HouseSystem, ZodiacSign } from "./types.js";
 import type { DeltaTSegment } from "./deltat.js";
@@ -241,6 +250,27 @@ const CONVENTIONS_DE440_CONTINUOUS_UTC = /*#__PURE__*/ (() => Object.freeze({
   timeScale: CONTINUOUS_UTC_TIME_SCALE
 } as const))();
 /**
+ * The time basis from 3.1.0-rc.1 (docs/time.md): from 1972-01-01 to
+ * 1973-01-01, TT from the leap seconds and UT1 from the ΔT model; from
+ * 1973-01-02 to the end of the IERS table, TT from the leap seconds and UT1
+ * from IERS; the continuous-UTC rule after it; and the ΔT model read as UT1
+ * before 1972. The record of a chart whose time basis is "leap-utc-model-ut1"
+ * names it; every other record is unchanged.
+ */
+const LEAP_UTC_MODEL_UT1_TIME_SCALE =
+  "tt-from-leap-seconds-and-ut1-from-delta-t-model-1972-01-01-to-1973-01-01;tt-from-leap-seconds-and-ut1-from-iers-1973-01-02-to-table-end;" +
+  "tt-utc-plus-69.184s-and-ut1-from-delta-t-model-after;delta-t-model-before-1972;in-result";
+/** The current set, for a chart whose time basis is "leap-utc-model-ut1". */
+const CONVENTIONS_LEAP_UTC_MODEL_UT1 = /*#__PURE__*/ (() => Object.freeze({
+  ...CONVENTIONS,
+  timeScale: LEAP_UTC_MODEL_UT1_TIME_SCALE
+} as const))();
+/** The DE440 set, for a chart whose time basis is "leap-utc-model-ut1". */
+const CONVENTIONS_DE440_LEAP_UTC_MODEL_UT1 = /*#__PURE__*/ (() => Object.freeze({
+  ...CONVENTIONS_DE440,
+  timeScale: LEAP_UTC_MODEL_UT1_TIME_SCALE
+} as const))();
+/**
  * A conventions set: what a receipt's numbers mean, as named ids, one for each
  * part of the calculation (`zodiac`, `nutation`, `angles` and so on). A
  * receipt carries exactly one of NATAL_RECEIPT_CONVENTION_SETS.
@@ -251,11 +281,12 @@ export type NatalConventionSet = Readonly<Record<string, string>>;
  * Every conventions set a receipt may carry: index 0 is the set this release
  * writes for a chart from astronomy-engine; then the earlier sets, newest
  * first; then the set it writes for a chart from a DE440 pack (from
- * 1.1.0-rc.3); and last the two it writes, one for each ephemeris, for a
- * chart whose time basis is "continuous-utc", placed there so that no earlier
- * set's index moved. The codec reads every set here. A minor release may add
- * a set at the front, so take a set by its content, not by an index other
- * than 0.
+ * 1.1.0-rc.3); then the two it writes, one for each ephemeris, for a chart
+ * whose time basis is "continuous-utc"; and last the two it writes, one for
+ * each ephemeris, for a chart whose time basis is "leap-utc-model-ut1" (from
+ * 3.1.0-rc.1), each pair placed there so that no earlier set's index moved.
+ * The codec reads every set here. A minor release may add a set at the front,
+ * so take a set by its content, not by an index other than 0.
  */
 export const NATAL_RECEIPT_CONVENTION_SETS: readonly NatalConventionSet[] = /*#__PURE__*/ Object.freeze([
   CONVENTIONS,
@@ -266,7 +297,9 @@ export const NATAL_RECEIPT_CONVENTION_SETS: readonly NatalConventionSet[] = /*#_
   CONVENTIONS_RC3,
   CONVENTIONS_DE440,
   CONVENTIONS_CONTINUOUS_UTC,
-  CONVENTIONS_DE440_CONTINUOUS_UTC
+  CONVENTIONS_DE440_CONTINUOUS_UTC,
+  CONVENTIONS_LEAP_UTC_MODEL_UT1,
+  CONVENTIONS_DE440_LEAP_UTC_MODEL_UT1
 ]);
 // The released versions that wrote each earlier set, with any build metadata:
 // exact lists, not ranges, so no other spelling passes them.
@@ -299,6 +332,17 @@ const DE440_FEATURE = "ephemeris-jpl-de440";
 const CONTINUOUS_UTC_FEATURE = "time-basis-continuous-utc";
 /** The first engine version a continuous-UTC set is accepted from: 2.0.0-rc.3, the candidate that ships the rule. */
 const CONTINUOUS_UTC_RELEASE = "2.0.0-rc.3";
+/**
+ * The feature an envelope of a set for the 1972 bridge also requires, so that
+ * an engine before it (3.0.0 and earlier, which read 1972 from another IERS
+ * table) refuses it as `unsupported_feature` and never reads its time basis by
+ * the old rule.
+ */
+const LEAP_UTC_MODEL_UT1_FEATURE = "time-basis-leap-utc-model-ut1";
+/** The first engine version a set for the 1972 bridge is accepted from: 3.1.0-rc.1, the candidate that ships it. */
+const LEAP_UTC_MODEL_UT1_RELEASE = "3.1.0-rc.1";
+/** The band, s, of the ΔT model's observed segment, which UT1 carries on the 1972 bridge. */
+const OBSERVED_DELTA_T_SIGMA = 0.03;
 /** The ephemeris a DE440 receipt names; its version is the pack's SHA-256. */
 const DE440_EPHEMERIS = "jpl-de440";
 /** The release that first wrote the DE440 set. */
@@ -402,9 +446,13 @@ export interface NatalDeltaTRecord {
 /** How the instant became UT1 and TT, as a natal record holds it, from the time-basis conventions set on. */
 export interface NatalTimeScaleRecord {
   input: TimeScaleName;
-  /** "continuous-utc" under the continuous-UTC sets only. */
-  basis: "iers" | "continuous-utc" | "delta-t" | "pinned";
-  /** Source "model", with seconds within ±86,400 and sigma from 0 to 3,600, on the "continuous-utc" basis only. */
+  /** "continuous-utc" under the continuous-UTC sets only, "leap-utc-model-ut1" under the sets for the 1972 bridge only. */
+  basis: "iers" | "leap-utc-model-ut1" | "continuous-utc" | "delta-t" | "pinned";
+  /**
+   * Source "model" on the "continuous-utc" basis, with seconds within ±86,400
+   * and sigma from 0 to 3,600, and on the "leap-utc-model-ut1" basis, with
+   * seconds strictly within ±1 and sigma 0.03; on no other basis.
+   */
   ut1MinusUtc: { seconds: number; sigma: number; source: "observed" | "predicted" | "fallback" | "model" } | null;
   leapSeconds: { taiMinusUtc: number; listed: boolean } | null;
 }
@@ -432,7 +480,9 @@ export interface NatalEnvelope {
    * `convention-ids` with the conventions set from 1.1.0-rc.1 on, so that an
    * earlier engine refuses the record as `unsupported_feature`, and none with
    * an earlier set; `convention-ids` then `ephemeris-jpl-de440` with the DE440
-   * set. Unknown features fail closed.
+   * set; and last `time-basis-continuous-utc` with a continuous-UTC set, or
+   * from 3.1.0-rc.1 `time-basis-leap-utc-model-ut1` with a set for the 1972
+   * bridge. Unknown features fail closed.
    */
   requiredFeatures: string[];
   receipt: NatalReceipt;
@@ -834,34 +884,42 @@ function same(actual: unknown, expected: unknown): boolean {
 /**
  * The time-basis set's `timeScale`: its shape, its agreement with the ΔT
  * beside it and, where that ΔT names one of this engine's tables, the basis
- * this engine gives at the instant: under a continuous-UTC set by that rule,
- * and under any earlier set by the rule the engines that wrote it followed
- * (`timeBasisBeforeContinuousUtc`), so that their records after the IERS
- * table still verify. The "continuous-utc" basis appears under a
- * continuous-UTC set and nowhere else.
+ * this engine gives at the instant: under a continuous-UTC set or a set for
+ * the 1972 bridge by the current rule, and under any earlier set by the rule
+ * the engines that wrote it followed (`timeBasisBeforeContinuousUtc`), so that
+ * their records after the IERS table still verify. The "continuous-utc" basis
+ * appears under a continuous-UTC set and nowhere else, and the
+ * "leap-utc-model-ut1" basis under a set for the 1972 bridge and nowhere else:
+ * there with UT1 − UTC from the ΔT model's observed segment (strictly within
+ * ±1 s, band 0.03 s), a listed TAI − UTC of 10, 11 or 12 s, ΔT = 32.184 s +
+ * (TAI − UTC) − (UT1 − UTC), and an instant whose UTC lies in
+ * [1972-01-01, 1973-01-02).
  */
 function validateTimeScale(
   value: unknown,
   deltaT: RecordValue,
   instant: string,
   scale: TimeScaleName,
-  continuousUtc: boolean
+  continuousUtc: boolean,
+  leapUtcModelUt1: boolean
 ): void {
   const timeScale = record(value);
   fields(timeScale, TIME_SCALE_RECORD);
-  const basis = choice(timeScale.basis, ["iers", "continuous-utc", "delta-t", "pinned"] as const);
+  const basis = choice(timeScale.basis, ["iers", "leap-utc-model-ut1", "continuous-utc", "delta-t", "pinned"] as const);
   const continuous = basis === "continuous-utc";
+  const bridge = basis === "leap-utc-model-ut1";
   const { ut1MinusUtc, leapSeconds } = timeScale;
   if (ut1MinusUtc !== null) {
     const ut1 = record(ut1MinusUtc);
     fields(ut1, UT1_RECORD);
     // On the continuous-UTC basis, UT1 − UTC is TT − UTC less the ΔT model's TT − UT1: within a day (the model's
     // passes −3,600 s in 2957 and reaches −14,220 s at the end of EPHEMERIS_SPAN, 3998), with the model's band,
-    // under 1,201 s there.
+    // under 1,201 s there. On the 1972 bridge it is the same difference inside a second, with the observed band.
     number(ut1.seconds, continuous ? -86_400 : -1, continuous ? 86_400 : 1);
     number(ut1.sigma, 0, continuous ? 3600 : 1);
-    if (choice(ut1.source, [...IERS_SEGMENTS, "model"] as const) === "model" ? !continuous : continuous)
+    if (choice(ut1.source, [...IERS_SEGMENTS, "model"] as const) === "model" ? !(continuous || bridge) : continuous || bridge)
       fail("inconsistent_result");
+    if (bridge && (Math.abs(ut1.seconds as number) >= 1 || ut1.sigma !== OBSERVED_DELTA_T_SIGMA)) fail("inconsistent_result");
   }
   if (leapSeconds !== null) {
     const leap = record(leapSeconds);
@@ -873,13 +931,56 @@ function validateTimeScale(
   if (
     timeScale.input !== scale ||
     continuous !== continuousUtc ||
+    bridge !== leapUtcModelUt1 ||
     (basis === "pinned") !== (deltaT.model === "pinned") ||
     (basis === "iers") !== iers ||
-    ((iers || continuous) && (ut1MinusUtc === null || leapSeconds === null))
+    ((iers || continuous || bridge) && (ut1MinusUtc === null || leapSeconds === null)) ||
+    (!(iers || continuous || bridge) && leapSeconds !== null)
   )
     fail("inconsistent_result");
+  if (leapSeconds !== null) {
+    // The leap seconds are the list's at the record's own instant, whatever table its ΔT names: on UTC input at
+    // the instant; on TT and UT1 input at its TAI, TT − 32.184 s and UT1 + ΔT − 32.184 s, where the old value
+    // holds through a leap second. Within a microsecond of a change on UT1 input, whose TAI carries the rounding of
+    // ΔT, either value is taken. No instant before the list begins (1972-01-01T00:00:00Z, TAI +10 s) carries one.
+    const recorded = (leapSeconds as RecordValue).taiMinusUtc;
+    const ms = Date.parse(instant);
+    const firstTaiMs = LEAP_SECONDS_FROM + 10_000;
+    const inList =
+      scale === "utc"
+        ? ms >= LEAP_SECONDS_FROM
+        : scale === "tt"
+          ? ms - 32_184 >= firstTaiMs
+          : ms + (deltaT.seconds as number) * 1000 - 32_184 + 1e-3 >= firstTaiMs;
+    if (!inList) fail("inconsistent_result");
+    const listed =
+      scale === "utc"
+        ? [taiMinusUtcAt(ms)]
+        : scale === "tt"
+          ? [taiMinusUtcAtTai(ms - 32_184)]
+          : [-1e-3, 1e-3].map((offset) => taiMinusUtcAtTai(ms + (deltaT.seconds as number) * 1000 - 32_184 + offset));
+    if (!listed.includes(recorded as number)) fail("inconsistent_result");
+  }
+  if (bridge) {
+    const ut1 = ut1MinusUtc as RecordValue;
+    const leap = leapSeconds as RecordValue;
+    const taiMinusUtc = leap.taiMinusUtc as number;
+    const ms = Date.parse(instant);
+    // The record's own UTC: the instant less TT − UTC on TT input, less UT1 − UTC on UT1 input.
+    const utcMs = scale === "utc" ? ms : scale === "tt" ? ms - (taiMinusUtc * 1000 + 32_184) : ms - (ut1.seconds as number) * 1000;
+    if (
+      deltaT.model !== DELTA_T_MODEL ||
+      deltaT.segment !== "observed" ||
+      deltaT.sigma !== OBSERVED_DELTA_T_SIGMA ||
+      leap.listed !== true ||
+      ![10, 11, 12].includes(taiMinusUtc) ||
+      Math.abs(32.184 + taiMinusUtc - (ut1.seconds as number) - (deltaT.seconds as number)) > 1e-9 ||
+      !(utcMs >= LEAP_SECONDS_FROM && utcMs < UT1_FROM_MS)
+    )
+      fail("inconsistent_result");
+  }
   if (deltaT.tableDigest === UT1_DATA.digest || deltaT.tableDigest === DELTA_T_TABLE.digest) {
-    const expected = (continuousUtc ? timeBasis : timeBasisBeforeContinuousUtc)(Date.parse(instant), scale);
+    const expected = (continuousUtc || leapUtcModelUt1 ? timeBasis : timeBasisBeforeContinuousUtc)(Date.parse(instant), scale);
     if (
       !same(deltaT, kept(expected.deltaT, DELTA_T_RECORD)) ||
       !same(timeScale, timeScaleKept(expected.timeScale))
@@ -893,7 +994,8 @@ function validateResult(
   instantaneousApplying: boolean,
   instant: string | null,
   scale: TimeScaleName | null,
-  continuousUtc: boolean
+  continuousUtc: boolean,
+  leapUtcModelUt1: boolean
 ): NatalEnvelope["result"] {
   const result = record(value);
   fields(result, [
@@ -906,7 +1008,7 @@ function validateResult(
   ]);
   if (instant !== null) {
     const deltaT = validateDeltaT(result.deltaT, instant, scale !== null);
-    if (scale !== null) validateTimeScale(result.timeScale, deltaT, instant, scale, continuousUtc);
+    if (scale !== null) validateTimeScale(result.timeScale, deltaT, instant, scale, continuousUtc, leapUtcModelUt1);
   }
   if (!Array.isArray(result.bodies) || result.bodies.length !== 12) fail("invalid_shape");
   const names = new Set<string>();
@@ -1275,7 +1377,12 @@ function validateEnvelope(input: unknown): NatalEnvelope {
   if (envelope.schema !== NATAL_ENVELOPE_SCHEMA) fail("unsupported_version");
   fields(envelope, ["schema", "requiredFeatures", "receipt", "result"], ["extensions"]);
   const features = list(envelope.requiredFeatures);
-  if (features.some((feature) => feature !== IDS_FEATURE && feature !== DE440_FEATURE && feature !== CONTINUOUS_UTC_FEATURE))
+  if (
+    features.some(
+      (feature) =>
+        feature !== IDS_FEATURE && feature !== DE440_FEATURE && feature !== CONTINUOUS_UTC_FEATURE && feature !== LEAP_UTC_MODEL_UT1_FEATURE
+    )
+  )
     fail("unsupported_feature");
   const receipt = record(envelope.receipt);
   if (receipt.schema !== NATAL_RECEIPT_SCHEMA) fail("unsupported_version");
@@ -1320,9 +1427,11 @@ function validateEnvelope(input: unknown): NatalEnvelope {
   }
   const conventions = conventionSet(receipt.conventions);
   const continuousUtc = conventions === CONVENTIONS_CONTINUOUS_UTC || conventions === CONVENTIONS_DE440_CONTINUOUS_UTC;
-  const de440 = conventions === CONVENTIONS_DE440 || conventions === CONVENTIONS_DE440_CONTINUOUS_UTC;
+  const leapUtcModelUt1 = conventions === CONVENTIONS_LEAP_UTC_MODEL_UT1 || conventions === CONVENTIONS_DE440_LEAP_UTC_MODEL_UT1;
+  const de440 =
+    conventions === CONVENTIONS_DE440 || conventions === CONVENTIONS_DE440_CONTINUOUS_UTC || conventions === CONVENTIONS_DE440_LEAP_UTC_MODEL_UT1;
   // The sets from 1.1.0-rc.1 on carry convention ids.
-  const withIds = conventions === CONVENTIONS || de440 || continuousUtc;
+  const withIds = conventions === CONVENTIONS || de440 || continuousUtc || leapUtcModelUt1;
   // The rc.8 set on records ΔT; the time-basis sets (rc.15 on) also the instant's scale and basis.
   const timeBasis = withIds || conventions === CONVENTIONS_RC16 || conventions === CONVENTIONS_RC15;
   const current = timeBasis || conventions === CONVENTIONS_RC8;
@@ -1331,7 +1440,8 @@ function validateEnvelope(input: unknown): NatalEnvelope {
   const expectedFeatures = [
     ...(withIds ? [IDS_FEATURE] : []),
     ...(de440 ? [DE440_FEATURE] : []),
-    ...(continuousUtc ? [CONTINUOUS_UTC_FEATURE] : [])
+    ...(continuousUtc ? [CONTINUOUS_UTC_FEATURE] : []),
+    ...(leapUtcModelUt1 ? [LEAP_UTC_MODEL_UT1_FEATURE] : [])
   ];
   if (features.length !== expectedFeatures.length || features.some((feature, index) => feature !== expectedFeatures[index]))
     fail("inconsistent_result");
@@ -1341,7 +1451,8 @@ function validateEnvelope(input: unknown): NatalEnvelope {
     conventions !== CONVENTIONS_RC3,
     current ? (receipt.instant as string) : null,
     scale,
-    continuousUtc
+    continuousUtc,
+    leapUtcModelUt1
   );
   const house = record(receipt.houses);
   fields(house, ["requested", "actual", "absenceReason"]);
@@ -1455,6 +1566,7 @@ function validateEnvelope(input: unknown): NatalEnvelope {
       before(engineVersion, NUTATION_RELEASE)) ||
     (de440 && before(engineVersion, DE440_RELEASE)) ||
     (continuousUtc && before(engineVersion, CONTINUOUS_UTC_RELEASE)) ||
+    (leapUtcModelUt1 && before(engineVersion, LEAP_UTC_MODEL_UT1_RELEASE)) ||
     (!HOUSE_SYSTEMS_BEFORE_RC9.includes(requested) && before(engineVersion, RC9_RELEASE)) ||
     (!HOUSE_SYSTEMS_BEFORE_RC10.includes(requested) && before(engineVersion, RC10_RELEASE))
   )
@@ -1544,8 +1656,9 @@ export function createNatalEnvelope(
       fields(record(supplied.provenance), [], ["source", "artifact", "runtime", "ephemeris"]);
     if ((input.latitude === undefined) !== (input.longitude === undefined)) fail("invalid_value");
     const houses = source.houses === null ? null : record(source.houses);
-    // A chart on the continuous-UTC rule is written under its own set, which earlier engines refuse.
+    // A chart on the continuous-UTC rule, or on the 1972 bridge, is written under its own set, which earlier engines refuse.
     const continuousUtc = record(source.timeScale).basis === "continuous-utc";
+    const leapUtcModelUt1 = record(source.timeScale).basis === "leap-utc-model-ut1";
     const receipt = {
       schema: NATAL_RECEIPT_SCHEMA,
       instant: Date.prototype.toISOString.call(input.utc),
@@ -1583,9 +1696,13 @@ export function createNatalEnvelope(
           ? de440
             ? CONVENTIONS_DE440_CONTINUOUS_UTC
             : CONVENTIONS_CONTINUOUS_UTC
-          : de440
-            ? CONVENTIONS_DE440
-            : CONVENTIONS)
+          : leapUtcModelUt1
+            ? de440
+              ? CONVENTIONS_DE440_LEAP_UTC_MODEL_UT1
+              : CONVENTIONS_LEAP_UTC_MODEL_UT1
+            : de440
+              ? CONVENTIONS_DE440
+              : CONVENTIONS)
       },
       coverage: { ...COVERAGE }
     };
@@ -1605,7 +1722,12 @@ export function createNatalEnvelope(
     } catch {}
     const envelope = {
       schema: NATAL_ENVELOPE_SCHEMA,
-      requiredFeatures: [IDS_FEATURE, ...(de440 ? [DE440_FEATURE] : []), ...(continuousUtc ? [CONTINUOUS_UTC_FEATURE] : [])],
+      requiredFeatures: [
+        IDS_FEATURE,
+        ...(de440 ? [DE440_FEATURE] : []),
+        ...(continuousUtc ? [CONTINUOUS_UTC_FEATURE] : []),
+        ...(leapUtcModelUt1 ? [LEAP_UTC_MODEL_UT1_FEATURE] : [])
+      ],
       receipt: { ...receipt, conventionIds },
       result,
       ...(supplied.extensions === undefined ? {} : { extensions: supplied.extensions })

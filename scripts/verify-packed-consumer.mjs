@@ -515,11 +515,17 @@ assert.equal(releasingAt("pisces", "2000-01-01", new Date(Date.parse("2000-01-01
 // Saunders, "Solar Arc Directions" (1996), p. 3, Figure 1: Christopher Reeve (1952-2004), true SA 42°20′.
 assert.equal(Math.floor(solarArc("1952-09-25T07:12:00Z", "1995-05-26T06:02:46Z").arc * 60), 42 * 60 + 20);
 assert.equal("annualProfection" in await import("@zodiacs/engine"), false);
-// The time basis: from 1972, TT from the leap seconds and UT1 from IERS; a
-// chart can be given on UT1 or TT, and the Vedic ayanamsa reads its clock.
+// The time basis: from 1972, TT from the leap seconds, with UT1 from the ΔT
+// model in 1972 (from 3.1.0-rc.1) and from IERS from 1973-01-02; a chart can
+// be given on UT1 or TT, and the Vedic ayanamsa reads its clock.
 const leapChart = natalChart({utc: "1990-06-15T12:30:00Z", timeKnown: false});
 assert.deepEqual(leapChart.timeScale.leapSeconds, {taiMinusUtc: 25, listed: true});
 assert.equal(leapChart.deltaT.model, "iers-utc/1");
+const bridgeChart = natalChart({utc: "1972-05-17T08:30:00Z", timeKnown: false});
+assert.equal(bridgeChart.timeScale.basis, "leap-utc-model-ut1");
+assert.deepEqual(bridgeChart.timeScale.leapSeconds, {taiMinusUtc: 10, listed: true});
+assert.deepEqual([bridgeChart.deltaT.model, bridgeChart.deltaT.segment, bridgeChart.timeScale.ut1MinusUtc.source], ["zodiacs-deltat/1", "observed", "model"]);
+assert.equal(natalChart({utc: "1973-01-02T00:00:00Z", timeKnown: false}).timeScale.basis, "iers");
 assert.equal(natalChart({utc: "1960-06-15T12:30:00Z", timeKnown: false}).deltaT.model, "zodiacs-deltat/1");
 const ttChart = natalChart({utc: "1990-06-15T12:30:00Z", timeScale: "tt", latitude: 40, longitude: -74});
 assert.equal(ttChart.timeScale.input, "tt");

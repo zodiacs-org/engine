@@ -29,7 +29,8 @@ Any other value, including `null`, throws `RangeError`. A `ChartInput` carries
 | Instant (on UTC) | TT | UT1 | `timeScale.basis` | `deltaT.model` |
 | --- | --- | --- | --- | --- |
 | before 1972-01-01 | UT1 + ΔT(model) | the instant read as UT1 | `"delta-t"` | `"zodiacs-deltat/1"` |
-| 1972-01-01 to 2027-10-02 | UTC + (TAI − UTC) + 32.184 s | UTC + (UT1 − UTC) | `"iers"` | `"iers-utc/1"` |
+| 1972-01-01 to 1973-01-01 (from 3.1.0-rc.1) | UTC + (TAI − UTC) + 32.184 s | TT − ΔT(model), UT1 solving UT1 = TT − ΔT(UT1) | `"leap-utc-model-ut1"` | `"zodiacs-deltat/1"` |
+| 1973-01-02 to 2027-10-02 | UTC + (TAI − UTC) + 32.184 s | UTC + (UT1 − UTC) | `"iers"` | `"iers-utc/1"` |
 | after 2027-10-02 | UTC + 37 s + 32.184 s, exactly UTC + 69.184 s | TT − ΔT(model), UT1 solving UT1 = TT − ΔT(UT1) | `"continuous-utc"` | `"zodiacs-deltat/1"` |
 | any, with `deltaT` pinned | UT1 + the pin | as above | `"pinned"` | `"pinned"` |
 
@@ -41,33 +42,64 @@ Any other value, including `null`, throws `RangeError`. A `ChartInput` carries
   expired on 2026-06-28; the two hold the same leap seconds. After the expiry the
   last value, 37 s, is carried, and the result says so
   (`leapSeconds.listed: false`): the list says nothing about later dates.
-- **UT1 − UTC** comes from IERS. For 1972 (1972-01-01 to 1973-01-01) it is the
-  EOP 20 C04 series (`eopc04.1962-now`, retrieved 2026-09-29, Last-Modified
-  2026-09-28, sha256
-  `e16cfbba34574b8bad3cf81e2e56a84c2b4bbfd3c822cf9ebdd860bf97d711dc`),
-  because `finals2000A.all` begins on 1973-01-02; from then it is
+- **UT1 − UTC** comes from IERS from 1973-01-02, the first day of
   `finals2000A.all` of 2026-09-24 (sha256
-  `cc80680ec05c91b65e7d02c6068fe0d44dd0998dc880551975092d2d14aa8e18`, Bulletin
-  A), observed through 2026-09-24 and predicted to 2027-10-02. The engine
+  `cc80680ec05c91b65e7d02c6068fe0d44dd0998dc880551975092d2d14aa8e18`), its
+  Bulletin A columns (58, the flag; 59 to 68, UT1 − UTC; 69 to 78, its formal
+  error), observed through 2026-09-24 and predicted to 2027-10-02. The engine
   stores UT1 − TAI, which runs smoothly through leap seconds, in whole
-  milliseconds on 1972-01-01 and then every third day on the grid of the
-  `finals2000A.all` rows, so that the join on 1973-01-02 is a knot (table
-  digest `064d98b4a531053a`), and interpolates linearly, which is continuous
-  across the join. That reproduces each of the 367 C04 days within 0.66 ms and
-  each of the 19,997 `finals2000A.all` days within 0.79 ms. From 1972-01-01
-  to 1973-01-01 UT1 − UTC runs from −0.635 s to +0.811 s by C04's daily
-  values; rc.15's first cut took it as 0 ± 0.9 s there. The rows the table is
+  milliseconds every third day of those rows from the first, and on the last
+  (table digest `e9c16e213326bfa3`), and interpolates linearly. That
+  reproduces each of the 19,997 days within its bound of 0.79 ms (the largest
+  difference is 0.7881 ms to four figures,
+  [`evidence/3.1.0-rc.1-20261207/seams/results.json`](evidence/3.1.0-rc.1-20261207/seams/results.json)). The rows the table is
   built from are committed with its generator (`scripts/time-scale-sources/`).
+  Up to 3.0.0 the table also held 1972, interpolated from the IERS EOP 20 C04
+  series (table digest `064d98b4a531053a`); from 3.1.0-rc.1 neither the
+  package nor the repository holds a value or a row of C04. From 1973-01-02
+  every knot is 3.0.0's, and the time basis of every day of the table, at
+  0h UTC on UTC, UT1 and TT input (59,991 records), is the carried 3.0.0
+  archive's to the bit but the table's digest (the same file,
+  `src/time-scale.test.ts`).
+- **The 1972 bridge** (from 3.1.0-rc.1, basis `"leap-utc-model-ut1"`): from
+  1972-01-01 to 1973-01-01 TT comes from the leap seconds as on the IERS
+  basis, exactly, and UT1 from that TT through the ΔT model, UT1 = TT −
+  ΔT(UT1), solved by the continuous-UTC rule's four fixed-point steps. The
+  chart reports `ut1MinusUtc` as (TAI − UTC) + 32.184 s − ΔT, `source`
+  `"model"`, `sigma` the model's observed band, 0.03 s, and `leapSeconds`
+  `{ taiMinusUtc, listed: true }` (10, 11 or 12 s). Inside the leap seconds
+  of 1972-06-30 and 1972-12-31, on TT or UT1 input, the old TAI − UTC holds
+  and 32.184 s + (TAI − UTC) − (UT1 − UTC) is ΔT exactly. Against IERS EOP 20
+  C04, read from a copy outside the repository, the bridge's UT1 − UTC at 0h
+  UTC on each of the 367 days differs by at most 0.0388 s, 0.0177 s RMS, and
+  within 0.03 s on 319 days and 0.06 s on all; TT is the
+  leap seconds' exactly and the Moon within 2.2e-7″ of 3.0.0's, and the
+  midheaven of a chart at 0h UTC moves from 3.0.0's by up to 0.557″, the
+  ascendant at 51.48° N by up to 1.216″
+  ([`evidence/3.1.0-rc.1-20261207/c04/results.json`](evidence/3.1.0-rc.1-20261207/c04/results.json); only those aggregates are
+  committed). The largest |UT1 − UTC| on the bridge is 0.8132 s, at
+  1973-01-01T00:00Z, after the leap second.
 - **The ΔT model** `zodiacs-deltat/1` (`src/deltat.ts`,
   `@zodiacs/engine/deltat`, since 0.1.1-rc.8) is the reconstruction of
-  Stephenson, Morrison & Hohenkerk 2016 up to 1941, observed USNO and IERS
-  values after that, then Bulletin A's predictions and a damped
-  extrapolation. Its 1-σ band is 0.03 s where observed and grows with the
+  Stephenson, Morrison & Hohenkerk 2016 up to 1941, observed values after
+  that (from 3.1.0-rc.1, USNO's `historic_deltat.data` at each whole year to
+  1973.0 and IERS `finals2000A.all` after, table digest `8b631e8e2776bd7d`,
+  which `scripts/build-deltat-table.mjs` rebuilds from the committed files),
+  then Bulletin A's predictions and a damped extrapolation. Its 1-σ band is 0.03 s where observed and grows with the
   years since the last observation (about 12 s by 2050, 42 s by 2100); before
   1620 it is an estimate rather than a calibrated band. It is within 0.031 s
-  of IERS on twelve dated values from 1962 to 2026 and within 0.084 s on every
-  IERS day since 1962. It is used where UTC as a leap-second scale is not
-  defined (before 1972) and after the UT1 table.
+  of IERS `finals2000A.all` on ten dated values from 1977 to 2026 and within
+  0.084 s on each of its 19,624 observed days from 1973-01-02 to 2026-09-24
+  (0.023 s RMS), and within 0.031 s, to the rounding of binary64 (0.0171 s
+  RMS), of USNO's half-year values from 1962.5 to 1972.5, which lie between
+  its knots
+  ([`evidence/3.1.0-rc.1-20261207/deltat/results.json`](evidence/3.1.0-rc.1-20261207/deltat/results.json)). Up to 3.0.0 three
+  of its knots, 1962.0, 1966.0 and 1968.0, came from IERS EOP 20 C04 and were
+  0.01 s from USNO's; the floor of its band before 1956, 0.46 s, and its slope
+  ten years after the last observation, 0.61 s a year, were derived again
+  without C04 and did not change ([`evidence/3.1.0-rc.1-20261207/sigma/`](evidence/3.1.0-rc.1-20261207/sigma/README.md)). It is
+  used where UTC as a leap-second scale is not defined (before 1972), for UT1
+  in 1972, and after the UT1 table.
 - **The continuous-UTC rule** (from 2.0.0-rc.3): after the
   UT1 table UTC is taken to run on with no further leap second, so TAI − UTC
   stays 37 s and TT = UTC + 69.184 s exactly, and UT1 comes from TT through
@@ -92,14 +124,16 @@ Any other value, including `null`, throws `RangeError`. A `ChartInput` carries
   2006/2000A; the share of each is not separated). Charts given on TT or UT1, and pinned charts, keep
   their TT and UT1 to the bit; their recorded UTC and time scale change.
 - **A pin**, `deltaT` in seconds, fixes ΔT = TT − UT1. UT1 still comes from
-  the instant (for UTC from 1972, with UT1 − UTC from the table; after it,
-  with UTC read as UT1 within 0.9 s, the rule before continuous UTC).
+  the instant (for UTC from 1973-01-02, with UT1 − UTC from the table; in 1972
+  and after it, with UTC read as UT1 within 0.9 s, as before continuous UTC
+  after it; up to 3.0.0 a pin read 1972 from the table too).
 
 For `"tt"` input the steps run backwards: TT → TAI = TT − 32.184 s → UT1 =
 TAI + (UT1 − TAI); UTC is TAI − (TAI − UTC) with the TAI − UTC in force at
-that TAI. Before 1972 and after the table, UT1 solves TT = UT1 + ΔT(UT1), and
-after the table UTC is TT − 69.184 s. For
-`"ut1"` input, TAI is found from UT1 − TAI, then UTC, and TT follows. Inside a
+that TAI. Before 1973-01-02 and after the table, UT1 solves TT = UT1 +
+ΔT(UT1), and after the table UTC is TT − 69.184 s. For `"ut1"` input from
+the table's first UT1 (below), TAI is found from UT1 − TAI, then UTC, and TT
+follows; before it, TT = UT1 + ΔT(UT1), and UTC follows from TAI. Inside a
 leap second, 23:59:60 on UTC, the old TAI − UTC and UT1 − UTC are still in
 force; JavaScript has no timestamp for that reading, and the engine uses the
 one JavaScript gives it, the next day's 00:00:00 (the UTC instant that
@@ -107,9 +141,21 @@ one JavaScript gives it, the next day's 00:00:00 (the UTC instant that
 early inside a leap second on TT input (ΔT 69.593 s instead of 68.593 s at the
 end of 2016), and reported a UT1 − UTC that did not add up on UT1 input.
 
-UT1 input is on the IERS basis when its own date is from 1972-01-01 to
-2027-10-02, and TT input when its UTC reckoned with the ΔT model is. The table
-then answers, and `ut1MinusUtc` is its value, band and source, also where the
+UT1 input is on the IERS basis from the table's first UT1, the one UTC input
+reckons at 1973-01-02T00:00:00Z, 1973-01-02T00:00:00.808Z, to 2027-10-02, and
+on the 1972 bridge from 1972-01-01 before it. TT input is on the leap seconds
+when its UTC reckoned with the ΔT model is from 1972-01-01, as up to 3.0.0,
+and then on the bridge or the IERS basis as its UTC from the leap seconds
+falls before or from 1973-01-02. At that seam, on UTC input, TT runs on and
+UT1 steps back 2.2012 ms, from the bridge's UT1 − UTC (0.8102 s) to the
+table's (0.808 s), so the last 2.2013 ms of UTC labels before 1973-01-02 have
+a UT1 the table owns: UTC to UT1 and back from one of them comes back on the
+IERS basis, up to 2.21 ms later. At 1972-01-01, on UTC input, TT steps back
+44.549 ms, as up to 3.0.0, from UT1 + ΔT to the leap seconds, and UT1 steps
+back by the same 44.549 ms, the bridge's UT1 − UTC there (up to 3.0.0 UT1
+stepped there by the 1972 table's value instead); on UT1 and TT input
+nothing steps there any more, the ΔT model giving TT − UT1 on both sides
+([`evidence/3.1.0-rc.1-20261207/seams/results.json`](evidence/3.1.0-rc.1-20261207/seams/results.json)). The table then answers, and `ut1MinusUtc` is its value, band and source, also where the
 instant's UTC falls a fraction of a second past the table's last day (up to
 0.148 s; the last interval is carried on). rc.15's first cut labelled such
 instants near the table's ends `"fallback"` with σ 0.9 s, and on TT input took
@@ -119,8 +165,11 @@ Every sample of a calculation, including the ±0.001-day samples behind each
 speed, is taken on the same scale and pin. A speed is the change of longitude
 between its samples divided by the time between them: 0.002 day (the true
 node's, 0.5 day) on the input's scale, or their TT interval where a leap second
-or a step of the time basis lies between them: at 1972-01-01, at the table's
-last day, where UT1 − UTC moves from the table to the model (by under 0.01 s
+or a step of the time basis lies between them: at 1972-01-01 on UTC input (on
+UT1 input, from 3.1.0-rc.1, the ΔT model gives TT on both sides, and the
+interval is taken as given), at 1973-01-02 on UT1 input, where UT1 moves from
+the model to the table (TT by 2.2 ms), at the
+table's last day, where UT1 − UTC moves from the table to the model (by under 0.01 s
 on UTC input: from −0.148 s to −0.146 s; up to 2.0.0-rc.2, to its 0 ± 0.9 s
 fallback), and where
 the ΔT model hands over from its spline to its knots at 1941.0, where it steps
@@ -134,9 +183,8 @@ the ΔT model hands over from its spline to its knots at 1941.0, where it steps
 `chart.deltaT` is `{ seconds, sigma, model, table, tableDigest, segment }`:
 
 - `model` `"iers-utc/1"`: `seconds` = 32.184 + (TAI − UTC) − (UT1 − UTC);
-  `sigma` the IERS formal error of UT1 − UTC (in 1972 C04's largest, 1.9 ms;
-  after it the largest observed one of the year, or the prediction's) plus the
-  table's own 0.79 ms; `table` is the `finals2000A.all` file's date,
+  `sigma` the IERS formal error of UT1 − UTC (the largest observed one of the
+  year, or the prediction's) plus the table's own 0.79 ms; `table` is the `finals2000A.all` file's date,
   `tableDigest` the UT1 table's, and `segment` `"observed"` or `"predicted"`.
 - `model` `"zodiacs-deltat/1"`: the model's value and band, `table`
   `DELTA_T_TABLE.version`, and its segment (`"long-term"`, `"reconstructed"`,
@@ -145,13 +193,15 @@ the ΔT model hands over from its spline to its knots at 1941.0, where it steps
 
 `chart.timeScale` is `{ input, basis, ut1MinusUtc, leapSeconds }`:
 `ut1MinusUtc` is `{ seconds, sigma, source }` with `source` `"observed"`,
-`"predicted"`, `"model"` after the table on the continuous-UTC rule (the
-model's UT1 − UTC, with the ΔT band; UTC, UT1 or TT input), or
-`"fallback"` (0 ± 0.9 s) for a pin on UTC input after the table, and is null
+`"predicted"`, `"model"` on the 1972 bridge and after the table on the
+continuous-UTC rule (the model's UT1 − UTC, with the ΔT band; UTC, UT1 or TT
+input), or `"fallback"` (0 ± 0.9 s) for a pin on UTC input in 1972 and after
+the table, and is null
 before 1972 and with a pin on UT1 or TT input. Up to 2.0.0-rc.2 UTC or TT
 input after the table gave `"fallback"` and UT1 input there null.
 `leapSeconds` is `{ taiMinusUtc, listed }` where TT came from the leap
-seconds, the continuous-UTC rule included, and null otherwise. Where both are
+seconds, the 1972 bridge and the continuous-UTC rule included, and null
+otherwise. Where both are
 given, 32.184 s + `taiMinusUtc` − `ut1MinusUtc.seconds` is `deltaT.seconds`,
 inside a leap second too; on the continuous-UTC rule within 1e-12 s on UTC,
 UT1 and TT input from the table's end to the far end of `EPHEMERIS_SPAN`,
@@ -212,7 +262,8 @@ none:
 | --- | --- | --- | --- |
 | `tt` | any | 0 | d |
 | `ut1` | any | d | 0 |
-| `utc` | `iers`, from 1972-01-01 to 2027-10-02 | 0 | u |
+| `utc` | `leap-utc-model-ut1`, from 1972-01-01 to 1973-01-01 (from 3.1.0-rc.1) | 0 | d |
+| `utc` | `iers`, from 1973-01-02 to 2027-10-02 | 0 | u |
 | `utc` | `pinned` | u | u |
 | `utc` | `continuous-utc`, after 2027-10-02 | 0 | d |
 | `utc` | `delta-t`, after 2027-10-02 up to 2.0.0-rc.2 | √(u² + d²) | u |
@@ -224,7 +275,9 @@ after it with the list's last value carried and no band for a leap second
 not yet announced. So its band is 0, and UT1 carries the band of UT1 − UTC
 (on that basis d is u). With a pin, TT = UT1 + the pin, which is exact, so a
 pin on TT or UT1 input gives 0 for both, and a pin on UTC input gives both
-the band of UT1 − UTC, which UT1 takes from UTC. On the ΔT model before 1972
+the band of UT1 − UTC, which UT1 takes from UTC. On the 1972 bridge TT comes
+from the leap seconds as on the IERS basis, so its band is 0, and UT1 = TT −
+ΔT carries d, the model's observed 0.03 s (there u is d). On the ΔT model before 1972
 u is 0: civil time is read as UT1 by definition, and TT carries d. After the
 table, on the continuous-UTC rule, TT comes from the leap seconds as on the
 IERS basis, so its band is 0, and UT1 = TT − ΔT carries d (there u is d). Up
@@ -241,8 +294,10 @@ The bands step where the time basis steps, and `src/time-bands.test.ts`
 checks each of these a millisecond either side: at 1956.0
 (1956-01-01T12:00Z, UT1), where the model's σ falls from 0.46 s to the
 observed 0.03 s; at 1972-01-01, where the band of TT falls from 0.03 s to 0
-and that of UT1 rises from 0 to 2.69 ms (C04's 1.9 ms plus the table's
-0.79 ms); after 2026-09-24, the last observed day, where the predictions'
+and that of UT1 rises from 0 to the model's 0.03 s (up to 3.0.0, to the 1972
+table's own band); at 1973-01-02, where that of UT1 falls to 2.103 ms
+(`finals2000A.all`'s largest observed formal error of 1973, 1.313 ms, plus
+the table's 0.79 ms); after 2026-09-24, the last observed day, where the predictions'
 formal errors take over; and after 2027-10-02, the table's last day, where
 the band of UT1 becomes the model's d, 0.124 s a millisecond later, and that
 of TT stays 0 (up to 2.0.0-rc.2 the band of UT1 became 0.9 s and that of TT
@@ -822,6 +877,42 @@ so to the same chart to the bit (`src/receipt-continuous-utc.test.ts`, on
 `receipt-2.0.0-rc.2-after-table.json`, which the carried archives wrote),
 except for the speeds of a chart within six hours of the table's end.
 
+A chart on the 1972 bridge (`timeScale.basis` `"leap-utc-model-ut1"`) is
+written, from 3.1.0-rc.1, under one of two sets of its own, appended last,
+`NATAL_RECEIPT_CONVENTION_SETS[9]` (astronomy-engine) and `[10]` (the DE440
+pack), each the set it follows with `timeScale`
+`"tt-from-leap-seconds-and-ut1-from-delta-t-model-1972-01-01-to-1973-01-01;tt-from-leap-seconds-and-ut1-from-iers-1973-01-02-to-table-end;tt-utc-plus-69.184s-and-ut1-from-delta-t-model-after;delta-t-model-before-1972;in-result"`,
+and its envelope requires the feature `"time-basis-leap-utc-model-ut1"`; a
+calc receipt with an instant on the bridge, or of a search (`events()`,
+`searchStations()`, `searchLunations()`) whose window reaches 1972 though
+neither end lies in it, names the same time basis, less `;in-result`. The carried 3.0.0 archive refuses such a record as
+`unsupported_feature`, with the feature and with it taken out
+(`src/receipt-leap-utc-model-ut1.test.ts`, which runs the archive). Under the
+new sets the codec takes `ut1MinusUtc.source` `"model"`, refuses a
+`ut1MinusUtc.seconds` of a second or more, a band other than 0.03 s, no
+listed leap seconds or a TAI − UTC other than 10, 11 or 12 s, a ΔT not of
+the model's observed segment, a ΔT that is not 32.184 s + (TAI − UTC) −
+(UT1 − UTC), and an instant whose UTC is not in 1972 to 1973-01-01; it
+recomputes the record where its ΔT names this engine's table, and refuses one
+that names an engine before 3.1.0-rc.1 (`LEAP_UTC_MODEL_UT1_RELEASE`). A
+pinned chart in 1972 keeps the earlier sets and needs no new feature. From
+3.1.0-rc.1, under every set, the codec checks a record's TAI − UTC against
+the leap-second list at the record's own instant, whatever table its ΔT
+names: on UTC input at the instant, on TT input at TT − 32.184 s and on UT1
+input at UT1 + ΔT − 32.184 s, the old value holding through a leap second. A
+record that names another table is otherwise taken as its claim; on UT1 input
+its TAI rests on its own ΔT, which only that table can check.
+
+Both of this engine's tables have new digests from 3.1.0-rc.1: the UT1
+table's (`e9c16e213326bfa3`, was `064d98b4a531053a`), which no longer holds
+1972, and the ΔT model's (`8b631e8e2776bd7d`, was `6371988c510a1c6c`), three
+of whose knots moved by 0.01 s. A timed record of 3.0.0 or earlier therefore
+names a table this engine does not carry: the codec reads it as a claim, does
+not recompute it, and keeps it byte for byte, and its replay reports the
+change as a difference of `tableDigest` (from 1973-01-02 the values are the
+same to the bit) and, in 1972, of the basis and UT1, not as corruption
+(`src/receipt-leap-utc-model-ut1.test.ts`).
+
 A speed is the change over samples 0.002 day apart (the true node's
 0.5 day). Within six hours of 2027-10-02T00:00Z one sample can lie on the
 other side of the end, where the rule changed, so a speed moves by a
@@ -856,9 +947,11 @@ to rc.14. `natalReplayInput` replays the recorded request,
 values, and an rc.8-set receipt's request is a UTC instant that its engine
 read as UT1 (`deltaT: "tt-minus-ut1;ut1-read-as-utc;value-in-result"`). This
 engine reads a UTC instant from 1972 to 2027-10-02 as UTC, so a replay moves
-the sidereal time by (UT1 − UTC) × 15.04″ per second of it, up to 12.2″ (the
-table's largest |UT1 − UTC| is 0.8106 s, on 1973-01-01), and the positions by
-the change from the ΔT model to IERS ΔT.
+the sidereal time by (UT1 − UTC) × 15.04″ per second of it, up to 12.3″ (the
+largest |UT1 − UTC| it applies is 0.8132 s, the 1972 bridge's at
+1973-01-01T00:00Z, [`evidence/3.1.0-rc.1-20261207/seams/results.json`](evidence/3.1.0-rc.1-20261207/seams/results.json); up to
+3.0.0 it came from the table's 1972), and the positions by the change
+from the ΔT model to IERS ΔT.
 
 Every receipt written before the engine took the full IAU 2000B nutation,
 rc.15's included, was computed with astronomy-engine's five-term nutation, so
@@ -929,8 +1022,11 @@ TZDATA_2026F_TARBALL=/path/tzdata2026f.tar.gz TZDATA_2021A_TARBALL=/path/tzdata2
 
 # src/time-scale-data.ts, from the inputs committed in scripts/time-scale-sources/
 node scripts/build-time-scales.mjs [--check]
-# the same, also checking the committed rows against the whole IERS files
-IERS_FINALS=/path/finals2000A.all IERS_C04=/path/eopc04.1962-now node scripts/build-time-scales.mjs [--check]
+# the same, also checking the committed rows against the whole IERS file
+IERS_FINALS=/path/finals2000A.all node scripts/build-time-scales.mjs [--check]
+
+# DELTA_T_TABLE in src/deltat.ts, checked against the committed USNO, IERS and leap-second files (it writes nothing)
+node scripts/build-deltat-table.mjs
 ```
 
 The generators refuse inputs whose SHA-256 differs from the pinned one
@@ -941,14 +1037,20 @@ tzdata2021a.tar.gz, which only the host-probe generator reads:
 tzdata2025c.tar.gz uses the digest in the
 [host probe evidence](evidence/host-zone-probes-20261118/README.md)). The
 time-scale generator's inputs are committed because IERS replaces
-`finals2000A.all` and `eopc04.1962-now` every day: the leap-second list as
-IERS serves it, the header and the 367 rows of `eopc04.1962-now` it takes, and
+`finals2000A.all` every day: the leap-second list as IERS serves it, and
 MJD, flag, UT1 − UTC and formal error of each of the 19,997 rows of
 `finals2000A.all` of 2026-09-24 that give UT1 − UTC (the whole file is
 3.8 MB); the script records each whole file's name, date and SHA-256, and
 pins the digest of each committed file (of the `finals2000A.all` rows, their
 uncompressed text). `npm test` runs its check
-(`scripts/build-time-scales.test.mjs`). Moving to another tzdb release or IERS
+(`scripts/build-time-scales.test.mjs`). Up to 3.0.0 it also read the header
+and 367 rows of IERS EOP 20 C04 for 1972, which 3.1.0-rc.1 removed. The ΔT
+table's check reads USNO's `historic_deltat.data` as USNO serves it
+(https://maia.usno.navy.mil/ser7/historic_deltat.data, Last-Modified
+2026-06-18T17:26:25Z, 30,345 bytes, sha256
+`9f43514119060601a00624a5d9287a91b0b1f5e12bec5209bbabda90b392b70b`, a work of
+the US Government), with the same `finals2000A.all` rows and leap-second
+list (`scripts/build-deltat-table.test.mjs`). Moving to another tzdb release or IERS
 file is a data change: a new file name, digest and receipt conventions where
 the values change.
 

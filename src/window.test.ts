@@ -309,9 +309,10 @@ describe("the ΔT model's seam", () => {
 });
 
 describe("the steps of the time basis", () => {
-  // From 1972 the time basis reads UTC through the leap seconds and IERS
-  // UT1 − UTC (src/time-scale.ts): TT and UT1 step at 1972-01-01, at each leap
-  // second and where the IERS table ends, and the angles step with UT1. A
+  // From 1972 the time basis reads UTC through the leap seconds, with UT1 from
+  // the ΔT model in 1972 and IERS UT1 − UTC from 1973-01-02 (src/time-scale.ts):
+  // TT and UT1 step at 1972-01-01, UT1 at 1973-01-02, both at each leap second,
+  // and UT1 where the IERS table ends, and the angles step with UT1. A
   // longitude is chosen so that the ascendant crosses a sign boundary inside
   // the step, which the search must report at its millisecond.
   const latitude = 50;
@@ -339,13 +340,15 @@ describe("the steps of the time basis", () => {
   const steps: [string, number][] = [
     ["the leap second of 2016-12-31", Date.UTC(2017, 0, 1)],
     ["1972-01-01, where the leap seconds begin", Date.UTC(1972, 0, 1)],
+    ["1973-01-02, where the IERS table begins", (UT1_DATA.from - 40_587) * DAY],
     ["the end of the IERS table", (UT1_DATA.to - 40_587) * DAY + 1]
   ];
   it.each(steps)("reports a switch at %s, where the angles step, and agrees with natalChart around it", (_, at) => {
     const { longitude, jump } = straddling(at);
     // The step is the ascendant's motion over the UT1 that passes in that millisecond, not 1 ms of it: a second
-    // more at the leap second, 44 ms back in 1972, and at the end of the table, where UT1 − UTC goes from the
-    // table's last value to the ΔT model's under the continuous-UTC rule, 3 ms.
+    // more at the leap second, 44 ms back in 1972, 2.2 ms back on 1973-01-02, where UT1 − UTC goes from the ΔT
+    // model's to the table's first value, and at the end of the table, where it goes from the table's last value
+    // to the ΔT model's under the continuous-UTC rule, 3 ms.
     const motion = ((ascendant(at - 1, longitude) - ascendant(at - 2, longitude) + 540) % 360) - 180;
     const ut1Elapsed = (timeBasis(at, "utc").ut1Days - timeBasis(at - 1, "utc").ut1Days) * DAY;
     expect(Math.abs(ut1Elapsed - 1)).toBeGreaterThan(1.5);

@@ -317,13 +317,16 @@ describe("the search core: analytic contract cases", () => {
 describe("the seams of the time basis", () => {
   // Each seam of the preregistration's table on each clock on which it steps. The
   // steps are found here a millisecond at a time, from UT1 and TT alone.
+  // From 3.1.0-rc.1 UT1 comes from the ΔT model through 1972 (the 1972 bridge), so on UT1 and TT input and
+  // under a pin the time basis no longer steps at 1972-01-01 but at 1973-01-02, where the IERS table begins.
   const cases: [TimeScaleName, number | undefined, string][] = [
     ["utc", undefined, "2017-01-01T00:00:00Z"],
     ["utc", 60, "2017-01-01T00:00:00Z"],
     ["utc", undefined, "1972-01-01T00:00:00Z"],
-    ["utc", 60, "1972-01-01T00:00:00Z"],
-    ["ut1", undefined, "1972-01-01T00:00:00Z"],
-    ["tt", undefined, "1972-01-01T00:00:42Z"],
+    ["utc", undefined, "1973-01-02T00:00:00Z"],
+    ["utc", 60, "1973-01-02T00:00:00Z"],
+    ["ut1", undefined, "1973-01-02T00:00:01Z"],
+    ["tt", undefined, "1973-01-02T00:00:44Z"],
     ["utc", undefined, "2027-10-02T00:00:00Z"],
     ["utc", 60, "2027-10-02T00:00:00Z"],
     ["ut1", undefined, "2027-10-02T00:00:00Z"],
@@ -347,6 +350,20 @@ describe("the seams of the time basis", () => {
     const walks = seamWalks(nominal - 7_200_000, nominal + 7_200_000, scale, pin);
     for (const z of steps) expect(walks.some(([u, v]) => u <= z - 1_000 && z + 1_000 <= v)).toBe(true);
   });
+
+  it.each([["utc", 60, "1972-01-01T00:00:00Z"], ["ut1", undefined, "1972-01-01T00:00:00Z"], ["tt", undefined, "1972-01-01T00:00:42Z"]] as const)(
+    "on %s, ΔT pinned to %s, near %s: no step, where 3.0.0 stepped",
+    (scale, pin, near) => {
+      const nominal = Date.parse(near);
+      let before = timeBasis(nominal - 3_001, scale, pin);
+      for (let ms = nominal - 3_000; ms <= nominal + 3_000; ms += 1) {
+        const at = timeBasis(ms, scale, pin);
+        expect(Math.abs((at.ut1Days - before.ut1Days) * DAY - 1)).toBeLessThanOrEqual(0.01);
+        expect(Math.abs((at.ttDays - before.ttDays) * DAY - 1)).toBeLessThanOrEqual(0.01);
+        before = at;
+      }
+    }
+  );
 
   it("gives changes the public API bears out across one (the leap second before 2017, on UTC)", () => {
     const birth: BirthInput = { utc: "2016-12-31T23:59:40Z", latitude: 41.9, longitude: 12.5 };

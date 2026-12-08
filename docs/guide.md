@@ -901,7 +901,9 @@ departure found at 3,000 consecutive milliseconds every five days
 (`docs/evidence/birth-window/rc16/node-jitter.json`). They assume TT and
 UT1 run on continuously. The time basis steps at the ΔT model's seam,
 1940-12-31T18:00:00Z, where ΔT steps from
-24.834 s to 24.820 s; at 1972-01-01, where the leap seconds begin; at each
+24.834 s to 24.820 s; at 1972-01-01, where the leap seconds begin; at
+1973-01-02, where the IERS UT1 table begins (from 3.1.0-rc.1: TT runs on and
+UT1 steps back 2.2 ms, from the ΔT model's UT1 − UTC to the table's); at each
 leap second, where TT and UT1 step by a second; and where the IERS UT1 table
 ends, 2027-10-02. From 2.0.0-rc.3, on UTC input TT runs on there (the
 continuous-UTC rule, see Time), and the seam is the change of basis, where
@@ -1073,14 +1075,19 @@ planets on Terrestrial Time (TT). `utc` is on UTC unless `timeScale` says
 
 - From 1972 to 2027-10-02, TT = UTC + (TAI − UTC) + 32.184 s, with TAI − UTC
   from the IERS leap-second list of 2026-07-06 (it expires 2027-06-28; its
-  last value is carried after that), and UT1 = UTC + (UT1 − UTC) from IERS:
-  the EOP 20 C04 series in 1972, then `finals2000A.all` of 2026-09-24,
-  observed then predicted. ΔT = TT − UT1 is then reported with
-  `model: "iers-utc/1"`.
+  last value is carried after that). From 1973-01-02 UT1 = UTC + (UT1 − UTC)
+  from IERS `finals2000A.all` of 2026-09-24, observed then predicted, and
+  ΔT = TT − UT1 is reported with `model: "iers-utc/1"`. In 1972, from
+  3.1.0-rc.1, UT1 comes from that TT through the ΔT model, with its observed
+  band of 0.03 s: the chart reports `basis: "leap-utc-model-ut1"`, UT1 − UTC
+  with `source: "model"`, and `model: "zodiacs-deltat/1"` ([time.md](time.md)).
+  Up to 3.0.0, 1972 was read from the IERS EOP 20 C04 series, which the
+  package no longer carries.
 - Before 1972 the instant is read as UT1, and TT = UT1 +
   ΔT from the engine's model `zodiacs-deltat/1`: Stephenson, Morrison &
-  Hohenkerk 2016 (CC BY 4.0) up to 1941, then USNO and IERS observations,
-  Bulletin A's predictions and a damped extrapolation, with a 1-σ band.
+  Hohenkerk 2016 (CC BY 4.0) up to 1941, then USNO observations to 1973 and
+  IERS after, Bulletin A's predictions and a damped extrapolation, with a
+  1-σ band.
 - After that table, from 2.0.0-rc.3, UTC is read on the continuous-UTC rule:
   it runs on with no further leap second, TAI − UTC stays 37 s, so
   TT = UTC + 69.184 s exactly, and UT1 = TT − ΔT from the model; the chart
@@ -1109,7 +1116,8 @@ engine used: on UTC input from 1972-01-01 to 2027-10-02 without a pinned ΔT,
 TT comes from the leap seconds (exactly to 2027-06-28, when the shipped list
 expires; after it the list's last value is carried, with no band for a leap
 second not yet announced), so its band is 0, and UT1 carries the band of
-UT1 − UTC; after 2027-10-02, on the continuous-UTC rule (from 2.0.0-rc.3),
+UT1 − UTC (in 1972, on the bridge, the ΔT model's 0.03 s); after
+2027-10-02, on the continuous-UTC rule (from 2.0.0-rc.3),
 TT's band is still 0 and UT1 carries the ΔT model's; with a pin, TT is UT1 plus the pin and takes UT1's band
 ([time.md](time.md), *The time bands*).
 

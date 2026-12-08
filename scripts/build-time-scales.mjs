@@ -10,36 +10,35 @@
  *   2026-07-06T07:54:11Z), "in the public domain" by its own header. It is
  *   checked against its own SHA-1 line (#h) and the SHA-256 below, and its last
  *   update (#$) and expiry (#@) are recorded.
- * - eopc04-1972.txt: the six header lines and the 367 rows from 1972-01-01 to
- *   1973-01-01 (MJD 41317 to 41683) of the IERS EOP 20 C04 series,
- *   eopc04.1962-now, byte for byte as IERS served it at C04.url (retrieved
- *   2026-09-29, Last-Modified 2026-09-28T13:21:06Z). finals2000A.all begins on
- *   1973-01-02, so 1972 comes from C04.
  * - finals2000A-20260924-ut1.csv.gz: MJD, date, flag (I observed, P
  *   predicted), UT1 - UTC and its formal error, s, of every row of IERS
  *   finals2000A.all (Bulletin A) of 2026-09-24 that has a UT1 - UTC value, as
- *   the file gives them (7 decimals). That file is the one the ΔT table
- *   (src/deltat.ts) was built from. Its URL always serves the latest day's
- *   file, and the whole file (3.8 MB) is not committed, only these rows.
+ *   the file gives them (7 decimals): its columns 58 (the flag), 59 to 68 and
+ *   69 to 78, Bulletin A's, and none of Bulletin B's. That file is the one the
+ *   ΔT table (src/deltat.ts) was built from. Its URL always serves the latest
+ *   day's file, and the whole file (3.8 MB) is not committed, only these rows.
  *
- * IERS_FINALS and IERS_C04 may name copies of the whole files. Their SHA-256
- * must match the pinned ones, and the script then checks (--check) or rewrites
- * the committed rows from them.
+ * The table begins with finals2000A.all, on 1973-01-02 (MJD 41684). From
+ * 1972-01-01 to then the engine takes TT from the leap seconds and UT1 from
+ * the ΔT model (src/time-scale.ts, "leap-utc-model-ut1"); until 3.0.0 this
+ * script also read a year of another IERS series for 1972, which 3.1.0-rc.1
+ * removed.
+ *
+ * IERS_FINALS may name a copy of the whole file. Its SHA-256 must match the
+ * pinned one, and the script then checks (--check) or rewrites the committed
+ * rows from it.
  *
  * The table holds UT1 - TAI, which runs continuously through leap seconds, in
- * whole milliseconds: on the first day, then every third day on the grid of
- * the finals2000A rows (so the join of C04 and finals2000A on 1973-01-02 is a
- * knot), then on the last row. The knots after the first are packed as second
+ * whole milliseconds, every third day of the finals2000A rows from the first
+ * and then on the last row. The knots after the first are packed as second
  * differences, two to a character; the engine adds TAI - UTC back and
- * interpolates linearly between knots, which is continuous across the join.
- * The interpolation reproduces every daily value it was built from, C04's and
- * finals2000A's, within `bound` seconds (measured here, and checked by the
- * tests against both sets of rows). Formal errors are kept as the largest of
- * the C04 rows, the largest observed one of each year of finals2000A, and the
- * prediction's every 10 days.
+ * interpolates linearly between knots. The interpolation reproduces every
+ * daily value it was built from within `bound` seconds (measured here, and
+ * checked by the tests against the rows). Formal errors are kept as the
+ * largest observed one of each year and the prediction's every 10 days.
  *
  *   node scripts/build-time-scales.mjs [--check]
- *   IERS_FINALS=/path/finals2000A.all IERS_C04=/path/eopc04.1962-now node scripts/build-time-scales.mjs [--check]
+ *   IERS_FINALS=/path/finals2000A.all node scripts/build-time-scales.mjs [--check]
  */
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -64,19 +63,6 @@ export const FINALS = Object.freeze({
   sha256: "cc80680ec05c91b65e7d02c6068fe0d44dd0998dc880551975092d2d14aa8e18",
   /** The committed rows, uncompressed. */
   rowsSha256: "50210f290866a54121f2e452191be4c3988ddda5962713f58af3dfba6d3bab89"
-});
-export const C04 = Object.freeze({
-  file: "eopc04-1972.txt",
-  url: "https://hpiers.obspm.fr/iers/eop/eopc04/eopc04.1962-now",
-  retrieved: "2026-09-29",
-  source: "IERS EOP 20 C04 (eopc04.1962-now), Last-Modified 2026-09-28T13:21:06Z",
-  /** The whole file, 5,172,852 bytes. */
-  sha256: "e16cfbba34574b8bad3cf81e2e56a84c2b4bbfd3c822cf9ebdd860bf97d711dc",
-  /** The committed header lines and rows. */
-  rowsSha256: "e85f6211d216b8dc1988fddef6da9c079c522e1e4830fda3ac9a4639fe317d55",
-  /** MJD of the first and last rows taken: 1972-01-01 and 1973-01-01. */
-  from: 41317,
-  to: 41683
 });
 const STEP = 3;
 /** 90 printable ASCII characters, "#" to "~" without backslash and backquote. */
@@ -147,30 +133,6 @@ export function parseFinalsRows(text) {
   return consecutive(rows, "finals");
 }
 
-/** The C04 rows the table takes, with the file's header lines, byte for byte. */
-export function c04RowsText(text) {
-  const lines = text.split("\n");
-  const header = lines.filter((line) => line.startsWith("#"));
-  const rows = lines.filter((line) => {
-    if (line.startsWith("#") || !line.trim()) return false;
-    const mjd = Number(line.trim().split(/\s+/)[4]);
-    return mjd >= C04.from && mjd <= C04.to;
-  });
-  return `${[...header, ...rows].join("\n")}\n`;
-}
-
-/** UT1 - UTC rows of the C04 series: [MJD, "C", seconds, formal error]. */
-export function parseC04(text) {
-  const rows = [];
-  for (const line of text.split("\n")) {
-    if (line.startsWith("#") || !line.trim()) continue;
-    // YR MM DD HH MJD x y UT1-UTC dX dY xrt yrt LOD, then the errors: x y UT1-UTC ...
-    const fields = line.trim().split(/\s+/);
-    rows.push([Math.round(Number(fields[4])), "C", Number(fields[7]), Number(fields[15])]);
-  }
-  return consecutive(rows, "C04");
-}
-
 function consecutive(rows, what) {
   for (let index = 1; index < rows.length; index += 1) {
     if (rows[index][0] !== rows[index - 1][0] + 1) throw new Error(`time-scales: ${what} rows are not consecutive days`);
@@ -179,10 +141,10 @@ function consecutive(rows, what) {
 }
 
 /**
- * The data file's content from the three inputs: `leapText`, the list;
- * `finals`, finals2000A's rows; `c04`, the C04 rows that precede them.
+ * The data file's content from the two inputs: `leapText`, the list, and
+ * `finals`, finals2000A's rows.
  */
-export function build({ leapText, finals, c04 }) {
+export function build({ leapText, finals }) {
   const leap = parseLeapSeconds(leapText);
   const changes = leap.rows.map(([ntp, dtai]) => [mjdOfNtp(ntp), dtai]);
   // The engine's continuous-UTC rule (src/time-scale.ts) carries the list's
@@ -195,21 +157,17 @@ export function build({ leapText, finals, c04 }) {
     for (const [from, dtai] of changes) if (mjd >= from) value = dtai;
     return value;
   };
-  if (c04.at(-1)[0] + 1 !== finals[0][0]) throw new Error("time-scales: the C04 rows do not end the day before finals2000A begins");
-  const rows = [...c04, ...finals];
-  const from = c04[0][0];
-  const finalsFrom = finals[0][0];
+  const from = finals[0][0];
   const to = finals.at(-1)[0];
-  if (from !== changes[0][0]) throw new Error("time-scales: the table does not begin with the leap-second list");
+  // The engine's 1972 bridge runs from the list's first day to the table's: the table must begin after the list does.
+  if (!(changes[0][0] < from)) throw new Error("time-scales: the table does not begin after the leap-second list");
   const observedTo = finals.filter((row) => row[1] === "I").at(-1)[0];
   if (finals.some((row) => (row[1] === "I") !== row[0] <= observedTo)) throw new Error("time-scales: observed rows are not a prefix");
-  // UT1 - TAI in milliseconds: the first day, then the grid of finals2000A's rows back into 1972, ending on the last row.
-  const ms = new Map(rows.map(([mjd, , ut1]) => [mjd, Math.round((ut1 - taiMinusUtc(mjd)) * 1000)]));
-  const gridFrom = finalsFrom - STEP * Math.floor((finalsFrom - from - 1) / STEP);
+  // UT1 - TAI in milliseconds: every third day from the first row, ending on the last row.
+  const ms = new Map(finals.map(([mjd, , ut1]) => [mjd, Math.round((ut1 - taiMinusUtc(mjd)) * 1000)]));
   const knots = [];
-  for (let mjd = gridFrom; mjd < to; mjd += STEP) knots.push(mjd);
+  for (let mjd = from; mjd < to; mjd += STEP) knots.push(mjd);
   knots.push(to);
-  const head = ms.get(from);
   const values = knots.map((mjd) => ms.get(mjd));
   const d1 = values.slice(1).map((value, index) => value - values[index]);
   const d2 = d1.slice(1).map((value, index) => value - d1[index]);
@@ -224,18 +182,12 @@ export function build({ leapText, finals, c04 }) {
   }
   // Measure the table against every daily row, as the engine reads it.
   const tableAt = (mjd) => {
-    if (mjd < gridFrom) return head + ((mjd - from) / (gridFrom - from)) * (values[0] - head);
-    const k = Math.min(knots.length - 2, Math.floor((mjd - gridFrom) / STEP));
+    const k = Math.min(knots.length - 2, Math.floor((mjd - from) / STEP));
     return values[k] + ((mjd - knots[k]) / (knots[k + 1] - knots[k])) * (values[k + 1] - values[k]);
   };
-  const worst = { c04: 0, finals: 0 };
-  for (const [mjd, flag, ut1] of rows) {
-    const difference = Math.abs(tableAt(mjd) / 1000 + taiMinusUtc(mjd) - ut1);
-    const kind = flag === "C" ? "c04" : "finals";
-    worst[kind] = Math.max(worst[kind], difference);
-  }
-  const bound = Math.max(worst.c04, worst.finals);
-  const firstYear = new Date((finalsFrom - 40587) * 86_400_000).getUTCFullYear();
+  let worst = 0;
+  for (const [mjd, , ut1] of finals) worst = Math.max(worst, Math.abs(tableAt(mjd) / 1000 + taiMinusUtc(mjd) - ut1));
+  const firstYear = new Date((from - 40587) * 86_400_000).getUTCFullYear();
   const observedErrors = [];
   for (const [mjd, flag, , error] of finals) {
     if (flag !== "I") continue;
@@ -244,7 +196,7 @@ export function build({ leapText, finals, c04 }) {
   }
   const predictedErrors = [];
   for (let mjd = observedTo + 1; ; mjd = Math.min(mjd + 10, to)) {
-    const row = finals[mjd - finalsFrom];
+    const row = finals[mjd - from];
     predictedErrors.push(Math.round(row[3] * 1e6));
     if (mjd === to) break;
   }
@@ -252,23 +204,20 @@ export function build({ leapText, finals, c04 }) {
     version: FINALS.date,
     source: FINALS.source,
     sha256: FINALS.sha256,
-    earlySource: C04.source,
-    earlySha256: C04.sha256,
     from,
-    finalsFrom,
     observedTo,
     to,
     step: STEP,
-    head,
     first: values[0],
     slope: d1[0],
     radix,
     packed,
-    bound: Math.ceil(bound * 1e5) / 1e5,
-    earlyError: Math.max(...c04.map((row) => Math.round(row[3] * 1e6))),
+    bound: Math.ceil(worst * 1e5) / 1e5,
     firstYear,
     observedErrors,
-    predictedErrors
+    predictedErrors,
+    /** TAI - UTC on the first day, s. */
+    taiMinusUtc: taiMinusUtc(from)
   };
   const list = {
     source: LEAP_SECONDS.source,
@@ -282,24 +231,21 @@ export function build({ leapText, finals, c04 }) {
       list.changes,
       list.expires,
       table.from,
-      table.finalsFrom,
       table.observedTo,
       table.to,
       table.step,
-      table.head,
       table.first,
       table.slope,
       table.radix,
       table.packed
     ])
   ).slice(0, 16);
-  return { list, table, digest, stats: { rows: rows.length, c04: c04.length, finals: finals.length, knots: knots.length + 1, worst, limit } };
+  return { list, table, digest, knots, values, stats: { rows: finals.length, knots: knots.length, worst, limit } };
 }
 
 export function render({ list, table, digest }) {
   const q = JSON.stringify;
-  return `// Generated by scripts/build-time-scales.mjs from ${list.source} (sha256 ${list.sha256}),
-// ${table.earlySource} (sha256 ${table.earlySha256}) for 1972
+  return `// Generated by scripts/build-time-scales.mjs from ${list.source} (sha256 ${list.sha256})
 // and ${table.source} (sha256 ${table.sha256}). Do not edit.
 
 /** The IERS leap-second list: MJD of each change and TAI − UTC from it. */
@@ -314,34 +260,25 @@ export const LEAP_SECOND_LIST = /*#__PURE__*/ Object.freeze({
 });
 
 /**
- * UT1 − TAI in ms: from IERS EOP 20 C04 from MJD ${table.from} and from IERS
- * finals2000A.all from ${table.finalsFrom} to ${table.to} (observed to ${table.observedTo}). A knot on
- * the first day (\`head\`), then every ${table.step} days on the grid of the
- * finals2000A rows from the next day, packed as second differences, and one
- * on the last day.
+ * UT1 − TAI in ms from IERS finals2000A.all, MJD ${table.from} to ${table.to} (observed to
+ * ${table.observedTo}): a knot on the first day and every ${table.step} days after it, packed as
+ * second differences, and one on the last day.
  */
 export const UT1_DATA = /*#__PURE__*/ Object.freeze({
   version: ${q(table.version)},
   source: ${q(table.source)},
   sha256: ${q(table.sha256)},
-  /** 1972's source. */
-  earlySource: ${q(table.earlySource)},
-  earlySha256: ${q(table.earlySha256)},
   digest: ${q(digest)},
   from: ${table.from},
-  finalsFrom: ${table.finalsFrom},
   observedTo: ${table.observedTo},
   to: ${table.to},
   step: ${table.step},
-  head: ${table.head},
   first: ${table.first},
   slope: ${table.slope},
   radix: ${table.radix},
   packed: ${q(table.packed)},
   /** Largest difference, s, between the table and any daily IERS value it was built from. */
   bound: ${table.bound},
-  /** C04's largest formal error in 1972, µs. */
-  earlyError: ${table.earlyError},
   firstYear: ${table.firstYear},
   /** Largest observed formal error of each year of finals2000A from firstYear, µs. */
   observedErrors: ${q(table.observedErrors)},
@@ -354,14 +291,16 @@ export const UT1_DATA = /*#__PURE__*/ Object.freeze({
 // program that does not use it (scripts/pure-tables.mjs).
 /** UT1_DATA's first day, 0h UTC, ms. */
 export const UT1_FROM_MS = ${msOfMjd(table.from)};
-/** UT1_DATA's first finals2000A day, 0h UTC, ms. */
-export const UT1_FINALS_FROM_MS = ${msOfMjd(table.finalsFrom)};
+/**
+ * The UT1 of UT1_DATA's first day at 0h UTC, ms, as src/time-scale.ts reckons
+ * it from that UTC: UT1_FROM_MS + (UT1 − TAI + TAI − UTC) · 1000. The table
+ * gives UT1 from here on; the 1972 bridge every UT1 before it.
+ */
+export const UT1_FINALS_FIRST_UT1_MS = ${msOfMjd(table.from) + (table.first / 1000 + table.taiMinusUtc) * 1000};
 /** UT1_DATA's last observed day, 0h UTC, ms. */
 export const UT1_OBSERVED_TO_MS = ${msOfMjd(table.observedTo)};
 /** UT1_DATA's last day, 0h UTC, ms. */
 export const UT1_TO_MS = ${msOfMjd(table.to)};
-/** Knots of UT1_DATA's ${table.step}-day grid before its first finals2000A day: the grid runs from its second day. */
-export const UT1_GRID_BEFORE = ${Math.floor((table.finalsFrom - table.from - 1) / table.step)};
 /** LEAP_SECOND_LIST's expiry, 0h UTC, ms. */
 export const LEAP_SECONDS_EXPIRE_MS = ${Date.parse(`${list.expires}T00:00:00Z`)};
 `;
@@ -374,9 +313,7 @@ export function readSources(root) {
   if (sha256(leapText) !== LEAP_SECONDS.sha256) throw new Error(`time-scales: ${LEAP_SECONDS.file} has another SHA-256 than ${LEAP_SECONDS.sha256}`);
   const finalsText = gunzipSync(readFileSync(at(FINALS.file))).toString("utf8");
   if (sha256(finalsText) !== FINALS.rowsSha256) throw new Error(`time-scales: ${FINALS.file} holds other rows than ${FINALS.rowsSha256}`);
-  const c04Text = readFileSync(at(C04.file), "latin1");
-  if (sha256(Buffer.from(c04Text, "latin1")) !== C04.rowsSha256) throw new Error(`time-scales: ${C04.file} has another SHA-256 than ${C04.rowsSha256}`);
-  return { leapText, finalsText, c04Text };
+  return { leapText, finalsText };
 }
 
 function wholeFile(variable, expected) {
@@ -392,16 +329,13 @@ async function main() {
   const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
   const check = process.argv.includes("--check");
   const sources = readSources(root);
-  // With the whole files, the committed rows must be what they give.
+  // With the whole file, the committed rows must be what it gives.
   const finalsFile = wholeFile("IERS_FINALS", FINALS.sha256);
-  const c04File = wholeFile("IERS_C04", C04.sha256);
   const rewritten = [];
   if (finalsFile !== null && finalsRowsText(parseFinals(finalsFile)) !== sources.finalsText) rewritten.push(FINALS.file);
-  if (c04File !== null && c04RowsText(c04File) !== sources.c04Text) rewritten.push(C04.file);
   const built = build({
     leapText: sources.leapText,
-    finals: parseFinalsRows(finalsFile === null ? sources.finalsText : finalsRowsText(parseFinals(finalsFile))),
-    c04: parseC04(c04File === null ? sources.c04Text : c04RowsText(c04File))
+    finals: parseFinalsRows(finalsFile === null ? sources.finalsText : finalsRowsText(parseFinals(finalsFile)))
   });
   const dataPath = resolve(root, "src/time-scale-data.ts");
   const text = render(built);
@@ -414,18 +348,16 @@ async function main() {
       console.error(`time-scales: ${[...(committed !== text ? ["src/time-scale-data.ts"] : []), ...rewritten].join(", ")} differ from their sources; run node scripts/build-time-scales.mjs`);
       process.exit(1);
     }
-    const whole = [finalsFile && "finals2000A.all", c04File && "eopc04.1962-now"].filter(Boolean);
-    console.log(`time-scales: src/time-scale-data.ts matches ${SOURCES}/${whole.length ? `, and its rows match ${whole.join(" and ")}` : ""}`);
+    console.log(`time-scales: src/time-scale-data.ts matches ${SOURCES}/${finalsFile ? ", and its rows match finals2000A.all" : ""}`);
     return;
   }
   // gzip without a timestamp or name, so the bytes depend on the content alone.
   if (rewritten.includes(FINALS.file)) writeFileSync(resolve(root, SOURCES, FINALS.file), gzipSync(Buffer.from(finalsRowsText(parseFinals(finalsFile))), { level: 9 }));
-  if (rewritten.includes(C04.file)) writeFileSync(resolve(root, SOURCES, C04.file), Buffer.from(c04RowsText(c04File), "latin1"));
   writeFileSync(dataPath, text);
   const { stats } = built;
   console.log(
-    `time-scales: ${stats.c04} C04 and ${stats.finals} finals2000A days in ${stats.knots} knots (second differences within ±${stats.limit} ms), ` +
-      `largest difference ${(stats.worst.c04 * 1000).toFixed(3)} ms from C04 and ${(stats.worst.finals * 1000).toFixed(3)} ms from finals2000A` +
+    `time-scales: ${stats.rows} finals2000A days in ${stats.knots} knots (second differences within ±${stats.limit} ms), ` +
+      `largest difference ${(stats.worst * 1000).toFixed(3)} ms from finals2000A` +
       `${rewritten.length ? `; rewrote ${rewritten.join(", ")}` : ""} -> src/time-scale-data.ts`
   );
 }

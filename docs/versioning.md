@@ -158,6 +158,13 @@ A continuous-UTC set is accepted from engine 2.0.0-rc.3
 (`CONTINUOUS_UTC_RELEASE`). Earlier readers refuse a continuous-UTC envelope
 as `unsupported_feature` because it requires `time-basis-continuous-utc`.
 
+The two sets of the 1972 bridge (basis `leap-utc-model-ut1`, appended at
+indices 9 and 10 of `NATAL_RECEIPT_CONVENTION_SETS` in 3.1.0-rc.1) are
+accepted from engine 3.1.0-rc.1 (`LEAP_UTC_MODEL_UT1_RELEASE`) and require
+`time-basis-leap-utc-model-ut1`. The carried 3.0.0 archive refuses their
+envelopes as `unsupported_feature`, with the feature and with it taken out
+(`src/receipt-leap-utc-model-ut1.test.ts`, which runs that archive).
+
 A schema id is a permanent, opaque name. `NATAL_ENVELOPE_SCHEMA`,
 `NATAL_RECEIPT_SCHEMA` and `NATAL_DIAGNOSTIC_SCHEMA` keep the `draft-v1` they
 have carried since 0.1.1-rc.3, byte for byte, because stored records carry

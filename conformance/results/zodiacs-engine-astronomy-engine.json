@@ -11,11 +11,11 @@
     "name": "zodiacs-engine-astronomy-engine",
     "version": "0.3.0",
     "engine": "@zodiacs/engine on astronomy-engine",
-    "engineVersion": "3.0.0",
+    "engineVersion": "3.1.0-rc.1",
     "configuration": {
       "ephemeris": "astronomy-engine 2.1.19",
       "deltaTModel": "zodiacs-deltat/1",
-      "timeBasis": "from 1972 to 2027-10-02, TT from the leap seconds and UT1 from IERS UT1 − UTC; the ΔT model otherwise",
+      "timeBasis": "from 1972 to 2027-10-02, TT from the leap seconds, with UT1 from the ΔT model in 1972 and from IERS UT1 − UTC from 1973-01-02; the ΔT model otherwise",
       "timeZones": "before 1970 the shipped tzdb 2026f history (main+backzone), loaded with prepareLocalTime; from 1970 the host's Intl time zone data (Node 22.22.2, ICU 78.2, tz 2025c)",
       "positions": "natalChart with timeScale \"tt\", outside withEphemeris: the requested instant is read as TT",
       "angles": "natalChart with timeScale \"ut1\": the requested instant is read as UT1"
@@ -4570,8 +4570,8 @@
       "id": "L2-ASC-0023",
       "verdict": "pass",
       "residual": {
-        "asc": 0.00206769181,
-        "mc": 0.00246725158
+        "asc": 0.00206769877,
+        "mc": 0.00246725976
       }
     },
     {
@@ -6370,42 +6370,42 @@
         "tt_minus_utc_s": 0
       },
       "meta": {
-        "basis": "iers",
+        "basis": "leap-utc-model-ut1",
         "leapSeconds": {
           "taiMinusUtc": 10,
           "listed": true
         },
-        "deltaTModel": "iers-utc/1"
+        "deltaTModel": "zodiacs-deltat/1"
       }
     },
     {
       "id": "L3-TTU-0002",
       "verdict": "pass",
       "residual": {
-        "tt_minus_utc_s": 4.20464374e-9
+        "tt_minus_utc_s": 0
       },
       "meta": {
-        "basis": "iers",
+        "basis": "leap-utc-model-ut1",
         "leapSeconds": {
           "taiMinusUtc": 10,
           "listed": true
         },
-        "deltaTModel": "iers-utc/1"
+        "deltaTModel": "zodiacs-deltat/1"
       }
     },
     {
       "id": "L3-TTU-0003",
       "verdict": "pass",
       "residual": {
-        "tt_minus_utc_s": 7.10542736e-15
+        "tt_minus_utc_s": 0
       },
       "meta": {
-        "basis": "iers",
+        "basis": "leap-utc-model-ut1",
         "leapSeconds": {
           "taiMinusUtc": 11,
           "listed": true
         },
-        "deltaTModel": "iers-utc/1"
+        "deltaTModel": "zodiacs-deltat/1"
       }
     },
     {

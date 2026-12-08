@@ -1,0 +1,53 @@
+{
+  "what": "This build's 1972 bridge against IERS EOP 20 C04 and against 3.0.0, which interpolated C04 in 1972: coarsely rounded aggregates over every day at 0h UTC, with no row, per-day value, date, sign or full-precision extremum",
+  "source": {
+    "sha256": "e85f6211d216b8dc1988fddef6da9c079c522e1e4830fda3ac9a4639fe317d55",
+    "bytes": 81102,
+    "file": "the 367-row extract 3.0.0 carried (scripts/time-scale-sources/eopc04-1972.txt)"
+  },
+  "build": {
+    "engine": "@zodiacs/engine@3.1.0-rc.1",
+    "node": "24.13.0"
+  },
+  "reference": {
+    "archive": "@zodiacs/engine@3.0.0",
+    "sha256": "0addb2f4d39ea4d8e87f54ad82a033a16a94859c78845f055d2208e04259a9a3"
+  },
+  "span": {
+    "from": "1972-01-01",
+    "to": "1973-01-01",
+    "days": 367,
+    "bases": [
+      "leap-utc-model-ut1"
+    ]
+  },
+  "place": {
+    "latitude": 51.48,
+    "longitude": 0,
+    "houseSystem": "placidus",
+    "note": "synthetic: the Moon and the angles of a chart at 0h UTC on each day"
+  },
+  "ut1MinusUtcAgainstC04": {
+    "maxAbsSeconds": 0.0388,
+    "rmsSeconds": 0.0177,
+    "meanSeconds": 0.0085,
+    "daysWithinBand": 319,
+    "daysWithinTwiceBand": 367,
+    "band": 0.03
+  },
+  "ttAgainstLeapSeconds": {
+    "maxAbsSeconds": 0
+  },
+  "ttAgainst3_0_0": {
+    "maxAbsSeconds": 1.6e-7
+  },
+  "moonAgainst3_0_0": {
+    "maxAbsArcsec": 2.2e-7
+  },
+  "mcAgainst3_0_0": {
+    "maxAbsArcsec": 0.557
+  },
+  "ascAgainst3_0_0": {
+    "maxAbsArcsec": 1.216
+  }
+}

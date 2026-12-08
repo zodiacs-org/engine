@@ -21,6 +21,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { natalChart } from "./api.js";
 import { natalConventionIds } from "./conventions.js";
 import { useDe440 } from "./de440-pack.js";
+import { DELTA_T_TABLE } from "./deltat.js";
 import { setDefaultEphemeris } from "./ephemeris.js";
 import {
   NATAL_RECEIPT_CONVENTION_SETS,
@@ -90,7 +91,10 @@ describe.each(Object.keys(FIXTURES) as (keyof typeof FIXTURES)[])("a %s record a
     expect(replay.angles).toEqual(stored.angles);
     expect(replay.houses?.cusps).toEqual(stored.houses?.cusps);
     expect(replay.aspects.length).toBe(stored.aspects.length);
-    expect(replay.deltaT).toEqual(stored.deltaT);
+    // The same ΔT to the bit; from 3.1.0-rc.1 the model's table has another digest (three knots of 1962 to 1968
+    // moved by 0.01 s), and the replay names the table that gave it.
+    expect({ ...replay.deltaT, tableDigest: stored.deltaT!.tableDigest }).toEqual(stored.deltaT);
+    expect([stored.deltaT!.tableDigest, replay.deltaT.tableDigest]).toEqual(["6371988c510a1c6c", DELTA_T_TABLE.digest]);
     expect(replay.flags).toEqual(envelope.receipt.resultFlags);
     // Its time scale says what the old engine did: the instant read as UT1, now on the continuous-UTC basis.
     expect(replay.timeScale).toMatchObject({ input: "ut1", basis: "continuous-utc" });
