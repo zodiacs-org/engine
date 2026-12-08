@@ -125,6 +125,7 @@ runs, so CI starts the check with node directly.
 | 2.1.0-rc.1 | `3f6eb0e0148634630a497950ef2e5eca7faf3e44b0398044fa690a6d2aeef894` | 2,790,624 | 101 | `05db3f3c5ca72aa5039040335ae5d8b7c4f60754` | "Carry the packed 2.1.0-rc.1 tarball" | Candidate, merged (pull request 152); never tagged or published. 2.1.0 is its code with the version changed |
 | 2.1.0 | `272bf36f705d033a19a5ad87e0e17113d6e53f96a02331cddefe7b41597b4afc` | 2,790,732 | 101 | `92825deeeb5c74c5f56b37d5d612c3439347087e` | "Carry the packed 2.1.0 tarball" | Release, merged (pull request 153); on npm as `latest` since 2026-11-23 (Release run 45205449248, Sigstore log index `4053381011`); npm's tarball is these bytes (SHA-256 and SHA-1 checked 2026-11-23, `docs/evidence/2.1.0-published-20261123/`); tagged `v2.1.0` (DOI `10.5281/zenodo.24470679`) |
 | 3.0.0 | `0addb2f4d39ea4d8e87f54ad82a033a16a94859c78845f055d2208e04259a9a3` | 2,891,330 | 107 | `2e4310ff42d4bc85cb5e33a5a4d9f3295fd36322` | "Carry the packed 3.0.0 tarball" | Candidate for 3.0.0, awaiting the owner's review; not tagged or published |
+| 3.1.0-rc.1 | `39764df0471fa78001731ac2376aad9d9e7bc60c65851f65b15708a47a01b475` | 2,898,586 | 107 | `7f87a65efe931d0a9630a23c42e50d00c6011eaf` | "Carry the packed 3.1.0-rc.1 tarball" | Draft candidate for 3.1.0 (pull request 162); not tagged or published |
 
 1.1.0-rc.9, 1.1.0-rc.10, 1.1.0-rc.11, 1.1.0-rc.12 and 1.1.0-rc.13 are five cuts of one draft, pull request 101.
 1.1.0-rc.9 was carried on 2026-11-14 and reviewed in draft; the owner then
@@ -249,6 +250,28 @@ it was carried before the gate workflows ran on the source commit, since
 `scripts/root-unchanged.test.mjs` can pass only once the archive of the
 version in `package.json` is carried. It is not to be published on npm
 until the owner approves it.
+
+3.1.0-rc.1 is the first candidate for 3.1.0, cut as a draft on main at
+`6e1cff55` (3.0.0 with pull request 161 merged), on pull request 162. It
+removes the IERS EOP 20 C04 series from the package and the repository:
+from 1972-01-01 to 1973-01-01 TT comes from the leap seconds and UT1 from
+the ΔT model, the UT1 table begins on 1973-01-02 with IERS `finals2000A.all`
+alone, and the ΔT model's knots to 1973 are USNO's (CHANGELOG.md). Its
+source commit is `7f87a65efe931d0a9630a23c42e50d00c6011eaf`. 3.0.0's
+archive, receipt, entry and row stay, unchanged. Its archive is 2,898,586
+bytes, 4,933,649 unpacked in 107 files, of which 1,444,097 are beside the
+DE440 pack and the minor-body tables, under the cap of 1,463,000, which is
+not raised; twelve entry budgets are raised to their measurements
+(CHANGELOG.md). It was packed once, by the Pack job of CI run 47978855415
+on the source commit (Linux x64, Node 22.23.5); a pack of a clean copy of
+the source tree on macOS with Node 24.13.0 gave the same bytes. It was
+carried on 2026-12-08, after every other job of that run had passed: the
+engine jobs on Node 20, 22 and 24 failed only
+`scripts/root-unchanged.test.mjs`, which can pass only once the archive of
+the version in `package.json` is carried, and `src/techniques/site-parity.test.ts`
+passed on Linux x64 on all three. It is not to be tagged or published on
+npm until the owner approves it. The record is in
+`docs/evidence/3.1.0-rc.1-20261207/`.
 
 2.0.0-rc.6 is the sixth candidate for 2.0.0, cut on main at `ed8be41`
 (2.0.0-rc.5, pull request 140) with pull request 128 (`f8a7e7e`, the Tehran

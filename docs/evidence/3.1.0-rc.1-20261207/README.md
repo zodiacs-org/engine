@@ -130,8 +130,10 @@ differs from them on 24 cases of R-SC, 18 of R-LC and 3 of V-W, with 3.0.0 as
 with this build and on Node 22.22.2 as on 24.13.0 (the known differences of
 Apple silicon; CI runs on Linux x64). Three changed cases fall among those:
 R-SC 14 and 56 and R-LC 48. They take this machine's new output, the only one
-known, and are unconfirmed until the test runs on Linux x64; if they differ
-there, run the same two commands on Linux x64 and the merge again.
+known when it was committed. Linux x64 confirmed them: in CI run 47978855415
+on the source commit `7f87a65e`, `src/techniques/site-parity.test.ts` passed
+all six of its tests on Node 20, 22 and 24, R-SC 14 and 56 and R-LC 48 among
+the cases they check.
 
 ## `results/`
 
@@ -142,3 +144,10 @@ there, run the same two commands on Linux x64 and the merge again.
   `docs/evidence/3.0.0-20261127/measure-archive.mjs` reads it, before the
   candidate's archive is packed and carried. It is a dry run: the carried
   archive is measured again when it is packed.
+
+The carried archive, `artifacts/zodiacs-engine-3.1.0-rc.1.tgz`, is the dry
+run's bytes: SHA-256
+`39764df0471fa78001731ac2376aad9d9e7bc60c65851f65b15708a47a01b475`, 2,898,586
+bytes, 107 files, as `dry-run-archive.json` records. The Pack job of CI run
+47978855415 (Linux x64, Node 22.23.5) packed the source commit `7f87a65e` to
+the same SHA-256, bit for bit, and that is the file carried.

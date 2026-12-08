@@ -30,7 +30,8 @@
 // it, and checks them against each other: the manifest's strict schema, the
 // tarball's size and SHA-256, a strict unpack, exactly the members the
 // manifest lists with their sizes and digests, the package.json inside, the
-// data inventory, and no forbidden data.
+// data inventory, no forbidden data, and the manifest's c04 against the
+// tarball and C04_FREE_ARCHIVES, either way.
 //
 // What the package holds:
 // - the archive's dist/ files that the 14 kept entry points load (KEPT_EXPORTS),
@@ -216,6 +217,39 @@ export const REVIEWS = Object.freeze({
           "// src/vedic/ayanamsa.ts", "201.29835228", "18.43250842", "131.17129191", "266.416816625", "HIP 65474"
         ]]
       ].map((row) => Object.freeze(row)))
+    }),
+    bfe6d961282263959227e6818d3172455d7e1ddd8b9d42e3bcd94adaf55fba19: Object.freeze({
+      version: "3.1.0-rc.1",
+      head: "@zodiacs/engine notice\n========================\n\n",
+      sections: Object.freeze([
+        ["Astronomy Engine", "keep"],
+        ["IAU 2000B nutation", "keep"],
+        ["Calculation entry", "keep"],
+        ["DE440 entry", "drop", ["// src/de440.ts", "// src/de440/reduce.ts", "// src/de440/frames.ts", "Fukushima-Williams"]],
+        // As in 3.0.0, with the compiler that made the pack in place of the pack's file name: the kept LICENSING.md section
+        // Owner confirmations names the file, de440-1790-2210.v2.zeph, and holds none of the pack. The pack's size,
+        // 2,489,664 bytes, is no probe either: the kept ephemeris declarations state it.
+        ["DE440 pack", "drop", [
+          "695700", "695,700", "pack compiler 2.0.0", "51428874d9a47213abc0ff42cbcec65f338624eaa2d8831f0e6ddc3654bf1fa7",
+          "a4ce9bf9b3282becc9f4b2ac3cebe03a2ae7599981aabd7265fd8482fff7c4b5", "// src/de440/pack-data.ts", "Wk9ERVBI", "ZODEPH0"
+        ]],
+        ["Minor-body tables", "drop", [
+          "// src/minor-bodies/pack-data.ts", "// src/minor-bodies/table.ts", "data retrieved 2026-Nov-26",
+          "1e9f43785f36c5b67237472ecc90525918897944418b00ad47c0256d9fe4df22"
+        ]],
+        ["Essential dignities", "keep"],
+        ["Rise, set and transit", "keep"],
+        // Its S15 credit, rounding note, and the annual table's sources: USNO's historic_deltat.data to 1973.0, then
+        // finals2000A.all with the leap-second list.
+        ["\u0394T (TT \u2212 UT1)", "keep"],
+        ["GeoNames", "keep"],
+        // The leap-second list, and UT1 from finals2000A.all from 1973-01-02; for 1972, the Delta T model.
+        ["Time zone, leap-second and UT1 data", "keep"],
+        ["Gregorian adoption dates", "keep"],
+        ["Star positions and motions", "drop", [
+          "// src/vedic/ayanamsa.ts", "201.29835228", "18.43250842", "131.17129191", "266.416816625", "HIP 65474"
+        ]]
+      ].map((row) => Object.freeze(row)))
     })
   }),
   "LICENSING.md": Object.freeze({
@@ -251,9 +285,51 @@ export const REVIEWS = Object.freeze({
         ["Sky values", "keep"],
         ["The conformance suite", "keep"]
       ].map((row) => Object.freeze(row)))
+    }),
+    "98033c54c8c13673b1d27c75b72e993fa5ee87f568b2f48becf4003a29e1de28": Object.freeze({
+      version: "3.1.0-rc.1",
+      head: "",
+      sections: Object.freeze([
+        // This section, Owner confirmations and IERS data name C04: they record that 3.0.0 carried C04 rows and that
+        // 3.1.0-rc.1 removed them, and hold none of its values (C04_FREE_ARCHIVES exempts the names in the generated
+        // LICENSING.md alone, by its digest).
+        ["Licensing gate", "keep"],
+        ["Provenance chain", "keep"],
+        // The owner's confirmations: the ported code's licence, which this package keeps; the DE440 pack and the
+        // minor-body tables, named, not held; and the removal of C04.
+        ["Owner confirmations, 7 December 2026", "keep"],
+        ["Swiss Ephemeris exclusion", "keep"],
+        // As in 3.0.0, with the compiler that made the pack in place of the pack's file name, which Owner confirmations
+        // names.
+        ["DE440 pack", "drop", [
+          "695,700", "pack compiler 2.0.0", "51428874d9a47213abc0ff42cbcec65f338624eaa2d8831f0e6ddc3654bf1fa7",
+          "a4ce9bf9b3282becc9f4b2ac3cebe03a2ae7599981aabd7265fd8482fff7c4b5",
+          "ae85f851646e7c4f0a762db852907bc090a2ab50c815eb2a6cd8639e96b7e047"
+        ]],
+        ["Minor-body tables", "drop", [
+          "ec653cf9eaa608323bbcf900d46c4b325ec4587a2d8d21fde74979c88198aa24",
+          "4c56afea785549ff4888cb931c305567bebd5ca33192559995eb4af44b0d0678",
+          "53c268cd22067062280970cc50f25b54f1eea600ed541fec330f833994eb1f74",
+          "8990b8117306bf1b6a0e8ea84a8028533846cb76723a07926bed0f8ec93aaf84",
+          "1bcc7376be2155c157561d74f0f0355f54676ab6fbf38818349c54ecb5a7021f"
+        ]],
+        ["\u0394T data", "keep"],
+        ["Nutation (IAU 2000B)", "keep"],
+        ["GeoNames and timezone data", "keep"],
+        ["Leap-second and UT1 data", "keep"],
+        ["IERS data", "keep"],
+        ["Gregorian adoption dates", "keep"],
+        // Mixed (the timing entry's values and the star values), so kept whole.
+        ["Timing and Vedic values", "keep"],
+        ["Calculation entry values", "keep"],
+        ["Techniques tables", "keep"],
+        ["Sky values", "keep"],
+        ["The conformance suite", "keep"]
+      ].map((row) => Object.freeze(row)))
     })
   }),
   LICENSE: Object.freeze({
+    // The same bytes in 3.1.0-rc.1.
     "9a8ab25f278db9d59a00ee82d1a82d63ee4891a9c417c53b4e2b9942aaab10df": Object.freeze({ version: "3.0.0" })
   })
 });
@@ -262,34 +338,59 @@ export const REVIEWS = Object.freeze({
  * Markers of values derived from IERS EOP 20 C04 (ZOD-451), searched in every
  * output file, with C04_PATTERNS for the series named in any of them. Their absence is necessary and not sufficient: a rounded number can
  * come from C04 or from another series, so "absent-verified" also needs the
- * archive's entry in C04_FREE_ARCHIVES.
+ * archive's entry in C04_FREE_ARCHIVES. A marker's `kind` is "value" for what
+ * stands for C04's values (a table's digest, the series' file's SHA-256, the
+ * packed grid's start) and "name" for what only names the series; only a name
+ * can be exempt (C04_FREE_ARCHIVES, `prose`).
  */
 export const C04_MARKERS = Object.freeze([
-  Object.freeze({ marker: "064d98b4a531053a", what: "the digest of the UT1 table, whose 1972 values come from EOP 20 C04" }),
-  Object.freeze({ marker: "6371988c510a1c6c", what: "the digest of the \u0394T table, whose values from 1941 draw on EOP 20 C04" }),
-  Object.freeze({ marker: "e16cfbba34574b8bad3cf81e2e56a84c2b4bbfd3c822cf9ebdd860bf97d711dc", what: "the SHA-256 of eopc04.1962-now" }),
-  Object.freeze({ marker: "EOP 20 C04", what: "the C04 series named as a source" }),
-  Object.freeze({ marker: "DJ9UAUID[CT7iAMAB", what: "the start of the packed UT1 grid, whose 1972 rows come from C04" })
+  Object.freeze({ marker: "064d98b4a531053a", what: "the digest of the UT1 table, whose 1972 values come from EOP 20 C04", kind: "value" }),
+  Object.freeze({ marker: "6371988c510a1c6c", what: "the digest of the \u0394T table, whose values from 1941 draw on EOP 20 C04", kind: "value" }),
+  Object.freeze({ marker: "e16cfbba34574b8bad3cf81e2e56a84c2b4bbfd3c822cf9ebdd860bf97d711dc", what: "the SHA-256 of eopc04.1962-now", kind: "value" }),
+  Object.freeze({ marker: "EOP 20 C04", what: "the C04 series named as a source", kind: "name" }),
+  Object.freeze({ marker: "DJ9UAUID[CT7iAMAB", what: "the start of the packed UT1 grid, whose 1972 rows come from C04", kind: "value" })
 ]);
 /**
  * The C04 series named in any delivered file, code, declaration or notice:
  * "IERS 20 C04", "IERS EOP 20 C04", "IERS EOP 14C04" and the like, and C04 as
- * a word. Every distinct match is reported with its file. In 3.0.0 these
- * find dist/chunk-LTALVVC6.js, dist/deltat.d.ts (its knots from "IERS 20
- * C04"), NOTICE and LICENSING.md, and nothing else.
+ * a word; and the series' files, in any case: eopc04.1962-now,
+ * eopc04-1972.txt and any token that begins with eopc04 after no letter or
+ * digit (a full stop ends it unless a letter, digit, _ or - follows). Every
+ * distinct match is reported with its file. In 3.0.0 these find
+ * dist/chunk-LTALVVC6.js, dist/deltat.d.ts (its knots from "IERS 20 C04"),
+ * NOTICE and LICENSING.md, and nothing else; in 3.1.0-rc.1, the generated
+ * LICENSING.md alone. Every match is a name.
  */
 export const C04_PATTERNS = Object.freeze([
   Object.freeze({ pattern: /IERS\s+(?:EOP\s+)?(?:14|20)?\s*C04\b/gu, what: "the IERS C04 series named as a source" }),
-  Object.freeze({ pattern: /\bC04\b/gu, what: "the C04 series named" })
+  Object.freeze({ pattern: /\bC04\b/gu, what: "the C04 series named" }),
+  Object.freeze({ pattern: /(?<![A-Za-z0-9])eopc04(?:[\w-]|\.(?=[\w-]))*/giu, what: "a file of the C04 series named" })
 ]);
+/** The one member whose names of C04 an entry of C04_FREE_ARCHIVES may exempt: a prose record, never code, a declaration or NOTICE. */
+export const C04_PROSE_PATHS = Object.freeze(["package/LICENSING.md"]);
 /**
  * Archives established free of C04-derived values, by SHA-256: the archive's
- * version and the evidence that established it. Empty in this script: no
- * carried archive is, and the first that can be is the candidate that
- * carries ZOD-451, after its tables are regenerated from USNO and IERS
- * finals data independently and checked.
+ * version and the evidence that established it, and `prose`, the names of the
+ * series that a member of C04_PROSE_PATHS may hold because it records the
+ * removal: for each, the SHA-256 of the exact generated bytes that were
+ * reviewed and the distinct names c04Status finds in them. A name is exempt
+ * only in those bytes, and only when the names found are exactly those
+ * listed; a marker of C04's values never is. No archive through 3.0.0 is
+ * listed: they carry C04 rows.
  */
-export const C04_FREE_ARCHIVES = Object.freeze({});
+export const C04_FREE_ARCHIVES = Object.freeze({
+  "39764df0471fa78001731ac2376aad9d9e7bc60c65851f65b15708a47a01b475": Object.freeze({
+    version: "3.1.0-rc.1",
+    evidence: "docs/evidence/3.1.0-rc.1-20261207/: the \u0394T knots of 1941.0 to 1973.0 from USNO's historic_deltat.data, the UT1 table from IERS finals2000A.all (Bulletin A) alone from 1973-01-02, UT1 for 1972 from the \u0394T model, and the band's constants derived again without C04; LICENSING.md, Owner confirmations, 7 December 2026",
+    prose: Object.freeze({
+      "package/LICENSING.md": Object.freeze({
+        sha256: "c7e058629a224a852dce1e04e5eec4d75f9b1a4854be05a7a1f5e9ee7acfcfc7",
+        names: Object.freeze(["C04", "EOP 20 C04", "IERS EOP 20 C04", "IERS EOP C04", "eopc04", "eopc04-1972.txt", "eopc04.1962-now"]),
+        why: "the kept sections Licensing gate, Owner confirmations, 7 December 2026 and IERS data record that 3.0.0 carried C04 rows, that 3.1.0-rc.1 removed them and the extract's file, and what the series' providers state, with the file and readme it came from; they name it and hold none of its values"
+      })
+    })
+  })
+});
 
 /**
  * A dataset of the inventory, frozen, with its files under package/ and its
@@ -320,7 +421,8 @@ const markersOf = (item, path) => {
  * tag a manifest of it may name (the tag is checked against git only by
  * --tag, so --verify accepts no other), and `expectedTagCommit`, the commit
  * that tag peels to, which --tag requires, so a tag moved to another commit
- * (with other build inputs) is refused; and
+ * (with other build inputs) is refused (both null for an archive no tag
+ * carries: then a manifest names no tag, and --tag is refused); and
  * `expectedTarballSha256` and `expectedTarballBytes`, the SHA-256 and size of
  * the package this script builds
  * from it, so that the reviewed build, generated files included, is the only
@@ -330,7 +432,7 @@ const markersOf = (item, path) => {
  * value they do not name, so another build needs a new audit. The scopes and
  * licences summarize the upstream NOTICE and LICENSING.md of that archive.
  */
-export const REVIEWED_ARCHIVES = Object.freeze({
+const REVIEWED_THROUGH_3_0_0 = Object.freeze({
   "0addb2f4d39ea4d8e87f54ad82a033a16a94859c78845f055d2208e04259a9a3": Object.freeze({
     version: "3.0.0",
     expectedCommit: "2e4310ff42d4bc85cb5e33a5a4d9f3295fd36322",
@@ -601,6 +703,100 @@ export const REVIEWED_ARCHIVES = Object.freeze({
         "a convention and a published constant, not data (upstream LICENSING.md, DE440 pack)",
         ["dist/calc.js", "dist/chunk-VPDIH5FF.js", "dist/minor-bodies.js"], "695700")
     ])
+  })
+});
+
+/**
+ * The files of 3.0.0's inventory that the build of 3.1.0-rc.1 names otherwise:
+ * the same modules, found by their banners and by the values their datasets'
+ * markers name (the hashes in the names follow the bytes). The datasets given
+ * anew for 3.1.0-rc.1 name their files themselves.
+ */
+const RENAMED_IN_3_1_0_RC_1 = Object.freeze({
+  "dist/api-BeFh-zKT.d.ts": "dist/api-BFsYozbX.d.ts",
+  "dist/ayanamsa-DZTI8P1P.d.ts": "dist/ayanamsa-B7kbU8q7.d.ts",
+  "dist/chunk-2DXLUHM5.js": "dist/chunk-MLDSOPVF.js",
+  "dist/chunk-ID5EAAFY.js": "dist/chunk-JSDMRG5I.js",
+  "dist/chunk-U2TDDX6E.js": "dist/chunk-K6MR6GL3.js"
+});
+
+/**
+ * An inventory for another build of the same sources: `datasets` in their
+ * order, each file renamed by `renames` (under dist/, without package/), and
+ * each dataset whose id `replaced` names given anew. A rename or a
+ * replacement that matches nothing is an error, so the map stays exact.
+ */
+function renamedDatasets(datasets, renames, replaced) {
+  const used = new Set();
+  const rename = (path) => {
+    const file = path.slice("package/".length);
+    if (!Object.hasOwn(renames, file)) return path;
+    used.add(file);
+    return `package/${renames[file]}`;
+  };
+  const result = datasets.map((item) => {
+    if (Object.hasOwn(replaced, item.id)) {
+      used.add(`#${item.id}`);
+      return replaced[item.id];
+    }
+    const marker = typeof item.marker === "string" || Array.isArray(item.marker) ? item.marker
+      : Object.freeze(Object.fromEntries(Object.entries(item.marker).map(([path, text]) => [rename(path), text])));
+    // ASCII paths, so the default sort is their UTF-8 byte order.
+    return Object.freeze({ ...item, files: Object.freeze(item.files.map(rename).sort()), marker });
+  });
+  const unused = [...Object.keys(renames), ...Object.keys(replaced).map((id) => `#${id}`)].filter((key) => !used.has(key));
+  if (unused.length > 0) throw new Error(`tropical-minimal: renames or replacements that match no dataset: ${unused.join(", ")}`);
+  return Object.freeze(result);
+}
+
+/** The exclusion audits (above, for their shape): 3.0.0's, and 3.1.0-rc.1's. */
+export const REVIEWED_ARCHIVES = Object.freeze({
+  ...REVIEWED_THROUGH_3_0_0,
+  // 3.1.0-rc.1 (ZOD-451): the files 3.0.0's audit keeps and leaves out, the same modules under the names this build
+  // gives them (RENAMED_IN_3_1_0_RC_1), and 3.0.0's inventory but for the three datasets that hold the time scales,
+  // which no longer draw on IERS EOP 20 C04, and the Delta T band, whose constants were derived again without it.
+  // Untagged: a manifest of it names no tag, and --tag finds none.
+  "39764df0471fa78001731ac2376aad9d9e7bc60c65851f65b15708a47a01b475": Object.freeze({
+    version: "3.1.0-rc.1",
+    expectedCommit: "7f87a65efe931d0a9630a23c42e50d00c6011eaf",
+    expectedTarballSha256: "add50874cf2621765b144611606036ed8131d42cb3cbea0d70906199d6cf5d95",
+    expectedTag: null,
+    expectedTagCommit: null,
+    expectedTarballBytes: 910_424,
+    retained: Object.freeze({ files: 83, bytes: 790_915, digest: "b3978d4cfd0134a298b1aa35525cadaa668dd309ace41c2d91f681a2c0ea792f" }),
+    omitted: Object.freeze([
+      "CHANGELOG.md", "README.md", "dist/ayanamsa-B7kbU8q7.d.ts", "dist/calc.d.ts", "dist/calc.js", "dist/chunk-JSDMRG5I.js", "dist/chunk-VPDIH5FF.js",
+      "dist/de440-pack.d.ts", "dist/de440-pack.js", "dist/de440.d.ts", "dist/de440.js", "dist/internal-math.d.ts", "dist/internal-math.js",
+      "dist/internal.d.ts", "dist/internal.js", "dist/minor-bodies.d.ts", "dist/minor-bodies.js", "dist/vedic.d.ts", "dist/vedic.js",
+      "docs/calc.md", "skills/zodiacs-compute/SKILL.md"
+    ].map((file) => `package/${file}`)),
+    datasets: renamedDatasets(REVIEWED_THROUGH_3_0_0["0addb2f4d39ea4d8e87f54ad82a033a16a94859c78845f055d2208e04259a9a3"].datasets, RENAMED_IN_3_1_0_RC_1, {
+      "delta-t-table": dataset("delta-t-table", "retained", "Delta T table, model zodiacs-deltat/1",
+        "32 values of Table S15 of Stephenson, Morrison and Hohenkerk 2016, rounded to 0.01 s, and constants of its equations (4.1) and (5.1); from 1941, 91 values in 0.01 s (table digest 8b631e8e2776bd7d): the whole-year rows of 1941.0 to 1973.0 of USNO's historic_deltat.data, rounded to 0.01 s, then from 1974.0 values derived from IERS finals2000A.all (Bulletin A) of 2026-09-24, whose rows begin on 1973-01-02, with TAI - UTC from the IERS leap-second list",
+        "Table S15: CC BY 4.0, credited in NOTICE; historic_deltat.data: a work of the US Government; finals2000A.all: Distribution Statement A, approved for public release; leap-seconds.list: in the public domain, as its header states",
+        ["dist/chunk-5XND6IN2.js"], ["// src/deltat.ts", "8b631e8e2776bd7d"]),
+      "time-scale-tables": dataset("time-scale-tables", "retained", "TAI - UTC and UT1 - UTC tables, with their formal errors",
+        "the 28 changes of the IERS leap-second list (updated 2026-07-06, expiring 2027-06-28); UT1 - TAI in whole milliseconds (table digest e9c16e213326bfa3) from IERS finals2000A.all (Bulletin A) of 2026-09-24 alone, a knot on 1973-01-02 (MJD 41684) and every third day after it, then the table's last day (MJD 61680) as the final knot whether or not it falls on that grid, from which the engine rebuilds UT1 - UTC with the leap-second list; and the formal errors derived from finals2000A.all, observedErrors from 1973 and predictedErrors; no UT1 table before 1973-01-02: from 1972-01-01 to 1973-01-01 UT1 comes from the Delta T model (the time basis leap-utc-model-ut1)",
+        "leap-seconds.list: in the public domain, as its header states; finals2000A.all: Distribution Statement A, approved for public release",
+        ["dist/chunk-RSFJRXRT.js"], ["// src/time-scale-data.ts", "from: 41684,", "to: 61680,", "step: 3,", "firstYear: 1973,", "observedErrors:", "predictedErrors:", "e9c16e213326bfa3"]),
+      // The band's two constants that were first derived with C04, derived again without it: the floor before 1956 and
+      // the slope after ten years. The kept Owner confirmations section of the generated LICENSING.md restates both.
+      "delta-t-uncertainty": dataset("delta-t-uncertainty", "retained", "Delta T uncertainty band, before 1956 and after the observations",
+        "the band of Delta T's uncertainty before 1956 (SIG, pairs of year and seconds, linear between), built from measured indicators, with its floor of 0.46 s; before 1620 an estimate, not a calibrated 1-sigma; and its slope from ten years after the last observed day, 0.61 s a year (0.61 * h - 2.3052668 s at h years); the kept Owner confirmations section of LICENSING.md restates the floor and the slope",
+        "Zodiacs.org's own band; its sources, licences and numbers are in docs/platform/evidence/deltat-2026-09-25/ of the Zodiacs site repository, as src/deltat.ts says; for 3.1.0-rc.1 the floor (Table S15 of Stephenson, Morrison and Hohenkerk 2016 against USNO's historic_deltat.data at 0h UTC on every day from 1962-01-01 to 1971-12-31) and the slope (over 134 launches from 1851 to 2025, on an annual record of Table S15 to 1940, USNO's historic_deltat.data to 1973 and finals2000A.all after) were derived again from those sources alone, unchanged, as docs/evidence/3.1.0-rc.1-20261207/sigma/ of this repository records",
+        ["LICENSING.md", "dist/chunk-5XND6IN2.js"],
+        { "LICENSING.md": "The 0.46 s floor before 1956 and the 0.61 s a year", "dist/chunk-5XND6IN2.js": ["var SIG = [", "0.61 * h - 2.3052668"] }),
+      "tt-minus-tai": dataset("tt-minus-tai", "retained", "TT - TAI and the continuous-UTC offset",
+        "TT - TAI, 32.184 s exactly (TT_MINUS_TAI_MS), which the time-bands declarations state as TT = UTC + (TAI - UTC) + 32.184 s, and the continuous-UTC rule after the IERS table, TT = UTC + 69.184 s (TAI - UTC of 37 s plus 32.184 s), which the time-scale declarations state and the receipt's continuous-UTC convention names",
+        "the defining offset of TT from TAI, as upstream src/time-scale.ts states it",
+        ["dist/chunk-RSFJRXRT.js", "dist/receipt.js", "dist/time-bands-BC8FFCUK.d.ts", "dist/time-scale-B2wYx-ea.d.ts"],
+        {
+          "dist/chunk-RSFJRXRT.js": ["var TT_MINUS_TAI_MS = 32184;", "32.184 s + TAI"],
+          "dist/receipt.js": "tt-utc-plus-69.184s",
+          "dist/time-bands-BC8FFCUK.d.ts": "(TT is UTC + (TAI \u2212 UTC) + 32.184 s exactly",
+          "dist/time-scale-B2wYx-ea.d.ts": "TT = UTC + 69.184 s"
+        })
+    })
   })
 });
 
@@ -1223,22 +1419,56 @@ function preambles({ version, archiveFile, archiveSha256, license, omittedExport
  * Whether `files` (path -> bytes) of the archive `archiveSha256` are
  * established free of values derived from IERS EOP 20 C04: "absent-verified"
  * only when no marker is found and `registry` holds the archive; "present"
- * otherwise. Returns the status, each marker found with its file, and whether
- * the registry holds the archive.
+ * otherwise. The names of the series in a member of C04_PROSE_PATHS are not
+ * counted when the registry's entry pins that member's exact bytes in
+ * `prose` and the distinct names found are exactly the ones it lists; any
+ * other byte, or another name, counts them all again. Every pin must be met:
+ * a pinned member that is missing, emptied or changed, or a pin on a path
+ * C04_PROSE_PATHS does not list, is itself a marker. Returns the status,
+ * each marker found with its file, whether the registry holds the archive,
+ * and the names exempted, each with its file.
  */
 export function c04Status({ files, archiveSha256, registry = C04_FREE_ARCHIVES }) {
+  const listed = Object.hasOwn(registry, archiveSha256);
+  const prose = listed && registry[archiveSha256]?.prose ? registry[archiveSha256].prose : {};
   const markers = [];
+  const exempted = [];
+  /** The members a pin may cover, with the names found in them, checked against their pins below. */
+  const pinned = new Map();
   for (const [path, bytes] of files) {
     const text = bytes.toString("latin1");
-    for (const { marker, what } of C04_MARKERS) if (text.includes(marker)) markers.push({ path, marker, what });
+    const values = [];
+    const names = [];
+    for (const { marker, what, kind } of C04_MARKERS) if (text.includes(marker)) (kind === "name" ? names : values).push({ path, marker, what });
     for (const { pattern, what } of C04_PATTERNS) {
       for (const marker of new Set([...text.matchAll(pattern)].map((match) => match[0].replace(/\s+/gu, " ")))) {
-        if (!markers.some((found) => found.path === path && found.marker === marker)) markers.push({ path, marker, what });
+        if (!names.some((found) => found.marker === marker)) names.push({ path, marker, what });
       }
     }
+    markers.push(...values);
+    if (C04_PROSE_PATHS.includes(path) && Object.hasOwn(prose, path)) pinned.set(path, { bytes, names });
+    else markers.push(...names);
   }
-  const listed = Object.hasOwn(registry, archiveSha256);
-  return { status: markers.length === 0 && listed ? "absent-verified" : "present", markers, listed };
+  // Every pin is met by the files themselves, or counts as a marker: its member present, with the pinned bytes and
+  // exactly the pinned names. A member emptied or removed, or a pin on any other path, fails it.
+  for (const [path, pin] of Object.entries(prose)) {
+    const held = pinned.get(path);
+    const listedNames = Array.isArray(pin?.names) ? [...pin.names].sort(byBytes) : [];
+    const found = held ? held.names.map((item) => item.marker).sort(byBytes) : [];
+    const digest = held ? sha256(held.bytes) : null;
+    const why = !C04_PROSE_PATHS.includes(path) ? `${path} is not a prose record that C04_PROSE_PATHS lists`
+      : !held ? `${path} is not in the package`
+        : digest !== pin?.sha256 ? `${path} has SHA-256 ${digest}, not the ${pin?.sha256} its exemption pins`
+          : found.join("\n") !== listedNames.join("\n") ? `the names found in ${path} are ${found.length > 0 ? listOf(found) : "none"}, not the ${listOf(listedNames)} its exemption lists`
+            : null;
+    if (why === null) {
+      exempted.push(...held.names);
+      continue;
+    }
+    markers.push({ path, marker: String(pin?.sha256), what: `the SHA-256 that the prose exemption of C04_FREE_ARCHIVES pins; not met: ${why}` });
+    if (held) markers.push(...held.names.map((item) => ({ ...item, what: `${item.what}; not exempt: ${why}` })));
+  }
+  return { status: markers.length === 0 && listed ? "absent-verified" : "present", markers, listed, exempted };
 }
 
 // ---------------------------------------------------------------- the manifest
@@ -1414,7 +1644,9 @@ export function buildMinimal({ members, source, reviews = REVIEWS, c04Registry =
       "the content probes cannot prove that another build leaves out every excluded value, so audit the files it keeps and leaves out and its data inventory, and add them, after review");
   }
   if ((source.tag ?? null) !== null && source.tag !== audit.expectedTag) {
-    throw new Refusal(1, `the tag ${source.tag} is not the tag the audit of ${audit.version} names for ${source.archiveFile}, ${audit.expectedTag}`);
+    throw new Refusal(1, audit.expectedTag === null
+      ? `the tag ${source.tag} names ${source.archiveFile}, which the audit of ${audit.version} records as untagged: no tag may name it`
+      : `the tag ${source.tag} is not the tag the audit of ${audit.version} names for ${source.archiveFile}, ${audit.expectedTag}`);
   }
   if ((source.tag ?? null) !== null && source.tagCommit !== audit.expectedTagCommit) {
     throw new Refusal(1, `the tag ${source.tag} peels to ${source.tagCommit}, not the commit the audit of ${audit.version} names for it, ${audit.expectedTagCommit}`);
@@ -1587,9 +1819,9 @@ export const MANIFEST_LIMIT = 1_048_576;
  * names has an audit whose recorded source commit, reviewed tarball, data
  * inventory and kept upstream files are the manifest's and the tarball's (so
  * a repack with other generated files, even under rewritten digests, is
- * refused); no member holds forbidden data; and a
- * manifest that says "absent-verified" has no C04 marker. Returns the
- * problems, empty when the pair is verified.
+ * refused); no member holds forbidden data; and the manifest's c04 is the
+ * status that the tarball and C04_FREE_ARCHIVES give (c04Status), either way.
+ * Returns the problems, empty when the pair is verified.
  */
 export function verifyBundle(manifestPath, { tarballPath, reviewedArchives = REVIEWED_ARCHIVES, io } = {}) {
   const problems = [];
@@ -1623,7 +1855,9 @@ export function verifyBundle(manifestPath, { tarballPath, reviewedArchives = REV
     problems.push(`the manifest's source.commit ${manifest.source.commit} is not the commit artifacts/archives.json records for that archive, ${audit.expectedCommit}`);
   }
   if (manifest.source.tag !== null && manifest.source.tag !== audit.expectedTag) {
-    problems.push(`the manifest's source.tag ${manifest.source.tag} is not the tag the audit names for that archive, ${audit.expectedTag} (--verify does not read git, so it accepts no other)`);
+    problems.push(audit.expectedTag === null
+      ? `the manifest's source.tag ${manifest.source.tag} names an archive that its audit records as untagged, so its source.tag must be null`
+      : `the manifest's source.tag ${manifest.source.tag} is not the tag the audit names for that archive, ${audit.expectedTag} (--verify does not read git, so it accepts no other)`);
   }
   if (canonical(manifest.dataInventory) !== canonical(dataInventoryOf(audit.datasets))) problems.push("the manifest's data inventory is not the audited one");
 
@@ -1684,9 +1918,12 @@ export function verifyBundle(manifestPath, { tarballPath, reviewedArchives = REV
   const upstream = manifest.files.filter((file) => file.origin === "upstream" && members.has(file.path)).map((file) => file.path);
   if (canonical(retainedAudit(members, upstream)) !== canonical(audit.retained)) problems.push("the tarball's upstream files are not the audited ones");
   for (const finding of forbiddenFindings(members)) problems.push(`${finding.path} holds ${finding.what} (${finding.marker})`);
-  if (manifest.c04 === "absent-verified") {
-    const c04 = c04Status({ files: members, archiveSha256: manifest.source.archiveSha256 });
-    if (c04.markers.length > 0 || !c04.listed) problems.push("the manifest says c04 is absent-verified, which the tarball and C04_FREE_ARCHIVES do not bear out");
+  // Both ways: a manifest may not claim absent-verified for a tarball that is not, nor present for one that is.
+  const c04 = c04Status({ files: members, archiveSha256: manifest.source.archiveSha256 });
+  if (manifest.c04 !== c04.status) {
+    problems.push(manifest.c04 === "absent-verified"
+      ? "the manifest says c04 is absent-verified, which the tarball and C04_FREE_ARCHIVES do not bear out"
+      : `the manifest says c04 is ${manifest.c04}, but the tarball and C04_FREE_ARCHIVES make it ${c04.status}`);
   }
   return problems;
 }
@@ -2147,9 +2384,11 @@ function parseArgs(args) {
 
 function c04Refusal(c04, version, archiveSha256) {
   const found = c04.markers.map(({ path, marker, what }) => `${path}: ${JSON.stringify(marker)} (${what})`);
+  const free = Object.values(C04_FREE_ARCHIVES).map((entry) => entry.version);
   const registry = c04.listed
     ? `C04_FREE_ARCHIVES lists the archive (SHA-256 ${archiveSha256}), but its files still hold markers`
-    : `C04_FREE_ARCHIVES in scripts/pack-tropical-minimal.mjs holds no entry for the archive (SHA-256 ${archiveSha256}); it ships empty, so no build of ${UPSTREAM_NAME} ${version} can be C04-free, and the first that can be is the candidate that carries ZOD-451`;
+    : `C04_FREE_ARCHIVES in scripts/pack-tropical-minimal.mjs holds no entry for the archive (SHA-256 ${archiveSha256}), so no build of ${UPSTREAM_NAME} ${version} is established C04-free; ` +
+      `it lists ${free.length > 0 ? `the archives of ${listOf(free)}, from the candidate that carries ZOD-451` : "no archive"}`;
   return new Refusal(4, `--require-c04-free: the package of ${version} is not established free of values derived from IERS EOP 20 C04 (c04 is "${c04.status}").` +
     `${found.length > 0 ? `\nMarkers found:\n- ${found.join("\n- ")}` : "\nNo marker was found."}\n${registry}.`);
 }
@@ -2378,7 +2617,8 @@ export async function run(args, { stdout = process.stdout, stderr = process.stde
     writeOutputs(out, [[tarballPath, built.tarball], [manifestPath, built.manifestText]], writeTo, mkdir, unlink, root, lstat, close);
     stdout.write(`pack-tropical-minimal: wrote ${tarballPath} (${built.manifest.tarball.bytes} bytes, SHA-256 ${built.manifest.tarball.sha256}) and ${manifestPath}, ` +
       `from ${UPSTREAM_NAME} ${source.record.version} (${source.record.file}, SHA-256 ${source.record.sha256}): ${built.manifest.exports.length} entry points, ` +
-      `${built.manifest.files.length} files; c04 ${built.c04.status}${built.c04.markers.length > 0 ? ` (${built.c04.markers.length} markers)` : ""}\n`);
+      `${built.manifest.files.length} files; c04 ${built.c04.status}${built.c04.markers.length > 0 ? ` (${built.c04.markers.length} markers)` : ""}` +
+      `${built.c04.exempted.length > 0 ? ` (${built.c04.exempted.length} names of the series exempt in ${listOf([...new Set(built.c04.exempted.map((item) => item.path))])}, by its pinned SHA-256)` : ""}\n`);
     return 0;
   } catch (error) {
     if (error instanceof Refusal) {

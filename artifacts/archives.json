@@ -360,6 +360,15 @@
       "files": 107,
       "sourceCommit": "2e4310ff42d4bc85cb5e33a5a4d9f3295fd36322",
       "status": "carried"
+    },
+    {
+      "version": "3.1.0-rc.1",
+      "file": "zodiacs-engine-3.1.0-rc.1.tgz",
+      "sha256": "39764df0471fa78001731ac2376aad9d9e7bc60c65851f65b15708a47a01b475",
+      "bytes": 2898586,
+      "files": 107,
+      "sourceCommit": "7f87a65efe931d0a9630a23c42e50d00c6011eaf",
+      "status": "carried"
     }
   ]
 }
