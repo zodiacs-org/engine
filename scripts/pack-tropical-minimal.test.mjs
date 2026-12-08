@@ -31,6 +31,23 @@
 // directory that borrow this repository's objects (objects/info/alternates)
 // and never write to it; they need its history, which CI's full checkout has.
 //
+// Last, 3.1.0-rc.1 (artifacts/zodiacs-engine-3.1.0-rc.1.tgz, ZOD-451): its
+// golden package, the first that is C04 "absent-verified", with no C04
+// marker or name in dist/, NOTICE, LICENSE or package.json, and the names in
+// its generated LICENSING.md exempt only by that file's pinned digest; a
+// changed byte, a value marker or a name planted anywhere else making it
+// "present" again; --require-c04-free and --verify passing on it, from a
+// fixture repository whose HEAD carries it; and any tag of it refused.
+//
+// Then 3.1.0-rc.2 (artifacts/zodiacs-engine-3.1.0-rc.2.tgz): 3.1.0-rc.1's
+// package under this build's file names, with one more file, the declaration
+// of TIME_SCALE_DATA; the same upstream notices, and generated ones that
+// differ only in their preamble; "absent-verified" under a pin of its own
+// LICENSING.md, which neither candidate's pin covers for the other;
+// TIME_SCALE_DATA, the same object from the root and ./time, through import
+// and require(), in a consumer of the package; and --require-c04-free and
+// --verify passing on it from a fixture repository whose HEAD carries it.
+//
 // A regression test of the packager's output, not accuracy evidence: the
 // parity checks hold the package to the archive it was cut from.
 import { execFileSync, spawnSync } from "node:child_process";
@@ -566,7 +583,9 @@ describe("C04", () => {
     expect(built.c04.status).toBe("present");
     expect(built.manifest.c04).toBe("present");
     expect(built.c04.listed).toBe(false);
-    expect(Object.keys(C04_FREE_ARCHIVES)).toEqual([]);
+    // The registry lists 3.1.0-rc.1 and 3.1.0-rc.2; 3.0.0, which carries C04 rows, never.
+    expect(Object.keys(C04_FREE_ARCHIVES)).not.toContain(RECORD.sha256);
+    expect(Object.values(C04_FREE_ARCHIVES).map((entry) => entry.version)).toEqual(["3.1.0-rc.1", "3.1.0-rc.2"]);
     const found = built.c04.markers.map(({ path, marker }) => `${path} ${marker}`);
     expect(found).toEqual(expect.arrayContaining([
       "package/dist/chunk-LTALVVC6.js 064d98b4a531053a",
@@ -576,18 +595,23 @@ describe("C04", () => {
     ]));
   });
 
-  it("exits 4 under --require-c04-free, naming each marker and file and the first build that can be C04-free, and writes nothing", () => {
+  it("exits 4 under --require-c04-free, naming each marker and file and the builds that are C04-free, and writes nothing", () => {
     const out = join(temp, "c04");
     const child = spawnScript(["--archive", ARCHIVE, "--out", out, "--require-c04-free"]);
     expect(child.status, child.stderr).toBe(4);
     expect(child.stderr).toContain('package/dist/chunk-LTALVVC6.js: "064d98b4a531053a"');
     expect(child.stderr).toContain('package/dist/chunk-BHJXUY67.js: "6371988c510a1c6c"');
     expect(child.stderr).toContain('package/NOTICE: "EOP 20 C04"');
-    expect(child.stderr).toContain("no build of @zodiacs/engine 3.0.0 can be C04-free, and the first that can be is the candidate that carries ZOD-451");
+    expect(child.stderr).toContain("no build of @zodiacs/engine 3.0.0 is established C04-free; it lists the archives of 3.1.0-rc.1 and 3.1.0-rc.2, from the candidates that carry ZOD-451");
     expect(existsSync(out)).toBe(false);
   }, TIMEOUT);
 
-  it("is absent-verified only for an archive the registry lists whose files hold no marker (an injected registry; the shipped one is empty)", () => {
+  it("lists in C04_FREE_ARCHIVES only archives that REVIEWED_ARCHIVES audits, each under its audit's version", () => {
+    for (const [archiveSha256, entry] of Object.entries(C04_FREE_ARCHIVES)) expect(REVIEWED_ARCHIVES[archiveSha256]?.version, archiveSha256).toBe(entry.version);
+    expect(Object.keys(C04_FREE_ARCHIVES).length).toBeGreaterThan(0);
+  });
+
+  it("is absent-verified only for an archive the registry lists whose files hold no marker (an injected registry)", () => {
     const archiveSha256 = "ab".repeat(32);
     const clean = new Map([["package/dist/a.js", Buffer.from("export const a = 1;\n")], ["package/NOTICE", Buffer.from("A notice.\n")]]);
     const registry = { [archiveSha256]: { version: "0.0.0-test", evidence: "a test registry" } };
@@ -1399,7 +1423,7 @@ describe("review findings of 8363d4b7", () => {
 
   it("[P2] binds the exclusion to the audited archive: a star value no probe names, put in a kept file, is refused, and another archive needs its own audit", () => {
     const audit = REVIEWED_ARCHIVES[RECORD.sha256];
-    expect(Object.keys(REVIEWED_ARCHIVES)).toEqual([RECORD.sha256]);
+    expect(Object.keys(REVIEWED_ARCHIVES)).toEqual([RECORD.sha256, ...["3.1.0-rc.1", "3.1.0-rc.2"].map((version) => CARRIED.find((entry) => entry.version === version).sha256)]);
     const listing = ["LICENSE", ...EXPECTED_DIST].map((path) => `package/${path}`).sort(byBytes).map((path) => `${sha256(upstream.get(path))}  ${path}\n`).join("");
     expect(audit.retained).toEqual({ files: 83, bytes: 785_809, digest: sha256(Buffer.from(listing, "utf8")) });
     expect(audit.omitted).toEqual(built.omittedFiles.map((path) => `package/${path}`));
@@ -2626,5 +2650,648 @@ describe("review findings of 113e7b76", () => {
     expect(result.stderr).toContain("EIO");
     expect(existsSync(join(out, built.tarballName))).toBe(false);
     expect(existsSync(join(out, "MANIFEST.json"))).toBe(false);
+  });
+});
+
+describe("3.1.0-rc.1 (ZOD-451): the first package established free of C04", () => {
+  const RC1 = CARRIED.find((entry) => entry.version === "3.1.0-rc.1");
+  /** Its golden package and manifest, and the generated LICENSING.md whose names of C04 C04_FREE_ARCHIVES exempts. */
+  const RC1_TARBALL_SHA256 = "add50874cf2621765b144611606036ed8131d42cb3cbea0d70906199d6cf5d95";
+  const RC1_TARBALL_BYTES = 910_424;
+  const RC1_MANIFEST_SHA256 = "7fb25c8a9095ef94eca6339682093e6382e7feebdbc67e739b67af7318104c0b";
+  const RC1_LICENSING_SHA256 = "c7e058629a224a852dce1e04e5eec4d75f9b1a4854be05a7a1f5e9ee7acfcfc7";
+  /** What stands for C04's values (never exempt), and the seven names the generated LICENSING.md holds, the files eopc04.1962-now and eopc04-1972.txt and the folder eopc04 among them. */
+  const VALUE_MARKERS = ["064d98b4a531053a", "6371988c510a1c6c", "e16cfbba34574b8bad3cf81e2e56a84c2b4bbfd3c822cf9ebdd860bf97d711dc", "DJ9UAUID[CT7iAMAB"];
+  const NAMES = ["C04", "EOP 20 C04", "IERS EOP 20 C04", "IERS EOP C04", "eopc04", "eopc04-1972.txt", "eopc04.1962-now"];
+  /** A list as the script words it: "a, b and c". */
+  const listed = (items) => (items.length <= 1 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`);
+  /** The files of 3.0.0's inventory under this build's names, found independently of the script's map. */
+  const RENAMED = {
+    "dist/api-BeFh-zKT.d.ts": "dist/api-BFsYozbX.d.ts",
+    "dist/ayanamsa-DZTI8P1P.d.ts": "dist/ayanamsa-B7kbU8q7.d.ts",
+    "dist/chunk-2DXLUHM5.js": "dist/chunk-MLDSOPVF.js",
+    "dist/chunk-BHJXUY67.js": "dist/chunk-5XND6IN2.js",
+    "dist/chunk-ID5EAAFY.js": "dist/chunk-JSDMRG5I.js",
+    "dist/chunk-LTALVVC6.js": "dist/chunk-RSFJRXRT.js",
+    "dist/chunk-U2TDDX6E.js": "dist/chunk-K6MR6GL3.js",
+    "dist/time-bands-BCmfa8FR.d.ts": "dist/time-bands-BC8FFCUK.d.ts",
+    "dist/time-scale-9vmKQPCn.d.ts": "dist/time-scale-B2wYx-ea.d.ts"
+  };
+  const renamed = (path) => (Object.hasOwn(RENAMED, strip(path)) ? `package/${RENAMED[strip(path)]}` : path);
+  /** A file's C04 findings with no exemption: the registry lists the archive and pins nothing. */
+  const unpinned = (files) => c04Status({ files, archiveSha256: RC1.sha256, registry: { [RC1.sha256]: { version: "3.1.0-rc.1" } } });
+  const found = (status) => status.markers.map(({ path, marker }) => `${path} ${marker}`).sort();
+  const env = {
+    ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))),
+    GIT_AUTHOR_NAME: "Zodiacs Admin", GIT_AUTHOR_EMAIL: "admin@zodiacs.org", GIT_AUTHOR_DATE: "2026-12-08T00:00:00Z",
+    GIT_COMMITTER_NAME: "Zodiacs Admin", GIT_COMMITTER_EMAIL: "admin@zodiacs.org", GIT_COMMITTER_DATE: "2026-12-08T00:00:00Z"
+  };
+  let rcArchive;
+  let rcUpstream;
+  let rcSource;
+  let rcBuilt;
+  let rcMinimal;
+  let audit;
+  beforeAll(() => {
+    expect(RC1, "artifacts/archives.json carries 3.1.0-rc.1").toBeTruthy();
+    rcArchive = readFileSync(archiveOf("3.1.0-rc.1"));
+    expect(sha256(rcArchive)).toBe(RC1.sha256);
+    rcUpstream = readArchive(rcArchive);
+    rcSource = { version: "3.1.0-rc.1", tag: null, commit: RC1.sourceCommit, archiveSha256: RC1.sha256, archiveFile: RC1.file };
+    rcBuilt = buildMinimal({ members: rcUpstream, source: rcSource });
+    rcMinimal = readArchive(rcBuilt.tarball);
+    audit = REVIEWED_ARCHIVES[RC1.sha256];
+  }, TIMEOUT);
+
+  it("builds the reviewed package: its tarball and manifest, 3.0.0's profile under this build's names, and an untagged source", () => {
+    expect(RC1).toMatchObject({ sha256: "39764df0471fa78001731ac2376aad9d9e7bc60c65851f65b15708a47a01b475", bytes: 2_898_586, files: 107, sourceCommit: "7f87a65efe931d0a9630a23c42e50d00c6011eaf" });
+    expect(audit).toMatchObject({ version: "3.1.0-rc.1", expectedCommit: RC1.sourceCommit, expectedTag: null, expectedTagCommit: null, expectedTarballSha256: RC1_TARBALL_SHA256, expectedTarballBytes: RC1_TARBALL_BYTES });
+    expect(sha256(rcBuilt.tarball)).toBe(RC1_TARBALL_SHA256);
+    expect(rcBuilt.tarball.length).toBe(RC1_TARBALL_BYTES);
+    expect(sha256(Buffer.from(rcBuilt.manifestText, "utf8"))).toBe(RC1_MANIFEST_SHA256);
+    expect(manifestProblems(rcBuilt.manifest)).toEqual([]);
+    expect(rcBuilt.manifest.source).toEqual({ name: "@zodiacs/engine", version: "3.1.0-rc.1", tag: null, commit: RC1.sourceCommit, archiveSha256: RC1.sha256 });
+    expect(rcBuilt.manifest.c04).toBe("absent-verified");
+    expect(rcBuilt.manifest.exports).toEqual(built.manifest.exports);
+    // The same 82 dist/ files as 3.0.0's, but for the hashed names of the modules this build changed or renamed.
+    const unhashed = (files) => files.map((path) => path.replace(/-[A-Za-z0-9_-]{8}(\.d\.ts|\.js)$/u, "$1")).sort(byBytes);
+    expect(rcBuilt.plan.files).toHaveLength(82);
+    expect(unhashed(rcBuilt.plan.files)).toEqual(unhashed(built.plan.files));
+    expect(rcMinimal.size).toBe(86);
+    expect(retainedAudit(rcUpstream, ["package/LICENSE", ...rcBuilt.plan.files.map((path) => `package/${path}`)])).toEqual({ ...audit.retained });
+    expect(audit.retained).toEqual({ files: 83, bytes: 790_915, digest: "b3978d4cfd0134a298b1aa35525cadaa668dd309ace41c2d91f681a2c0ea792f" });
+    expect(audit.omitted).toEqual(rcBuilt.omittedFiles.map((path) => `package/${path}`));
+    expect(audit.omitted).toEqual(REVIEWED_ARCHIVES[RECORD.sha256].omitted.map(renamed));
+    for (const document of ["NOTICE", "LICENSING.md"]) expect(text(rcMinimal, document)).toContain("zodiacs-engine-3.1.0-rc.1.tgz");
+    expect(rcMinimal.get("package/LICENSE").equals(upstream.get("package/LICENSE"))).toBe(true);
+  });
+
+  it("drops the sections 3.0.0's reviews drop, probe by probe, and keeps Owner confirmations, which names the pack's file and holds none of it", () => {
+    const digests = { NOTICE: sha256(rcUpstream.get("package/NOTICE")), "LICENSING.md": sha256(rcUpstream.get("package/LICENSING.md")) };
+    expect(digests).toEqual({ NOTICE: "bfe6d961282263959227e6818d3172455d7e1ddd8b9d42e3bcd94adaf55fba19", "LICENSING.md": "98033c54c8c13673b1d27c75b72e993fa5ee87f568b2f48becf4003a29e1de28" });
+    let probes = 0;
+    for (const document of ["NOTICE", "LICENSING.md"]) {
+      const review = REVIEWS[document][digests[document]];
+      expect(review.version).toBe("3.1.0-rc.1");
+      const previous = Object.values(REVIEWS[document]).find((item) => item.version === "3.0.0");
+      expect(review.sections.filter(([, decision]) => decision === "drop").map(([title]) => title)).toEqual(previous.sections.filter(([, decision]) => decision === "drop").map(([title]) => title));
+      for (const [title, decision, list] of review.sections) {
+        if (decision !== "drop") continue;
+        for (const probe of list) {
+          expect([...rcUpstream.values()].some((bytes) => bytes.includes(probe)), `${document} ${title}: ${probe} is in the full archive`).toBe(true);
+          expect([...rcMinimal].filter(([, bytes]) => bytes.includes(probe)).map(([path]) => path), `${document} ${title}: ${probe}`).toEqual([]);
+          probes += 1;
+        }
+        // The pack's file name is no probe: the kept Owner confirmations section names it.
+        expect(list, `${document} ${title}`).not.toContain("de440-1790-2210");
+      }
+    }
+    expect(probes).toBeGreaterThanOrEqual(30);
+    const licensing = text(rcMinimal, "LICENSING.md");
+    expect(licensing).toContain("## Owner confirmations, 7 December 2026");
+    expect(licensing).toContain("de440-1790-2210.v2.zeph");
+    expect(licensing).not.toContain("## DE440 pack");
+    expect(licensing).not.toContain("## Minor-body tables");
+    expect(forbiddenFindings(rcMinimal)).toEqual([]);
+  });
+
+  it("holds no C04 marker or name in dist/, NOTICE, LICENSE or package.json, no value marker anywhere, and in LICENSING.md the seven names its pin lists", () => {
+    const outside = [...rcMinimal].filter(([path]) => path !== "package/LICENSING.md");
+    expect(outside.map(([path]) => path)).toEqual(expect.arrayContaining(["package/LICENSE", "package/NOTICE", "package/package.json", "package/dist/index.js", "package/dist/deltat.d.ts"]));
+    expect(outside).toHaveLength(85);
+    for (const [path, bytes] of outside) {
+      const latin1 = bytes.toString("latin1");
+      expect(unpinned(new Map([[path, bytes]])).markers, path).toEqual([]);
+      for (const { pattern } of C04_PATTERNS) expect(latin1.match(pattern), path).toBeNull();
+      expect(latin1.includes("C04"), path).toBe(false);
+      expect(/eopc04/iu.test(latin1), path).toBe(false);
+    }
+    const licensing = rcMinimal.get("package/LICENSING.md");
+    expect(sha256(licensing)).toBe(RC1_LICENSING_SHA256);
+    for (const marker of VALUE_MARKERS) for (const [path, bytes] of rcMinimal) expect(bytes.includes(marker), `${path} ${marker}`).toBe(false);
+    expect(found(unpinned(rcMinimal))).toEqual(NAMES.map((name) => `package/LICENSING.md ${name}`).sort());
+    // The record of the removal, in the kept sections that name the series.
+    const flat = licensing.toString("utf8").replace(/\s+/gu, " ");
+    expect(flat).toContain("From 3.1.0-rc.1 the package holds no value of the C04 series or derived from it");
+    expect(flat).toContain("EOP 20 C04, `eopc04.1962-now`, removed in 3.1.0-rc.1.");
+    // The registry's entry: this archive, the generated LICENSING.md alone, pinned to its bytes and its names.
+    const entry = C04_FREE_ARCHIVES[RC1.sha256];
+    expect(entry.version).toBe("3.1.0-rc.1");
+    expect(entry.evidence).toContain("docs/evidence/3.1.0-rc.1-20261207/");
+    expect(Object.keys(entry.prose)).toEqual(["package/LICENSING.md"]);
+    expect(entry.prose["package/LICENSING.md"]).toMatchObject({ sha256: RC1_LICENSING_SHA256, names: NAMES });
+    expect(rcBuilt.c04).toEqual({
+      status: "absent-verified", markers: [], listed: true,
+      exempted: expect.arrayContaining(NAMES.map((marker) => expect.objectContaining({ path: "package/LICENSING.md", marker })))
+    });
+    expect(rcBuilt.c04.exempted).toHaveLength(NAMES.length);
+  });
+
+  it("fails closed to present: a changed byte of LICENSING.md, a value marker even in pinned bytes, a name anywhere else, a pin on another file, other names", () => {
+    const files = new Map(rcMinimal);
+    expect(c04Status({ files, archiveSha256: RC1.sha256 }).status).toBe("absent-verified");
+    const licensing = files.get("package/LICENSING.md");
+    // One byte, far from any name of the series: every name counts again, and says why.
+    const flipped = Buffer.from(licensing);
+    flipped[flipped.length - 2] ^= 1;
+    const tampered = c04Status({ files: new Map(files).set("package/LICENSING.md", flipped), archiveSha256: RC1.sha256 });
+    expect(tampered.status).toBe("present");
+    // Each name, and the pin itself, which the changed bytes do not meet.
+    expect(found(tampered)).toEqual([...NAMES, RC1_LICENSING_SHA256].map((name) => `package/LICENSING.md ${name}`).sort());
+    for (const item of tampered.markers) expect(item.what).toContain(`package/LICENSING.md has SHA-256 ${sha256(flipped)}, not the ${RC1_LICENSING_SHA256} its exemption pins`);
+    expect(tampered.exempted).toEqual([]);
+    expect(c04Status({ files: new Map(files).set("package/LICENSING.md", Buffer.concat([licensing, Buffer.from(" ")])), archiveSha256: RC1.sha256 }).status).toBe("present");
+    // A value marker is never exempt, even in bytes a registry pins with every name they hold.
+    for (const marker of VALUE_MARKERS) {
+      const marked = Buffer.concat([licensing, Buffer.from(`${marker}\n`)]);
+      const registry = { [RC1.sha256]: { version: "3.1.0-rc.1", prose: { "package/LICENSING.md": { sha256: sha256(marked), names: NAMES } } } };
+      const status = c04Status({ files: new Map(files).set("package/LICENSING.md", marked), archiveSha256: RC1.sha256, registry });
+      expect(status.status, marker).toBe("present");
+      expect(found(status), marker).toEqual([`package/LICENSING.md ${marker}`]);
+    }
+    // A name or a value marker in dist/, NOTICE, package.json or LICENSE, which no pin covers.
+    for (const [path, planted] of [["dist/index.js", "// IERS EOP 20 C04\n"], ["dist/deltat.d.ts", "/** from C04 */\n"], ["dist/receipt.js", '"DJ9UAUID[CT7iAMAB"\n'], ["NOTICE", "UT1 from IERS 20 C04.\n"], ["package.json", "{\"from\": \"C04\"}\n"], ["LICENSE", "6371988c510a1c6c\n"]]) {
+      const changed = new Map(files).set(`package/${path}`, Buffer.concat([files.get(`package/${path}`), Buffer.from(planted)]));
+      expect(c04Status({ files: changed, archiveSha256: RC1.sha256 }).status, path).toBe("present");
+    }
+    // A pin on NOTICE, with its very bytes and names, is not honoured: only LICENSING.md is a prose record.
+    const notice = Buffer.concat([files.get("package/NOTICE"), Buffer.from("IERS EOP 20 C04\n")]);
+    const noticePin = { [RC1.sha256]: { version: "3.1.0-rc.1", prose: { ...C04_FREE_ARCHIVES[RC1.sha256].prose, "package/NOTICE": { sha256: sha256(notice), names: ["C04", "EOP 20 C04", "IERS EOP 20 C04"] } } } };
+    const pinned = c04Status({ files: new Map(files).set("package/NOTICE", notice), archiveSha256: RC1.sha256, registry: noticePin });
+    expect(pinned.status).toBe("present");
+    expect(found(pinned)).toEqual(["package/NOTICE C04", "package/NOTICE EOP 20 C04", "package/NOTICE IERS EOP 20 C04", `package/NOTICE ${sha256(notice)}`].sort());
+    expect(pinned.markers.find((item) => item.marker === sha256(notice)).what).toContain("package/NOTICE is not a prose record that C04_PROSE_PATHS lists");
+    // The right bytes under a pin that lists other names, or under no entry for this archive.
+    const fewer = { [RC1.sha256]: { version: "3.1.0-rc.1", prose: { "package/LICENSING.md": { sha256: RC1_LICENSING_SHA256, names: NAMES.slice(1) } } } };
+    const listedOther = c04Status({ files, archiveSha256: RC1.sha256, registry: fewer });
+    expect(listedOther.status).toBe("present");
+    for (const item of listedOther.markers) expect(item.what).toContain(`the names found in package/LICENSING.md are ${listed(NAMES)}, not the ${listed(NAMES.slice(1))} its exemption lists`);
+    expect(c04Status({ files, archiveSha256: RC1.sha256, registry: { [RECORD.sha256]: C04_FREE_ARCHIVES[RC1.sha256] } }).status).toBe("present");
+    // 3.0.0, even with its own LICENSING.md pinned, holds C04's values in dist/ and its names in NOTICE.
+    const old = c04Status({ files: built.files, archiveSha256: RECORD.sha256, registry: { [RECORD.sha256]: { version: "3.0.0", prose: { "package/LICENSING.md": { sha256: sha256(built.files.get("package/LICENSING.md")), names: [] } } } } });
+    expect(old.status).toBe("present");
+    expect(found(old)).toEqual(expect.arrayContaining(["package/dist/chunk-LTALVVC6.js 064d98b4a531053a", "package/dist/chunk-BHJXUY67.js 6371988c510a1c6c", "package/NOTICE EOP 20 C04"]));
+  });
+
+  it("fails closed to present when the pinned LICENSING.md is emptied or removed: every pin must be met by the files themselves", () => {
+    const files = new Map(rcMinimal);
+    const emptied = c04Status({ files: new Map(files).set("package/LICENSING.md", Buffer.alloc(0)), archiveSha256: RC1.sha256 });
+    expect(emptied.status).toBe("present");
+    expect(emptied.markers).toEqual([{ path: "package/LICENSING.md", marker: RC1_LICENSING_SHA256, what: `the SHA-256 that the prose exemption of C04_FREE_ARCHIVES pins; not met: package/LICENSING.md has SHA-256 ${sha256(Buffer.alloc(0))}, not the ${RC1_LICENSING_SHA256} its exemption pins` }]);
+    expect(emptied.exempted).toEqual([]);
+    const removed = new Map(files);
+    removed.delete("package/LICENSING.md");
+    const missing = c04Status({ files: removed, archiveSha256: RC1.sha256 });
+    expect(missing.status).toBe("present");
+    expect(missing.markers).toEqual([{ path: "package/LICENSING.md", marker: RC1_LICENSING_SHA256, what: "the SHA-256 that the prose exemption of C04_FREE_ARCHIVES pins; not met: package/LICENSING.md is not in the package" }]);
+    // The pinned bytes with none of the names (a pin made for them, so only the names differ): not met either.
+    const plain = Buffer.from("# Licensing\n\nNo series is named here.\n");
+    const registry = { [RC1.sha256]: { version: "3.1.0-rc.1", prose: { "package/LICENSING.md": { sha256: sha256(plain), names: NAMES } } } };
+    const nameless = c04Status({ files: new Map(files).set("package/LICENSING.md", plain), archiveSha256: RC1.sha256, registry });
+    expect(nameless.status).toBe("present");
+    expect(nameless.markers.map((item) => item.what)).toEqual([`the SHA-256 that the prose exemption of C04_FREE_ARCHIVES pins; not met: the names found in package/LICENSING.md are none, not the ${listed(NAMES)} its exemption lists`]);
+    // The archive's own pinned bytes stay absent-verified.
+    expect(c04Status({ files, archiveSha256: RC1.sha256 }).status).toBe("absent-verified");
+  });
+
+  it("names the series' files in any case, eopc04.1962-now planted in NOTICE among them, and no token that only contains eopc04", () => {
+    const files = new Map(rcMinimal);
+    const planted = c04Status({ files: new Map(files).set("package/NOTICE", Buffer.concat([files.get("package/NOTICE"), Buffer.from("source: eopc04.1962-now\n")])), archiveSha256: RC1.sha256 });
+    expect(planted.status).toBe("present");
+    expect(found(planted)).toEqual(["package/NOTICE eopc04.1962-now"]);
+    const tokens = (value) => c04Status({ files: new Map([["package/x.js", Buffer.from(value)]]), archiveSha256: "ab".repeat(32), registry: { ["ab".repeat(32)]: {} } }).markers.map((item) => item.marker);
+    for (const [value, token] of [["source: eopc04.1962-now.", "eopc04.1962-now"], ["scripts/time-scale-sources/eopc04-1972.txt", "eopc04-1972.txt"], ["EOPC04.1962-NOW", "EOPC04.1962-NOW"],
+      ["https://hpiers.obspm.fr/eoppc/eop/eopc04/readme", "eopc04"], ["(`eopc04_20.1962-now`)", "eopc04_20.1962-now"], ["file_eopc04.txt", "eopc04.txt"]]) {
+      expect(tokens(value), value).toEqual([token]);
+    }
+    for (const value of ["geopc04", "teopc04.1962-now", "eopc0", "eop_c04", "EOP_C04_20u24.62-NOW254.txt"]) expect(tokens(value), value).toEqual([]);
+  });
+
+  it("checks the manifest's c04 both ways under --verify: present beside a tarball that is absent-verified is refused, exit 5", async () => {
+    const directory = join(temp, "rc1-c04-flipped");
+    mkdirSync(directory);
+    const manifest = JSON.parse(rcBuilt.manifestText);
+    expect(manifest.c04).toBe("absent-verified");
+    manifest.c04 = "present";
+    writeFileSync(join(directory, "MANIFEST.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+    writeFileSync(join(directory, manifest.tarball.name), rcBuilt.tarball);
+    expect(manifestProblems(manifest)).toEqual([]);
+    expect(verifyBundle(join(directory, "MANIFEST.json"))).toEqual(["the manifest says c04 is present, but the tarball and C04_FREE_ARCHIVES make it absent-verified"]);
+    const result = await cli(["--verify", join(directory, "MANIFEST.json")]);
+    expect(result.code).toBe(5);
+    expect(result.stderr).toContain("the manifest says c04 is present, but the tarball and C04_FREE_ARCHIVES make it absent-verified");
+    // And 3.0.0's genuine pair, which says present, still verifies: its tarball is present.
+    expect(built.manifest.c04).toBe("present");
+    const genuine = join(temp, "rc1-c04-genuine-3.0.0");
+    mkdirSync(genuine);
+    writeFileSync(join(genuine, "MANIFEST.json"), built.manifestText);
+    writeFileSync(join(genuine, built.tarballName), built.tarball);
+    expect(verifyBundle(join(genuine, "MANIFEST.json"))).toEqual([]);
+  });
+
+  it("inventories the time scales from USNO and finals2000A.all with no C04, and 3.0.0's other datasets under this build's names", () => {
+    const previous = REVIEWED_ARCHIVES[RECORD.sha256].datasets;
+    const anew = ["delta-t-table", "delta-t-uncertainty", "time-scale-tables", "tt-minus-tai"];
+    expect(audit.datasets.map((item) => item.id)).toEqual(previous.map((item) => item.id));
+    for (const [index, item] of audit.datasets.entries()) {
+      const before = previous[index];
+      if (anew.includes(item.id)) continue;
+      expect({ ...item, files: [...item.files] }, item.id).toMatchObject({ dataset: before.dataset, scope: before.scope, licence: before.licence, status: before.status, files: before.files.map(renamed) });
+    }
+    expect(rcBuilt.manifestText).not.toMatch(/C04/u);
+    const inventory = [...rcBuilt.manifest.dataInventory.retained, ...rcBuilt.manifest.dataInventory.omitted];
+    const byId = (id) => inventory.find((item) => item.id === id);
+    const deltaT = byId("delta-t-table");
+    expect(deltaT.files).toEqual(["package/dist/chunk-5XND6IN2.js"]);
+    expect(deltaT.scope).toContain("the whole-year rows of 1941.0 to 1973.0 of USNO's historic_deltat.data");
+    expect(deltaT.scope).toContain("from 1974.0 values derived from IERS finals2000A.all (Bulletin A) of 2026-09-24, whose rows begin on 1973-01-02");
+    expect(deltaT.licence).toContain("historic_deltat.data: a work of the US Government");
+    expect(text(rcMinimal, "dist/chunk-5XND6IN2.js")).toContain('digest: "8b631e8e2776bd7d"');
+    const scales = byId("time-scale-tables");
+    expect(scales.files).toEqual(["package/dist/chunk-RSFJRXRT.js"]);
+    expect(scales.scope).toContain("from IERS finals2000A.all (Bulletin A) of 2026-09-24 alone, a knot on 1973-01-02 (MJD 41684)");
+    expect(scales.licence).toBe("leap-seconds.list: in the public domain, as its header states; finals2000A.all: Distribution Statement A, approved for public release");
+    const chunk = text(rcMinimal, "dist/chunk-RSFJRXRT.js");
+    for (const field of ["from: 41684,", "to: 61680,", "step: 3,", "firstYear: 1973,", 'digest: "e9c16e213326bfa3"']) expect(chunk, field).toContain(field);
+    for (const field of ["from: 41317,", "finalsFrom:", "earlyError"]) expect(chunk, field).not.toContain(field);
+    expect(byId("tt-minus-tai").files).toEqual(["package/dist/chunk-RSFJRXRT.js", "package/dist/receipt.js", "package/dist/time-bands-BC8FFCUK.d.ts", "package/dist/time-scale-B2wYx-ea.d.ts"]);
+    // The band, its floor and slope derived again for this candidate; the generated LICENSING.md restates both, so it is a holder.
+    const band = byId("delta-t-uncertainty");
+    expect(band.files).toEqual(["package/LICENSING.md", "package/dist/chunk-5XND6IN2.js"]);
+    for (const value of ["with its floor of 0.46 s", "0.61 s a year (0.61 * h - 2.3052668 s at h years)"]) expect(band.scope, value).toContain(value);
+    for (const value of ["docs/platform/evidence/deltat-2026-09-25/", "every day from 1962-01-01 to 1971-12-31", "over 134 launches from 1851 to 2025", "docs/evidence/3.1.0-rc.1-20261207/sigma/"]) expect(band.licence, value).toContain(value);
+    expect(byId("delta-t-uncertainty").licence).not.toBe(REVIEWED_ARCHIVES[RECORD.sha256].datasets.find((item) => item.id === "delta-t-uncertainty").licence);
+    expect(text(rcMinimal, "LICENSING.md")).toContain("The 0.46 s floor before 1956 and the 0.61 s a year");
+    for (const value of ["var SIG = [", "0.61 * h - 2.3052668"]) expect(text(rcMinimal, "dist/chunk-5XND6IN2.js"), value).toContain(value);
+    const sigma = (name) => JSON.parse(readFileSync(at(`docs/evidence/3.1.0-rc.1-20261207/sigma/${name}.json`), "utf8"));
+    expect(sigma("floor")).toMatchObject({ derivedFloorSeconds: 0.46, unchanged: true, binding: { grid: "every day at 0h UTC, 1962-01-01 to 1971-12-31" } });
+    expect(sigma("slope")).toMatchObject({ derivedSlopeSecondsPerYear: 0.61, unchanged: true, constantSeconds: 2.3052668, binding: { window: "1851-2025", launches: 134 } });
+    const holders = inventory.filter((item) => item.files.includes("package/NOTICE") || item.files.includes("package/LICENSING.md")).map((item) => item.id);
+    expect(holders).toEqual(["delta-t-uncertainty", "iau-2000-frame-bias-text", "iau-2006-mean-obliquity", "iers-equinox-complementary-terms", "sky-constants"]);
+    // Bound to the kept text: a review that dropped Owner confirmations would leave the band's marker unmet.
+    const review = REVIEWS["LICENSING.md"][sha256(rcUpstream.get("package/LICENSING.md"))];
+    const dropping = { ...REVIEWS, "LICENSING.md": { [sha256(rcUpstream.get("package/LICENSING.md"))]: { ...review, sections: review.sections.map((row) => (row[0] === "Owner confirmations, 7 December 2026" ? [row[0], "drop", ["Dias, the sole owner and operator"]] : row)) } } };
+    expect(() => buildMinimal({ members: rcUpstream, source: rcSource, reviews: dropping })).toThrow(/package\/LICENSING\.md should hold the retained dataset delta-t-uncertainty/u);
+    // The sweep, as for 3.0.0: every file with a long decimal constant is held by a dataset.
+    const held = new Set(audit.datasets.flatMap((item) => item.files));
+    const unheld = [];
+    for (const [path, bytes] of rcUpstream) {
+      if (!/\.js$/u.test(path) || path.includes("/tzdb-")) continue;
+      const code = bytes.toString("utf8").split("\n").filter((line) => !/^\s*(?:\/\/|\*)/u.test(line)).join("\n");
+      const decimals = [...new Set(code.match(/(?<![\w.])-?\d+\.\d{4,}(?:e-?\d+)?/gu) ?? [])].filter((value) => value !== "359.99999999999994");
+      if (decimals.length > 0 && !held.has(path)) unheld.push(`${path}: ${decimals.slice(0, 4).join(" ")}`);
+    }
+    expect(unheld).toEqual([]);
+  });
+
+  describe("from a repository whose HEAD carries it", () => {
+    // A repository made here that borrows this one's objects, with HEAD a child of the archive's source commit
+    // whose committed artifacts/archives.json is this checkout's, so the command runs as it will once the
+    // archive's entry is committed, whatever this checkout's HEAD holds.
+    let fixture;
+    let registry;
+    const gitIn = (cwd, args, input) => execFileSync("git", ["-c", "commit.gpgSign=false", "-c", "tag.gpgSign=false", "-C", cwd, ...args], { env, input, maxBuffer: 64 * 1024 * 1024 }).toString("utf8").trim();
+    const tree = (files) => gitIn(fixture, ["mktree"], `${Object.entries(files).map(([name, value]) => (Buffer.isBuffer(value) || typeof value === "string"
+      ? `100644 blob ${gitIn(fixture, ["hash-object", "-w", "--stdin"], value)}\t${name}`
+      : `040000 tree ${tree(value)}\t${name}`)).join("\n")}\n`);
+    const commit = (files) => gitIn(fixture, ["commit-tree", tree(files), "-p", RC1.sourceCommit, "-m", "fixture"]);
+    beforeAll(() => {
+      fixture = join(temp, "rc1-repo");
+      mkdirSync(fixture);
+      gitIn(fixture, ["-c", "init.defaultBranch=main", "init", "-q"]);
+      const common = resolve(ROOT, gitIn(ROOT, ["rev-parse", "--git-common-dir"]));
+      writeFileSync(join(fixture, ".git", "objects", "info", "alternates"), `${join(common, "objects")}\n`);
+      registry = readFileSync(at("artifacts/archives.json"));
+      gitIn(fixture, ["update-ref", "refs/heads/main", commit({ artifacts: { "archives.json": registry } })]);
+      mkdirSync(join(fixture, "artifacts"));
+      writeFileSync(join(fixture, "artifacts", "archives.json"), registry);
+      // A tag of the untagged candidate, made of a tree that carries it as a tag's tree must.
+      gitIn(fixture, ["tag", "v3.1.0-rc.1", commit({
+        "package.json": rcUpstream.get("package/package.json"),
+        LICENSE: rcUpstream.get("package/LICENSE"),
+        NOTICE: rcUpstream.get("package/NOTICE"),
+        "LICENSING.md": rcUpstream.get("package/LICENSING.md"),
+        artifacts: { "archives.json": registry, [RC1.file]: rcArchive, [RC1.file.replace(/\.tgz$/u, ".sha256")]: `${RC1.sha256}  ${RC1.file}\n` }
+      })]);
+    }, TIMEOUT);
+
+    it("--require-c04-free writes the reviewed package, absent-verified, and --verify passes it; a changed byte of its LICENSING.md does not", async () => {
+      const out = join(temp, "rc1-c04-free");
+      const result = await cli(["--archive", archiveOf("3.1.0-rc.1"), "--out", out, "--require-c04-free"], { root: fixture });
+      expect(result.code, result.stderr).toBe(0);
+      expect(result.stdout).toContain(`(${RC1_TARBALL_BYTES} bytes, SHA-256 ${RC1_TARBALL_SHA256})`);
+      expect(result.stdout).toContain("c04 absent-verified (7 names of the series exempt in package/LICENSING.md, by its pinned SHA-256)");
+      const tarball = readFileSync(join(out, "zodiacs-engine-tropical-minimal-3.1.0-rc.1.tgz"));
+      expect(tarball.equals(rcBuilt.tarball)).toBe(true);
+      expect(readFileSync(join(out, "MANIFEST.json"), "utf8")).toBe(rcBuilt.manifestText);
+      expect(verifyBundle(join(out, "MANIFEST.json"))).toEqual([]);
+      const verified = await cli(["--verify", join(out, "MANIFEST.json")]);
+      expect(verified.code, verified.stderr).toBe(0);
+      // One byte of the delivered LICENSING.md: not the reviewed build, and, under an audit made to accept that
+      // build, not absent-verified either.
+      const changed = join(temp, "rc1-c04-changed");
+      mkdirSync(changed);
+      const members = readArchive(tarball);
+      const licensing = Buffer.from(members.get("package/LICENSING.md"));
+      licensing[licensing.length - 2] ^= 1;
+      members.set("package/LICENSING.md", licensing);
+      const repacked = gzipStored(writeTar([...members].map(([path, bytes]) => ({ path, bytes }))));
+      const manifest = JSON.parse(rcBuilt.manifestText);
+      Object.assign(manifest.files.find((file) => file.path === "package/LICENSING.md"), { sha256: sha256(licensing) });
+      Object.assign(manifest.tarball, { bytes: repacked.length, sha256: sha256(repacked) });
+      writeFileSync(join(changed, "MANIFEST.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+      writeFileSync(join(changed, manifest.tarball.name), repacked);
+      expect(verifyBundle(join(changed, "MANIFEST.json")).join("\n")).toMatch(/not the reviewed build of that archive/u);
+      expect((await cli(["--verify", join(changed, "MANIFEST.json")])).code).toBe(5);
+      const accepting = { ...REVIEWED_ARCHIVES, [RC1.sha256]: { ...audit, expectedTarballSha256: sha256(repacked), expectedTarballBytes: repacked.length } };
+      expect(verifyBundle(join(changed, "MANIFEST.json"), { reviewedArchives: accepting })).toEqual(["the manifest says c04 is absent-verified, which the tarball and C04_FREE_ARCHIVES do not bear out"]);
+    }, TIMEOUT);
+
+    it("refuses any tag of the untagged candidate: from --tag, in buildMinimal, and in a manifest --verify reads", async () => {
+      const out = join(temp, "rc1-tagged");
+      const found = sourceFromTag("v3.1.0-rc.1", { repo: fixture, checkout: fixture });
+      expect(found.commit).toBe(RC1.sourceCommit);
+      const result = await cli(["--tag", "v3.1.0-rc.1", "--out", out], { root: fixture });
+      expect(result.code).toBe(1);
+      expect(result.stderr).toContain("the tag v3.1.0-rc.1 names zodiacs-engine-3.1.0-rc.1.tgz, which the audit of 3.1.0-rc.1 records as untagged: no tag may name it");
+      expect(existsSync(out)).toBe(false);
+      for (const tag of ["v3.1.0-rc.1", "v3.0.0", "3.1.0-rc.1"]) {
+        expect(() => buildMinimal({ members: rcUpstream, source: { ...rcSource, tag, tagCommit: RC1.sourceCommit } }), tag).toThrow(/records as untagged: no tag may name it/u);
+      }
+      const tagged = join(temp, "rc1-tagged-manifest");
+      mkdirSync(tagged);
+      const manifest = JSON.parse(rcBuilt.manifestText);
+      manifest.source.tag = "v3.1.0-rc.1";
+      writeFileSync(join(tagged, "MANIFEST.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+      writeFileSync(join(tagged, manifest.tarball.name), rcBuilt.tarball);
+      expect(verifyBundle(join(tagged, "MANIFEST.json"))).toEqual(["the manifest's source.tag v3.1.0-rc.1 names an archive that its audit records as untagged, so its source.tag must be null"]);
+    }, TIMEOUT);
+  });
+});
+
+describe("3.1.0-rc.2: 3.1.0-rc.1's package with TIME_SCALE_DATA, established free of C04", () => {
+  const RC1 = CARRIED.find((entry) => entry.version === "3.1.0-rc.1");
+  const RC2 = CARRIED.find((entry) => entry.version === "3.1.0-rc.2");
+  /** Its golden package and manifest, and its generated LICENSING.md, whose names of C04 its own pin exempts. */
+  const RC2_TARBALL_SHA256 = "0ff349828022672abd1e37e729fd425de9b32f2a6feb1c38aaac0f977b517c6c";
+  const RC2_TARBALL_BYTES = 914_008;
+  const RC2_MANIFEST_SHA256 = "2372b77c64f3766b5df7bb99b2c02881b7953c98d4d1c79b77ca7a4aa72a022e";
+  const RC2_LICENSING_SHA256 = "4eaecf70d30150344380cf0c5f7b98946c7cea883d0e66ca85b684b292d3faa6";
+  const RC1_LICENSING_SHA256 = "c7e058629a224a852dce1e04e5eec4d75f9b1a4854be05a7a1f5e9ee7acfcfc7";
+  const NAMES = ["C04", "EOP 20 C04", "IERS EOP 20 C04", "IERS EOP C04", "eopc04", "eopc04-1972.txt", "eopc04.1962-now"];
+  /** The new declaration file, which holds the type of TIME_SCALE_DATA and no value. */
+  const DECLARATION = "dist/time-scale-data-C_2js6Ne.d.ts";
+  /** The files of 3.1.0-rc.1's package under this build's names, found independently of the script's map. */
+  const RENAMED = {
+    "dist/api-BFsYozbX.d.ts": "dist/api-_kWtbtKu.d.ts",
+    "dist/ayanamsa-B7kbU8q7.d.ts": "dist/ayanamsa-CIk98C_9.d.ts",
+    "dist/chunk-EUK3DYUB.js": "dist/chunk-T7S2V3M4.js",
+    "dist/chunk-JSDMRG5I.js": "dist/chunk-EZNNSOVC.js",
+    "dist/chunk-K6MR6GL3.js": "dist/chunk-TCZ56JZS.js",
+    "dist/chunk-MLDSOPVF.js": "dist/chunk-XRCV4UHB.js",
+    "dist/chunk-RSFJRXRT.js": "dist/chunk-GTABQMLZ.js",
+    "dist/chunk-ZBFIDPQP.js": "dist/chunk-POXCUKPQ.js",
+    "dist/chunk-ZUXPWKMB.js": "dist/chunk-ITOAWQSE.js",
+    "dist/ephemeris-lGj96Zgl.d.ts": "dist/ephemeris-eKZ9ckPN.d.ts",
+    "dist/houses-BQB-3Q5d.d.ts": "dist/houses-CDqtW-_w.d.ts",
+    "dist/internal-math-D5cYl-mT.d.ts": "dist/internal-math-CkgMWr3l.d.ts",
+    "dist/rulers-CFIjbzBw.d.ts": "dist/rulers-BdqAnfUy.d.ts",
+    "dist/time-bands-BC8FFCUK.d.ts": "dist/time-bands-MNwcfxuo.d.ts",
+    "dist/time-scale-B2wYx-ea.d.ts": "dist/time-scale-D_3BzyIb.d.ts",
+    "dist/types-97ssVEk_.d.ts": "dist/types-DRkVuNpv.d.ts",
+    "dist/zone-history-Dxg80Ce4.d.ts": "dist/zone-history-BGWw1hzz.d.ts"
+  };
+  const renamed = (path) => (Object.hasOwn(RENAMED, strip(path)) ? `package/${RENAMED[strip(path)]}` : path);
+  const unpinned = (files) => c04Status({ files, archiveSha256: RC2.sha256, registry: { [RC2.sha256]: { version: "3.1.0-rc.2" } } });
+  const found = (status) => status.markers.map(({ path, marker }) => `${path} ${marker}`).sort();
+  /** A generated notice split at its first copied section: the preamble the script writes, and the archive's text. */
+  const parts = (files, document) => {
+    const whole = text(files, document);
+    const at = whole.indexOf(document === "NOTICE" ? "\nAstronomy Engine\n----" : "\n# Licensing gate\n") + 1;
+    expect(at, document).toBeGreaterThan(0);
+    return { preamble: whole.slice(0, at), copied: whole.slice(at) };
+  };
+  const env = {
+    ...Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith("GIT_"))),
+    GIT_AUTHOR_NAME: "Zodiacs Admin", GIT_AUTHOR_EMAIL: "admin@zodiacs.org", GIT_AUTHOR_DATE: "2026-12-08T00:00:00Z",
+    GIT_COMMITTER_NAME: "Zodiacs Admin", GIT_COMMITTER_EMAIL: "admin@zodiacs.org", GIT_COMMITTER_DATE: "2026-12-08T00:00:00Z"
+  };
+  let rc1Upstream;
+  let rc1Built;
+  let rc1Minimal;
+  let rcUpstream;
+  let rcSource;
+  let rcBuilt;
+  let rcMinimal;
+  let audit;
+  beforeAll(() => {
+    expect(RC1, "artifacts/archives.json carries 3.1.0-rc.1").toBeTruthy();
+    expect(RC2, "artifacts/archives.json carries 3.1.0-rc.2").toBeTruthy();
+    const rc1Archive = readFileSync(archiveOf("3.1.0-rc.1"));
+    expect(sha256(rc1Archive)).toBe(RC1.sha256);
+    rc1Upstream = readArchive(rc1Archive);
+    rc1Built = buildMinimal({ members: rc1Upstream, source: { version: "3.1.0-rc.1", tag: null, commit: RC1.sourceCommit, archiveSha256: RC1.sha256, archiveFile: RC1.file } });
+    rc1Minimal = readArchive(rc1Built.tarball);
+    const rcArchive = readFileSync(archiveOf("3.1.0-rc.2"));
+    expect(sha256(rcArchive)).toBe(RC2.sha256);
+    rcUpstream = readArchive(rcArchive);
+    rcSource = { version: "3.1.0-rc.2", tag: null, commit: RC2.sourceCommit, archiveSha256: RC2.sha256, archiveFile: RC2.file };
+    rcBuilt = buildMinimal({ members: rcUpstream, source: rcSource });
+    rcMinimal = readArchive(rcBuilt.tarball);
+    audit = REVIEWED_ARCHIVES[RC2.sha256];
+  }, TIMEOUT);
+
+  it("builds the reviewed package: its tarball and manifest, 3.1.0-rc.1's profile under this build's names with one more declaration, and an untagged source", () => {
+    expect(RC2).toMatchObject({ sha256: "15faa40c3f83c5b8adb5c116a7fd6490ff9c7befd1db1209d279adf5fa76d7bc", bytes: 2_900_642, files: 108, sourceCommit: "29e3736cfc65c69c3342c6f201355994cdcb9dde" });
+    expect(audit).toMatchObject({ version: "3.1.0-rc.2", expectedCommit: RC2.sourceCommit, expectedTag: null, expectedTagCommit: null, expectedTarballSha256: RC2_TARBALL_SHA256, expectedTarballBytes: RC2_TARBALL_BYTES });
+    expect(sha256(rcBuilt.tarball)).toBe(RC2_TARBALL_SHA256);
+    expect(rcBuilt.tarball.length).toBe(RC2_TARBALL_BYTES);
+    expect(sha256(Buffer.from(rcBuilt.manifestText, "utf8"))).toBe(RC2_MANIFEST_SHA256);
+    expect(manifestProblems(rcBuilt.manifest)).toEqual([]);
+    expect(rcBuilt.manifest.source).toEqual({ name: "@zodiacs/engine", version: "3.1.0-rc.2", tag: null, commit: RC2.sourceCommit, archiveSha256: RC2.sha256 });
+    expect(rcBuilt.manifest.c04).toBe("absent-verified");
+    expect(rcBuilt.manifest.exports).toEqual(rc1Built.manifest.exports);
+    // 3.1.0-rc.1's 82 dist/ files, renamed where this build's hashes moved, and the declaration of TIME_SCALE_DATA.
+    expect(rcBuilt.plan.files).toEqual([...rc1Built.plan.files.map((path) => strip(renamed(`package/${path}`))), DECLARATION].sort(byBytes));
+    expect(rcBuilt.plan.files).toHaveLength(83);
+    expect(rcMinimal.size).toBe(87);
+    expect(text(rcMinimal, DECLARATION)).toContain("declare const TIME_SCALE_DATA: TimeScaleData;");
+    expect(retainedAudit(rcUpstream, ["package/LICENSE", ...rcBuilt.plan.files.map((path) => `package/${path}`)])).toEqual({ ...audit.retained });
+    expect(audit.retained).toEqual({ files: 84, bytes: 793_855, digest: "50139ee8d12e674461f5f8946192d777515bc755ee2e39feb6fc8b47a4a854b2" });
+    expect(audit.omitted).toEqual(rcBuilt.omittedFiles.map((path) => `package/${path}`));
+    expect(audit.omitted).toEqual(REVIEWED_ARCHIVES[RC1.sha256].omitted.map(renamed));
+    for (const document of ["NOTICE", "LICENSING.md"]) expect(text(rcMinimal, document)).toContain("zodiacs-engine-3.1.0-rc.2.tgz");
+    expect(rcMinimal.get("package/LICENSE").equals(rc1Minimal.get("package/LICENSE"))).toBe(true);
+  });
+
+  it("holds 3.1.0-rc.1's notices: the same upstream bytes and reviews, every probe absent, and generated text that differs only in its preamble", () => {
+    for (const document of ["NOTICE", "LICENSING.md", "LICENSE"]) {
+      expect(rcUpstream.get(`package/${document}`).equals(rc1Upstream.get(`package/${document}`)), document).toBe(true);
+    }
+    for (const document of ["NOTICE", "LICENSING.md"]) {
+      const review = REVIEWS[document][sha256(rcUpstream.get(`package/${document}`))];
+      expect(review.version, document).toBe("3.1.0-rc.1");
+      for (const [title, decision, list] of review.sections) {
+        if (decision !== "drop") continue;
+        for (const probe of list) {
+          expect([...rcUpstream.values()].some((bytes) => bytes.includes(probe)), `${document} ${title}: ${probe} is in the full archive`).toBe(true);
+          expect([...rcMinimal].filter(([, bytes]) => bytes.includes(probe)).map(([path]) => path), `${document} ${title}: ${probe}`).toEqual([]);
+        }
+      }
+      // The copied sections are 3.1.0-rc.1's byte for byte; the preamble names this version, archive and file names.
+      const before = parts(rc1Minimal, document);
+      const after = parts(rcMinimal, document);
+      expect(after.copied, document).toBe(before.copied);
+      let preamble = before.preamble.replaceAll("3.1.0-rc.1", "3.1.0-rc.2").replaceAll(RC1.sha256, RC2.sha256);
+      for (const [from, to] of Object.entries(RENAMED)) preamble = preamble.replaceAll(from, to);
+      expect(after.preamble, document).toBe(preamble);
+    }
+    expect(forbiddenFindings(rcMinimal)).toEqual([]);
+  });
+
+  it("holds no C04 marker or name outside its LICENSING.md, whose own pin lists 3.1.0-rc.1's seven names; neither candidate's pin covers the other's file", () => {
+    const outside = [...rcMinimal].filter(([path]) => path !== "package/LICENSING.md");
+    expect(outside).toHaveLength(86);
+    for (const [path, bytes] of outside) {
+      const latin1 = bytes.toString("latin1");
+      expect(unpinned(new Map([[path, bytes]])).markers, path).toEqual([]);
+      expect(latin1.includes("C04"), path).toBe(false);
+      expect(/eopc04/iu.test(latin1), path).toBe(false);
+    }
+    const licensing = rcMinimal.get("package/LICENSING.md");
+    expect(sha256(licensing)).toBe(RC2_LICENSING_SHA256);
+    expect(sha256(rc1Minimal.get("package/LICENSING.md"))).toBe(RC1_LICENSING_SHA256);
+    expect(found(unpinned(rcMinimal))).toEqual(NAMES.map((name) => `package/LICENSING.md ${name}`).sort());
+    const entry = C04_FREE_ARCHIVES[RC2.sha256];
+    expect(entry.version).toBe("3.1.0-rc.2");
+    for (const evidence of ["docs/evidence/3.1.0-rc.1-20261207/", "docs/evidence/3.1.0-rc.2-20261208/"]) expect(entry.evidence).toContain(evidence);
+    expect(Object.keys(entry.prose)).toEqual(["package/LICENSING.md"]);
+    expect(entry.prose["package/LICENSING.md"]).toMatchObject({ sha256: RC2_LICENSING_SHA256, names: NAMES });
+    expect(rcBuilt.c04).toEqual({
+      status: "absent-verified", markers: [], listed: true,
+      exempted: expect.arrayContaining(NAMES.map((marker) => expect.objectContaining({ path: "package/LICENSING.md", marker })))
+    });
+    expect(rcBuilt.c04.exempted).toHaveLength(NAMES.length);
+    // Each pin exempts its own candidate's bytes alone, and one changed byte counts every name again.
+    expect(c04Status({ files: rcMinimal, archiveSha256: RC2.sha256, registry: { [RC2.sha256]: C04_FREE_ARCHIVES[RC1.sha256] } }).status).toBe("present");
+    expect(c04Status({ files: rc1Minimal, archiveSha256: RC1.sha256, registry: { [RC1.sha256]: entry } }).status).toBe("present");
+    const flipped = Buffer.from(licensing);
+    flipped[flipped.length - 2] ^= 1;
+    const tampered = c04Status({ files: new Map(rcMinimal).set("package/LICENSING.md", flipped), archiveSha256: RC2.sha256 });
+    expect(tampered.status).toBe("present");
+    expect(found(tampered)).toEqual([...NAMES, RC2_LICENSING_SHA256].map((name) => `package/LICENSING.md ${name}`).sort());
+    expect(c04Status({ files: new Map(rcMinimal).set("package/dist/time.js", Buffer.concat([rcMinimal.get("package/dist/time.js"), Buffer.from("// IERS EOP 20 C04\n")])), archiveSha256: RC2.sha256 }).status).toBe("present");
+  });
+
+  it("inventories 3.1.0-rc.1's datasets under this build's names, the time-scale tables with TIME_SCALE_DATA, and no C04", () => {
+    const previous = REVIEWED_ARCHIVES[RC1.sha256].datasets;
+    expect(audit.datasets.map((item) => item.id)).toEqual(previous.map((item) => item.id));
+    for (const [index, item] of audit.datasets.entries()) {
+      const before = previous[index];
+      if (item.id === "time-scale-tables") continue;
+      expect({ ...item, files: [...item.files] }, item.id).toMatchObject({ dataset: before.dataset, scope: before.scope, licence: before.licence, status: before.status, files: before.files.map(renamed).sort() });
+    }
+    expect(rcBuilt.manifestText).not.toMatch(/C04/u);
+    expect(rcBuilt.manifestText).not.toMatch(/eopc04/iu);
+    const scales = audit.datasets.find((item) => item.id === "time-scale-tables");
+    const scalesBefore = previous.find((item) => item.id === "time-scale-tables");
+    expect(scales).toMatchObject({ dataset: scalesBefore.dataset, licence: scalesBefore.licence, status: "retained", files: ["package/dist/chunk-GTABQMLZ.js"] });
+    expect(scales.scope.startsWith(`${scalesBefore.scope}; and TIME_SCALE_DATA`)).toBe(true);
+    // The dates are the tables' own: the list's, and the UT1 table's MJDs 41684, 61307 and 61680 at 0h UTC.
+    const chunk = text(rcMinimal, "dist/chunk-GTABQMLZ.js");
+    const iso = (mjd) => new Date((mjd - 40_587) * 86_400_000).toISOString().slice(0, 10);
+    for (const field of ["from: 41684,", "observedTo: 61307,", "to: 61680,", 'updated: "2026-07-06"', 'expires: "2027-06-28"', 'digest: "e9c16e213326bfa3"']) expect(chunk, field).toContain(field);
+    expect(chunk).toContain(`ut1: /* @__PURE__ */ Object.freeze({ version: "2026-09-24", digest: "e9c16e213326bfa3", from: "${iso(41_684)}", observedTo: "${iso(61_307)}", to: "${iso(61_680)}" })`);
+    expect(chunk).toContain('leapSeconds: /* @__PURE__ */ Object.freeze({ updated: "2026-07-06", expires: "2027-06-28" })');
+    expect(audit.datasets.find((item) => item.id === "tt-minus-tai").files).toEqual(["package/dist/chunk-GTABQMLZ.js", "package/dist/receipt.js", "package/dist/time-bands-MNwcfxuo.d.ts", "package/dist/time-scale-D_3BzyIb.d.ts"]);
+    // The sweep, as for 3.0.0 and 3.1.0-rc.1: every file with a long decimal constant is held by a dataset.
+    const held = new Set(audit.datasets.flatMap((item) => item.files));
+    const unheld = [];
+    for (const [path, bytes] of rcUpstream) {
+      if (!/\.js$/u.test(path) || path.includes("/tzdb-")) continue;
+      const code = bytes.toString("utf8").split("\n").filter((line) => !/^\s*(?:\/\/|\*)/u.test(line)).join("\n");
+      const decimals = [...new Set(code.match(/(?<![\w.])-?\d+\.\d{4,}(?:e-?\d+)?/gu) ?? [])].filter((value) => value !== "359.99999999999994");
+      if (decimals.length > 0 && !held.has(path)) unheld.push(`${path}: ${decimals.slice(0, 4).join(" ")}`);
+    }
+    expect(unheld).toEqual([]);
+  });
+
+  it("gives a consumer TIME_SCALE_DATA from the root and ./time, one frozen object, through import and require()", () => {
+    const consumer = join(temp, "rc2-consumer");
+    const modules = join(consumer, "node_modules");
+    unpackInto(rcMinimal, join(modules, "@zodiacs", "engine-tropical-minimal"));
+    cpSync(at("node_modules/astronomy-engine"), join(modules, "astronomy-engine"), { recursive: true, filter: (path) => !basename(path).startsWith("._") });
+    writeFileSync(join(consumer, "probe.mjs"), `
+import { createRequire } from "node:module";
+import * as root from "@zodiacs/engine-tropical-minimal";
+import * as time from "@zodiacs/engine-tropical-minimal/time";
+const require = createRequire(import.meta.url);
+const required = require("@zodiacs/engine-tropical-minimal/time");
+const data = time.TIME_SCALE_DATA;
+console.log(JSON.stringify({
+  version: root.ENGINE_VERSION,
+  same: root.TIME_SCALE_DATA === data,
+  required: required.TIME_SCALE_DATA === data,
+  frozen: [Object.isFrozen(data), Object.isFrozen(data.leapSeconds), Object.isFrozen(data.ut1)],
+  data
+}));
+`);
+    const result = spawnSync(process.execPath, ["--no-warnings", "probe.mjs"], { cwd: consumer, encoding: "utf8", timeout: TIMEOUT });
+    expect(result.status, result.stderr).toBe(0);
+    expect(JSON.parse(result.stdout)).toEqual({
+      version: "3.1.0-rc.2", same: true, required: true, frozen: [true, true, true],
+      data: {
+        leapSeconds: { updated: "2026-07-06", expires: "2027-06-28" },
+        ut1: { version: "2026-09-24", digest: "e9c16e213326bfa3", from: "1973-01-02", observedTo: "2026-09-24", to: "2027-10-02" },
+        expires: "2027-06-28"
+      }
+    });
+    for (const declaration of ["dist/index.d.ts", "dist/time.d.ts"]) expect(text(rcMinimal, declaration), declaration).toMatch(/\bTIME_SCALE_DATA\b/u);
+  }, TIMEOUT);
+
+  describe("from a repository whose HEAD carries it", () => {
+    // As for 3.1.0-rc.1: a repository made here that borrows this one's objects, with HEAD a child of the archive's
+    // source commit whose committed artifacts/archives.json is this checkout's.
+    let fixture;
+    const gitIn = (cwd, args, input) => execFileSync("git", ["-c", "commit.gpgSign=false", "-c", "tag.gpgSign=false", "-C", cwd, ...args], { env, input, maxBuffer: 64 * 1024 * 1024 }).toString("utf8").trim();
+    const tree = (files) => gitIn(fixture, ["mktree"], `${Object.entries(files).map(([name, value]) => (Buffer.isBuffer(value) || typeof value === "string"
+      ? `100644 blob ${gitIn(fixture, ["hash-object", "-w", "--stdin"], value)}\t${name}`
+      : `040000 tree ${tree(value)}\t${name}`)).join("\n")}\n`);
+    beforeAll(() => {
+      fixture = join(temp, "rc2-repo");
+      mkdirSync(fixture);
+      gitIn(fixture, ["-c", "init.defaultBranch=main", "init", "-q"]);
+      const common = resolve(ROOT, gitIn(ROOT, ["rev-parse", "--git-common-dir"]));
+      writeFileSync(join(fixture, ".git", "objects", "info", "alternates"), `${join(common, "objects")}\n`);
+      const registry = readFileSync(at("artifacts/archives.json"));
+      gitIn(fixture, ["update-ref", "refs/heads/main", gitIn(fixture, ["commit-tree", tree({ artifacts: { "archives.json": registry } }), "-p", RC2.sourceCommit, "-m", "fixture"])]);
+      mkdirSync(join(fixture, "artifacts"));
+      writeFileSync(join(fixture, "artifacts", "archives.json"), registry);
+    }, TIMEOUT);
+
+    it("--require-c04-free writes the reviewed package, absent-verified, and --verify passes it; --tag finds no tag of it", async () => {
+      const out = join(temp, "rc2-c04-free");
+      const result = await cli(["--archive", archiveOf("3.1.0-rc.2"), "--out", out, "--require-c04-free"], { root: fixture });
+      expect(result.code, result.stderr).toBe(0);
+      expect(result.stdout).toContain(`(${RC2_TARBALL_BYTES} bytes, SHA-256 ${RC2_TARBALL_SHA256})`);
+      expect(result.stdout).toContain("c04 absent-verified (7 names of the series exempt in package/LICENSING.md, by its pinned SHA-256)");
+      expect(readFileSync(join(out, "zodiacs-engine-tropical-minimal-3.1.0-rc.2.tgz")).equals(rcBuilt.tarball)).toBe(true);
+      expect(readFileSync(join(out, "MANIFEST.json"), "utf8")).toBe(rcBuilt.manifestText);
+      expect(verifyBundle(join(out, "MANIFEST.json"))).toEqual([]);
+      const verified = await cli(["--verify", join(out, "MANIFEST.json")]);
+      expect(verified.code, verified.stderr).toBe(0);
+      // Its manifest's c04 is checked both ways: present beside this absent-verified tarball is refused.
+      const flipped = join(temp, "rc2-c04-flipped");
+      mkdirSync(flipped);
+      const manifest = JSON.parse(rcBuilt.manifestText);
+      manifest.c04 = "present";
+      writeFileSync(join(flipped, "MANIFEST.json"), `${JSON.stringify(manifest, null, 2)}\n`);
+      writeFileSync(join(flipped, manifest.tarball.name), rcBuilt.tarball);
+      expect(verifyBundle(join(flipped, "MANIFEST.json"))).toEqual(["the manifest says c04 is present, but the tarball and C04_FREE_ARCHIVES make it absent-verified"]);
+      expect((await cli(["--verify", join(flipped, "MANIFEST.json")])).code).toBe(5);
+      for (const tag of ["v3.1.0-rc.2", "v3.1.0-rc.1"]) {
+        expect(() => buildMinimal({ members: rcUpstream, source: { ...rcSource, tag, tagCommit: RC2.sourceCommit } }), tag).toThrow(/records as untagged: no tag may name it/u);
+      }
+    }, TIMEOUT);
   });
 });

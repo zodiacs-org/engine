@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
-import { LAST_LEAP_SECOND_MJD, build, parseC04, parseFinalsRows, parseLeapSeconds, readSources, render } from "./build-time-scales.mjs";
+import * as generator from "./build-time-scales.mjs";
+import { LAST_LEAP_SECOND_MJD, build, parseFinalsRows, parseLeapSeconds, readSources, render } from "./build-time-scales.mjs";
 
 /*
  * The generator's inputs are committed (scripts/time-scale-sources/), so its
@@ -13,30 +14,50 @@ import { LAST_LEAP_SECOND_MJD, build, parseC04, parseFinalsRows, parseLeapSecond
 describe("scripts/build-time-scales.mjs", () => {
   const root = fileURLToPath(new URL("..", import.meta.url));
   const sources = readSources(root);
-  const inputs = () => ({ leapText: sources.leapText, finals: parseFinalsRows(sources.finalsText), c04: parseC04(sources.c04Text) });
+  const inputs = () => ({ leapText: sources.leapText, finals: parseFinalsRows(sources.finalsText) });
 
   it("rebuilds src/time-scale-data.ts byte for byte from its committed sources", () => {
     const committed = readFileSync(new URL("../src/time-scale-data.ts", import.meta.url), "utf8");
     expect(render(build(inputs()))).toBe(committed);
   });
 
-  it("joins C04's 1972 to finals2000A.all on a knot, with the table's bound over both", () => {
-    const { table, stats } = build(inputs());
-    expect([table.from, table.finalsFrom, table.to]).toEqual([41_317, 41_684, 61_680]);
-    expect(stats.c04).toBe(367);
-    expect(stats.finals).toBe(19_997);
-    expect(Math.max(stats.worst.c04, stats.worst.finals)).toBeLessThanOrEqual(table.bound);
-    expect((table.finalsFrom - (table.from + 1)) % table.step).toBe(0);
+  it("begins the table with finals2000A.all on 1973-01-02, its grid on that day, with the table's bound over every row", () => {
+    const { table, stats, knots } = build(inputs());
+    expect([table.from, table.observedTo, table.to]).toEqual([41_684, 61_307, 61_680]);
+    expect(stats.rows).toBe(19_997);
+    expect(stats.worst).toBeLessThanOrEqual(table.bound);
+    expect(table.bound).toBe(0.00079);
+    // Every third day from the first row, and the last row: 6,667 knots.
+    expect(knots[0]).toBe(table.from);
+    expect(knots.slice(0, -1).every((mjd, index) => mjd === table.from + index * table.step)).toBe(true);
+    expect(knots.at(-1)).toBe(table.to);
+    expect(knots).toHaveLength(6667);
+    // 1972 is the leap-second list's and the ΔT model's (src/time-scale.ts): the table begins 367 days after the list.
+    expect(table.from - (parseLeapSeconds(sources.leapText).rows[0][0] / 86400 + 15020)).toBe(367);
   });
 
-  it("refuses rows that leave a gap before finals2000A.all, and a list whose own hash fails", () => {
-    const { finals, c04, leapText } = inputs();
-    expect(() => build({ leapText, finals, c04: c04.slice(0, -1) })).toThrow(/day before finals2000A begins/);
+  it("reads no series but finals2000A.all and the leap-second list", () => {
+    const { table } = build(inputs());
+    expect(Object.keys(table)).not.toContain("earlySource");
+    expect(Object.keys(table)).not.toContain("head");
+    expect(Object.keys(generator).sort()).toEqual(
+      ["FINALS", "LAST_LEAP_SECOND_MJD", "LEAP_SECONDS", "SOURCES", "build", "finalsRowsText", "parseFinals", "parseFinalsRows", "parseLeapSeconds", "readSources", "render"].sort()
+    );
+    const text = render(build(inputs()));
+    expect(text).not.toMatch(/\bC04\b|eopc04/i);
+    expect(existsSync(new URL("./time-scale-sources/eopc04-1972.txt", import.meta.url))).toBe(false);
+  });
+
+  it("refuses a table that does not begin after the leap-second list, and a list whose own hash fails", () => {
+    const { finals, leapText } = inputs();
+    // Rows from 1971-12-31 on, made up: the first falls before the list's first day.
+    const early = [[41_316, "I", 0, 0], ...finals];
+    expect(() => build({ leapText, finals: early })).toThrow(/does not begin after the leap-second list/);
     expect(() => parseLeapSeconds(leapText.replace(/^(3692217600\s+)37/m, "$138"))).toThrow(/does not match its #h/);
   });
 
   it("stops on a leap second after 2017-01-01, which would break the continuous-UTC rule", () => {
-    const { finals, c04, leapText } = inputs();
+    const { finals, leapText } = inputs();
     expect(LAST_LEAP_SECOND_MJD).toBe(57_754);
     // The committed list's last change is 2017-01-01 (NTP 3692217600), to 37 s.
     const last = parseLeapSeconds(leapText).rows.at(-1);
@@ -50,9 +71,25 @@ describe("scripts/build-time-scales.mjs", () => {
     const words = sha1.match(/.{8}/g).join(" ");
     const forged = lines.map((line) => (line.startsWith("#h") ? `#h\t${words}` : line)).join("\n");
     expect(parseLeapSeconds(forged).rows.at(-1)).toEqual([3_912_019_200, 38]);
-    expect(() => build({ leapText: forged, finals, c04 })).toThrow(/after 2017-01-01/);
+    expect(() => build({ leapText: forged, finals })).toThrow(/after 2017-01-01/);
     // The committed list passes it.
-    expect(() => build({ leapText, finals, c04 })).not.toThrow();
+    expect(() => build({ leapText, finals })).not.toThrow();
+  });
+
+  it("sets TIME_SCALE_DATA.expires to the earlier of leapSeconds.expires and ut1.to in both orderings", () => {
+    const { finals, leapText } = inputs();
+    // Committed sources: leap-second list expires 2027-06-28, earlier than UT1 table end 2027-10-02.
+    expect(render(build({ leapText, finals }))).toContain('  expires: "2027-06-28"\n');
+    // Synthetic list expiring 2027-12-28 (NTP 4038940800), later than UT1 table end 2027-10-02.
+    const laterNtp = (Date.UTC(2027, 11, 28) / 1000) + 2_208_988_800;
+    const lines = leapText.split("\n").map((line) => (line.startsWith("#@") ? `#@\t${laterNtp}` : line));
+    const { updated, expires, rows } = parseLeapSecondsLoose(lines.join("\n"));
+    const sha1 = createHash("sha1").update([updated, expires, ...rows.flat()].join("")).digest("hex");
+    const words = sha1.match(/.{8}/g).join(" ");
+    const laterList = lines.map((line) => (line.startsWith("#h") ? `#h\t${words}` : line)).join("\n");
+    const rendered = render(build({ leapText: laterList, finals }));
+    expect(rendered).toContain('leapSeconds: /*#__PURE__*/ Object.freeze({ updated: "2026-07-06", expires: "2027-12-28" })');
+    expect(rendered).toContain('  expires: "2027-10-02"\n');
   });
 });
 

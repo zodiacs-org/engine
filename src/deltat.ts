@@ -3,8 +3,9 @@
  *
  * The argument is astronomy-engine's `ut`, days since 2000-01-01T12:00Z on
  * UT1. Years are y = 2000 + ut / 365.25, so y = 2027 falls on
- * 2027-01-01T06:00Z. Charts use the model before 1972 and after the IERS UT1
- * table (docs/time.md).
+ * 2027-01-01T06:00Z. Charts use the model before 1972, for UT1 in 1972 (where
+ * TT comes from the leap seconds), and after the IERS UT1 table
+ * (docs/time.md).
  *
  * - y < −720, "long-term": the integral of Stephenson, Morrison & Hohenkerk
  *   2016 (SMH, Proc. R. Soc. A 472: 20160404, CC BY 4.0), eq. (5.1),
@@ -16,8 +17,8 @@
  * - 1941 ≤ y < 1956, "reconstructed": whole-year knots from USNO's
  *   historic_deltat.data.
  * - 1956 ≤ y ≤ the last observed day, "observed": whole-year knots from USNO
- *   to 1961, IERS 20 C04 to 1972 and IERS finals2000A (rows flagged I) after,
- *   then a knot at the last observed day. Linear between knots.
+ *   to 1973 and IERS finals2000A (rows flagged I) after, then a knot at the
+ *   last observed day. Linear between knots.
  * - To the last predicted day, "predicted": four evenly spaced knots from
  *   Bulletin A's predictions (finals2000A rows flagged P).
  * - After it, "extrapolated": the prediction window's slope, damped with
@@ -29,6 +30,11 @@
  * is a band built from measured indicators, and before 1620 an estimate, not
  * a calibrated 1-σ. Sources, licences and every number:
  * docs/platform/evidence/deltat-2026-09-25/ in the Zodiacs site repository.
+ * From 3.1.0-rc.1 the knots from 1941 to 1973 are USNO's historic_deltat.data
+ * alone (scripts/build-deltat-table.mjs checks every knot against its
+ * sources), and the band's floor before 1956 and its slope after ten years
+ * were derived again from USNO and finals2000A data, unchanged
+ * (docs/evidence/3.1.0-rc.1-20261207/).
  */
 
 /**
@@ -90,16 +96,16 @@ export interface DeltaTTable {
 
 export const DELTA_T_MODEL = "zodiacs-deltat/1";
 
-/** This release's table: IERS files of 2026-09-24. Frozen. */
+/** This release's table: USNO's historic_deltat.data to 1973, then IERS finals2000A.all of 2026-09-24. Frozen. */
 export const DELTA_T_TABLE: DeltaTTable = /*#__PURE__*/ Object.freeze({
   version: "2026-09-24",
-  digest: "6371988c510a1c6c",
+  digest: "8b631e8e2776bd7d",
   from: 1941,
   observedTo: 61307,
   predictedTo: 61680,
   knots: /*#__PURE__*/ Object.freeze([
-    2482, 48, 47, 50, 49, 51, 50, 48, 45, 45, 42, 40, 39, 36, 35, 28, 33, 49, 50, 48, 43, 42, 47, 56, 71, 80,
-    89, 87, 90, 98, 99, 106, 114, 111, 100, 98, 106, 101, 106, 95, 84, 79, 79, 83, 55, 53, 45, 50, 48, 56,
+    2482, 48, 47, 50, 49, 51, 50, 48, 45, 45, 42, 40, 39, 36, 35, 28, 33, 49, 50, 48, 43, 41, 48, 56, 71, 81,
+    88, 86, 91, 98, 99, 106, 114, 111, 100, 98, 106, 101, 106, 95, 84, 79, 79, 83, 55, 53, 45, 50, 48, 56,
     71, 74, 81, 86, 81, 84, 66, 68, 50, 36, 26, 21, 17, 10, 12, 16, 30, 31, 32, 29, 25, 28, 31, 37, 36, 46,
     49, 38, 25, 14, 0, -7, -9, -2, -4, -3, 9, 10, 7, 1, -5
   ])
@@ -229,8 +235,10 @@ function sigma(t: number): number {
 /**
  * ΔT of the model alone at astronomy-engine's UT, days since 2000-01-01T12:00
  * on UT1 (not epoch milliseconds), with its band and the part of the model
- * that answered. A chart from 1972 to the end of the IERS UT1 table uses IERS
- * instead (`iers-utc/1`; docs/time.md), so its ΔT can differ from this.
+ * that answered. A chart from 1973-01-02 to the end of the IERS UT1 table
+ * uses IERS instead (`iers-utc/1`; docs/time.md), so its ΔT can differ from
+ * this; one in 1972 takes its UT1 from this model and its TT from the leap
+ * seconds.
  * RangeError for a non-finite input.
  */
 export function deltaTAt(ut: number): DeltaT {

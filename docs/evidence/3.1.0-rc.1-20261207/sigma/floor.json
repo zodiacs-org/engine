@@ -1,0 +1,66 @@
+{
+  "what": "The floor F of the zodiacs-deltat/1 σ band before 1956: RMS of Table S15 (2016) minus USNO historic_deltat.data TT - UT1, rounded up to 0.01 s. No IERS C04 data is read.",
+  "residual": "S15(y) - USNO(y) in seconds; S15 is Table S15 (2016) as its piecewise cubics, row i for K_i <= y < K_i+1; USNO(y) is linear in decimal year between the half-year rows around y",
+  "dayToYear": "y = 2000 + (MJD - 51544.5) / 365.25 at 0h UTC of the day, the model's argument; the original tool (derive_sigma.py with lib.py's year_of_mjd) used the same mapping",
+  "rounding": "ceil(100 * RMS - 1e-9) / 100, as the original tool",
+  "engineFloorSeconds": 0.46,
+  "derivedFloorSeconds": 0.46,
+  "unchanged": true,
+  "binding": {
+    "grid": "every day at 0h UTC, 1962-01-01 to 1971-12-31",
+    "firstYear": 1962,
+    "lastYear": 1971.995893,
+    "n": 3652,
+    "rmsSeconds": 0.457233,
+    "maxAbsSeconds": 0.659857,
+    "rmsRoundedUpSeconds": 0.46
+  },
+  "sensitivity": [
+    {
+      "grid": "the 20 half-year USNO rows 1962.0 to 1971.5",
+      "n": 20,
+      "rmsSeconds": 0.458395,
+      "maxAbsSeconds": 0.65856,
+      "rmsRoundedUpSeconds": 0.46
+    },
+    {
+      "grid": "the 10 whole-year USNO rows 1962.0 to 1971.0",
+      "n": 10,
+      "rmsSeconds": 0.452704,
+      "maxAbsSeconds": 0.645,
+      "rmsRoundedUpSeconds": 0.46
+    },
+    {
+      "grid": "every day at 0h UTC, 1962-01-01 to 1971-12-29",
+      "firstYear": 1962,
+      "lastYear": 1971.990418,
+      "n": 3650,
+      "rmsSeconds": 0.457336,
+      "maxAbsSeconds": 0.659857,
+      "rmsRoundedUpSeconds": 0.46
+    },
+    {
+      "grid": "every day at 0h UTC, 1962-01-01 to 1972-01-01",
+      "firstYear": 1962,
+      "lastYear": 1971.998631,
+      "n": 3653,
+      "rmsSeconds": 0.457182,
+      "maxAbsSeconds": 0.659857,
+      "rmsRoundedUpSeconds": 0.46
+    }
+  ],
+  "inputs": [
+    {
+      "file": "docs/evidence/3.1.0-rc.1-20261207/sigma/Table-S15.txt",
+      "sha256": "b972e922e6a2b666c7fb4baa4014b84818066458a3c3d300d630d991621cd037",
+      "bytes": 5194,
+      "what": "Table S15 of Stephenson, Morrison & Hohenkerk 2016 (CC BY 4.0), copied unchanged"
+    },
+    {
+      "file": "scripts/time-scale-sources/historic_deltat.data",
+      "sha256": "9f43514119060601a00624a5d9287a91b0b1f5e12bec5209bbabda90b392b70b",
+      "bytes": 30345,
+      "what": "USNO historic_deltat.data (https://maia.usno.navy.mil/ser7/historic_deltat.data, Last-Modified 2026-06-18T17:26:25Z), TT - UT1 at half-year steps"
+    }
+  ]
+}

@@ -356,7 +356,7 @@ interface TimeBands {
 
 interface TimeScale {
     input: TimeScaleName;
-    basis: "iers" | "continuous-utc" | "delta-t" | "pinned";
+    basis: "iers" | "leap-utc-model-ut1" | "continuous-utc" | "delta-t" | "pinned";
     ut1MinusUtc: Ut1MinusUtc | null;
     leapSeconds: LeapSeconds | null;
 }

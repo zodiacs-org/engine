@@ -1,0 +1,58 @@
+{
+  "build": {
+    "engine": "@zodiacs/engine@3.1.0-rc.1",
+    "node": "24.13.0"
+  },
+  "leapSecondsBegin": {
+    "at": "1972-01-01T00:00:00.000Z",
+    "bases": [
+      "delta-t",
+      "leap-utc-model-ut1"
+    ],
+    "ttStepOnUtcInputMs": -44.54895,
+    "ut1StepOnUtcInputMs": -44.54895,
+    "ttStepOnUt1InputMs": 0,
+    "ut1StepOnTtInputMs": 0
+  },
+  "tableBegins": {
+    "at": "1973-01-02T00:00:00.000Z",
+    "bases": [
+      "leap-utc-model-ut1",
+      "iers"
+    ],
+    "ttStepOnUtcInputMs": 0,
+    "ut1StepOnUtcInputMs": -2.201172,
+    "ut1MinusUtcBefore": {
+      "seconds": 0.8102012035701165,
+      "sigma": 0.03,
+      "source": "model"
+    },
+    "ut1MinusUtcFrom": {
+      "seconds": 0.8079999999999998,
+      "sigma": 0.002103,
+      "source": "observed"
+    },
+    "firstUt1": "1973-01-02T00:00:00.808Z",
+    "firstUt1AfterUtcMs": 808,
+    "ttStepOnUt1InputMs": 2.201172,
+    "ut1StepOnTtInputMs": -2.201172,
+    "utcLabelsWithTableUt1Ms": 2.201263427734375,
+    "bisectionWidthMs": 0.0000152587890625
+  },
+  "leapSecondIdentityMaxSeconds": 0,
+  "bridgeLargestUt1MinusUtc": {
+    "seconds": 0.8132402178019262,
+    "at": "1973-01-01T00:00:00.000Z",
+    "siderealArcsec": 12.232000748355254
+  },
+  "tableFrom1973": {
+    "finalsDays": 19997,
+    "maxDifferenceFromDailyRowsSeconds": 0.0007881000000017069,
+    "instantsBridged": 0,
+    "instantsCompared": 59991,
+    "identicalToThe3_0_0ArchiveButTheDigest": 59991,
+    "digests": [
+      "064d98b4a531053a -> e9c16e213326bfa3"
+    ]
+  }
+}

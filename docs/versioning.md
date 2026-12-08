@@ -25,7 +25,8 @@ the release it leads to.
   each string union (body names, flags, refusal reasons, frames, house
   systems) and the value of each constant its declaration fixes, except the
   constants that name a release or the data it carries, which change with
-  them (`ENGINE_VERSION`, `EPHEMERIS`, `DELTA_T_TABLE` and the like), and the
+  them (`ENGINE_VERSION`, `EPHEMERIS`, `DELTA_T_TABLE`, `TIME_SCALE_DATA`
+  and the like), and the
   tables that list a union's members (`HOUSE_SYSTEMS`, `CALC_BODIES`,
   `AYANAMSAS` and the like), which gain a member when a minor release adds it
   to the union (below). `api/` holds
@@ -107,7 +108,10 @@ string of digits. A minor or patch release may change a value:
 - when the engine computes it more accurately, or fixes a value that is
   wrong;
 - when a data table it carries is updated: the IERS leap seconds and
-  UT1 − UTC, the ΔT model's table, the time-zone database.
+  UT1 − UTC, the ΔT model's table, the time-zone database. From
+  3.1.0-rc.2 `TIME_SCALE_DATA` gives the dates of the IERS leap-second
+  list and UT1 − UTC table a build carries (`./time` and the root;
+  [time.md](time.md)).
 
 Every such change is listed in the CHANGELOG with its size. A value never
 moves by more than its published bound because of a refactoring, and the
@@ -157,6 +161,13 @@ is accepted from 0.1.1-rc.16, as rc.16's set is.
 A continuous-UTC set is accepted from engine 2.0.0-rc.3
 (`CONTINUOUS_UTC_RELEASE`). Earlier readers refuse a continuous-UTC envelope
 as `unsupported_feature` because it requires `time-basis-continuous-utc`.
+
+The two sets of the 1972 bridge (basis `leap-utc-model-ut1`, appended at
+indices 9 and 10 of `NATAL_RECEIPT_CONVENTION_SETS` in 3.1.0-rc.1) are
+accepted from engine 3.1.0-rc.1 (`LEAP_UTC_MODEL_UT1_RELEASE`) and require
+`time-basis-leap-utc-model-ut1`. The carried 3.0.0 archive refuses their
+envelopes as `unsupported_feature`, with the feature and with it taken out
+(`src/receipt-leap-utc-model-ut1.test.ts`, which runs that archive).
 
 A schema id is a permanent, opaque name. `NATAL_ENVELOPE_SCHEMA`,
 `NATAL_RECEIPT_SCHEMA` and `NATAL_DIAGNOSTIC_SCHEMA` keep the `draft-v1` they

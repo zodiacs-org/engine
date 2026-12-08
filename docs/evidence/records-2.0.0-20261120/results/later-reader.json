@@ -1,6 +1,6 @@
 {
   "reader": {
-    "engine": "3.0.0",
+    "engine": "3.1.0-rc.2",
     "entry": "dist/receipt.js",
     "node": "v22.22.2"
   },
@@ -3565,6 +3565,220 @@
           "sha256": "d60b6a9077062618ea7adfe91f926dbf0d394d2cfe0607db910e57d2fc8d3b1e",
           "read": "ok",
           "engineVersion": "3.0.0",
+          "conventionSet": 0,
+          "namesWriter": true,
+          "sameAsWritten": true,
+          "requiredFeatures": [
+            "convention-ids"
+          ],
+          "resultFlags": [
+            "no-time"
+          ],
+          "houses": null,
+          "timeBasis": "iers",
+          "ut1Source": "observed",
+          "replay": "accepted"
+        }
+      }
+    },
+    {
+      "version": "3.1.0-rc.1",
+      "status": "carried",
+      "sha256": "39764df0471fa78001731ac2376aad9d9e7bc60c65851f65b15708a47a01b475",
+      "digest": "verified",
+      "run": "loaded",
+      "inputs": {
+        "A": {
+          "written": "ok",
+          "bytes": 6976,
+          "sha256": "9b94e7643fb11576ffcbab423a8f3b0982585d8cf7dddd9605871d2c6321b58d",
+          "read": "ok",
+          "engineVersion": "3.1.0-rc.1",
+          "conventionSet": 0,
+          "namesWriter": true,
+          "sameAsWritten": true,
+          "requiredFeatures": [
+            "convention-ids"
+          ],
+          "resultFlags": [],
+          "houses": "placidus",
+          "timeBasis": "iers",
+          "ut1Source": "observed",
+          "replay": "accepted"
+        },
+        "B": {
+          "written": "ok",
+          "bytes": 6353,
+          "sha256": "814848ec4f9c2d4144d3f8464a637d6f0903200d23e6c262cd40f1cc28c80af2",
+          "read": "ok",
+          "engineVersion": "3.1.0-rc.1",
+          "conventionSet": 0,
+          "namesWriter": true,
+          "sameAsWritten": true,
+          "requiredFeatures": [
+            "convention-ids"
+          ],
+          "resultFlags": [],
+          "houses": "whole",
+          "timeBasis": "iers",
+          "ut1Source": "observed",
+          "replay": "accepted"
+        },
+        "C": {
+          "written": "ok",
+          "bytes": 7108,
+          "sha256": "a24f25cfdff552e75f702d161e9d6f1b411d317283e98d336fb314cffba74671",
+          "read": "ok",
+          "engineVersion": "3.1.0-rc.1",
+          "conventionSet": 7,
+          "namesWriter": true,
+          "sameAsWritten": true,
+          "requiredFeatures": [
+            "convention-ids",
+            "time-basis-continuous-utc"
+          ],
+          "resultFlags": [
+            "delta-t-extrapolated"
+          ],
+          "houses": "koch",
+          "timeBasis": "continuous-utc",
+          "ut1Source": "model",
+          "replay": "accepted"
+        },
+        "D": {
+          "written": "ok",
+          "bytes": 6874,
+          "sha256": "5a81492fcbd99867a714e8023950d4b3fb1d797eeaf14911296bc4c69ac4ad30",
+          "read": "ok",
+          "engineVersion": "3.1.0-rc.1",
+          "conventionSet": 0,
+          "namesWriter": true,
+          "sameAsWritten": true,
+          "requiredFeatures": [
+            "convention-ids"
+          ],
+          "resultFlags": [
+            "polar-fallback",
+            "polar-angles"
+          ],
+          "houses": "whole",
+          "timeBasis": "iers",
+          "ut1Source": "observed",
+          "replay": "accepted"
+        },
+        "E": {
+          "written": "ok",
+          "bytes": 6640,
+          "sha256": "a8c758b172b1a9f3366f910c9dab584c4cc4fb2b7d216835835e989c8a6a0a3a",
+          "read": "ok",
+          "engineVersion": "3.1.0-rc.1",
+          "conventionSet": 0,
+          "namesWriter": true,
+          "sameAsWritten": true,
+          "requiredFeatures": [
+            "convention-ids"
+          ],
+          "resultFlags": [
+            "no-time"
+          ],
+          "houses": null,
+          "timeBasis": "iers",
+          "ut1Source": "observed",
+          "replay": "accepted"
+        }
+      }
+    },
+    {
+      "version": "3.1.0-rc.2",
+      "status": "carried",
+      "sha256": "15faa40c3f83c5b8adb5c116a7fd6490ff9c7befd1db1209d279adf5fa76d7bc",
+      "digest": "verified",
+      "run": "loaded",
+      "inputs": {
+        "A": {
+          "written": "ok",
+          "bytes": 6976,
+          "sha256": "318e4e1574bf523d43db7f69d87599f83e8872ab4437aeb130113b42ee834cde",
+          "read": "ok",
+          "engineVersion": "3.1.0-rc.2",
+          "conventionSet": 0,
+          "namesWriter": true,
+          "sameAsWritten": true,
+          "requiredFeatures": [
+            "convention-ids"
+          ],
+          "resultFlags": [],
+          "houses": "placidus",
+          "timeBasis": "iers",
+          "ut1Source": "observed",
+          "replay": "accepted"
+        },
+        "B": {
+          "written": "ok",
+          "bytes": 6353,
+          "sha256": "ee8149ffaf580bdb691476c0a20253e2d847b723715723bda1834d80fe9fc125",
+          "read": "ok",
+          "engineVersion": "3.1.0-rc.2",
+          "conventionSet": 0,
+          "namesWriter": true,
+          "sameAsWritten": true,
+          "requiredFeatures": [
+            "convention-ids"
+          ],
+          "resultFlags": [],
+          "houses": "whole",
+          "timeBasis": "iers",
+          "ut1Source": "observed",
+          "replay": "accepted"
+        },
+        "C": {
+          "written": "ok",
+          "bytes": 7108,
+          "sha256": "aa0cd3345e34c30dcbd3196b033c4faa67d0f91fe9da3b68d5eefcdf0e2d1d66",
+          "read": "ok",
+          "engineVersion": "3.1.0-rc.2",
+          "conventionSet": 7,
+          "namesWriter": true,
+          "sameAsWritten": true,
+          "requiredFeatures": [
+            "convention-ids",
+            "time-basis-continuous-utc"
+          ],
+          "resultFlags": [
+            "delta-t-extrapolated"
+          ],
+          "houses": "koch",
+          "timeBasis": "continuous-utc",
+          "ut1Source": "model",
+          "replay": "accepted"
+        },
+        "D": {
+          "written": "ok",
+          "bytes": 6874,
+          "sha256": "b3ece3c844e2b394633a48763c87dbfcd082525f7617c1a031b88437df9bc3a2",
+          "read": "ok",
+          "engineVersion": "3.1.0-rc.2",
+          "conventionSet": 0,
+          "namesWriter": true,
+          "sameAsWritten": true,
+          "requiredFeatures": [
+            "convention-ids"
+          ],
+          "resultFlags": [
+            "polar-fallback",
+            "polar-angles"
+          ],
+          "houses": "whole",
+          "timeBasis": "iers",
+          "ut1Source": "observed",
+          "replay": "accepted"
+        },
+        "E": {
+          "written": "ok",
+          "bytes": 6640,
+          "sha256": "20828853cd8ddf7e629c75da1876ca60d4c36809f585da2410f2911a2258402b",
+          "read": "ok",
+          "engineVersion": "3.1.0-rc.2",
           "conventionSet": 0,
           "namesWriter": true,
           "sameAsWritten": true,
