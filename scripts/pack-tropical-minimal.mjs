@@ -218,6 +218,7 @@ export const REVIEWS = Object.freeze({
         ]]
       ].map((row) => Object.freeze(row)))
     }),
+    // The same bytes in 3.1.0-rc.2.
     bfe6d961282263959227e6818d3172455d7e1ddd8b9d42e3bcd94adaf55fba19: Object.freeze({
       version: "3.1.0-rc.1",
       head: "@zodiacs/engine notice\n========================\n\n",
@@ -286,6 +287,7 @@ export const REVIEWS = Object.freeze({
         ["The conformance suite", "keep"]
       ].map((row) => Object.freeze(row)))
     }),
+    // The same bytes in 3.1.0-rc.2.
     "98033c54c8c13673b1d27c75b72e993fa5ee87f568b2f48becf4003a29e1de28": Object.freeze({
       version: "3.1.0-rc.1",
       head: "",
@@ -329,7 +331,7 @@ export const REVIEWS = Object.freeze({
     })
   }),
   LICENSE: Object.freeze({
-    // The same bytes in 3.1.0-rc.1.
+    // The same bytes in 3.1.0-rc.1 and 3.1.0-rc.2.
     "9a8ab25f278db9d59a00ee82d1a82d63ee4891a9c417c53b4e2b9942aaab10df": Object.freeze({ version: "3.0.0" })
   })
 });
@@ -358,8 +360,8 @@ export const C04_MARKERS = Object.freeze([
  * digit (a full stop ends it unless a letter, digit, _ or - follows). Every
  * distinct match is reported with its file. In 3.0.0 these find
  * dist/chunk-LTALVVC6.js, dist/deltat.d.ts (its knots from "IERS 20 C04"),
- * NOTICE and LICENSING.md, and nothing else; in 3.1.0-rc.1, the generated
- * LICENSING.md alone. Every match is a name.
+ * NOTICE and LICENSING.md, and nothing else; in 3.1.0-rc.1 and 3.1.0-rc.2,
+ * the generated LICENSING.md alone. Every match is a name.
  */
 export const C04_PATTERNS = Object.freeze([
   Object.freeze({ pattern: /IERS\s+(?:EOP\s+)?(?:14|20)?\s*C04\b/gu, what: "the IERS C04 series named as a source" }),
@@ -387,6 +389,20 @@ export const C04_FREE_ARCHIVES = Object.freeze({
         sha256: "c7e058629a224a852dce1e04e5eec4d75f9b1a4854be05a7a1f5e9ee7acfcfc7",
         names: Object.freeze(["C04", "EOP 20 C04", "IERS EOP 20 C04", "IERS EOP C04", "eopc04", "eopc04-1972.txt", "eopc04.1962-now"]),
         why: "the kept sections Licensing gate, Owner confirmations, 7 December 2026 and IERS data record that 3.0.0 carried C04 rows, that 3.1.0-rc.1 removed them and the extract's file, and what the series' providers state, with the file and readme it came from; they name it and hold none of its values"
+      })
+    })
+  }),
+  // 3.1.0-rc.2 holds 3.1.0-rc.1's tables and notices, byte for byte, and adds TIME_SCALE_DATA, the tables' dates. Its
+  // generated LICENSING.md is 3.1.0-rc.1's but for the preamble (the version, the archive and its SHA-256, and the
+  // names of two files left out), so its digest is its own and its names of C04 are the same seven.
+  "15faa40c3f83c5b8adb5c116a7fd6490ff9c7befd1db1209d279adf5fa76d7bc": Object.freeze({
+    version: "3.1.0-rc.2",
+    evidence: "docs/evidence/3.1.0-rc.1-20261207/, as for 3.1.0-rc.1, whose time-scale and Delta T tables, NOTICE and LICENSING.md this archive holds byte for byte; docs/evidence/3.1.0-rc.2-20261208/ for TIME_SCALE_DATA, the tables' dates, which it adds",
+    prose: Object.freeze({
+      "package/LICENSING.md": Object.freeze({
+        sha256: "4eaecf70d30150344380cf0c5f7b98946c7cea883d0e66ca85b684b292d3faa6",
+        names: Object.freeze(["C04", "EOP 20 C04", "IERS EOP 20 C04", "IERS EOP C04", "eopc04", "eopc04-1972.txt", "eopc04.1962-now"]),
+        why: "the kept sections Licensing gate, Owner confirmations, 7 December 2026 and IERS data, the same bytes as in 3.1.0-rc.1, record that 3.0.0 carried C04 rows, that 3.1.0-rc.1 removed them and the extract's file, and what the series' providers state, with the file and readme it came from; they name it and hold none of its values"
       })
     })
   })
@@ -749,7 +765,56 @@ function renamedDatasets(datasets, renames, replaced) {
   return Object.freeze(result);
 }
 
-/** The exclusion audits (above, for their shape): 3.0.0's, and 3.1.0-rc.1's. */
+/**
+ * 3.1.0-rc.1's data inventory (ZOD-451): 3.0.0's, the same modules under the names this build gives them
+ * (RENAMED_IN_3_1_0_RC_1), but for the three datasets that hold the time scales, which no longer draw on IERS EOP 20
+ * C04, and the Delta T band, whose constants were derived again without it.
+ */
+const DATASETS_3_1_0_RC_1 = renamedDatasets(REVIEWED_THROUGH_3_0_0["0addb2f4d39ea4d8e87f54ad82a033a16a94859c78845f055d2208e04259a9a3"].datasets, RENAMED_IN_3_1_0_RC_1, {
+    "delta-t-table": dataset("delta-t-table", "retained", "Delta T table, model zodiacs-deltat/1",
+      "32 values of Table S15 of Stephenson, Morrison and Hohenkerk 2016, rounded to 0.01 s, and constants of its equations (4.1) and (5.1); from 1941, 91 values in 0.01 s (table digest 8b631e8e2776bd7d): the whole-year rows of 1941.0 to 1973.0 of USNO's historic_deltat.data, rounded to 0.01 s, then from 1974.0 values derived from IERS finals2000A.all (Bulletin A) of 2026-09-24, whose rows begin on 1973-01-02, with TAI - UTC from the IERS leap-second list",
+      "Table S15: CC BY 4.0, credited in NOTICE; historic_deltat.data: a work of the US Government; finals2000A.all: Distribution Statement A, approved for public release; leap-seconds.list: in the public domain, as its header states",
+      ["dist/chunk-5XND6IN2.js"], ["// src/deltat.ts", "8b631e8e2776bd7d"]),
+    "time-scale-tables": dataset("time-scale-tables", "retained", "TAI - UTC and UT1 - UTC tables, with their formal errors",
+      "the 28 changes of the IERS leap-second list (updated 2026-07-06, expiring 2027-06-28); UT1 - TAI in whole milliseconds (table digest e9c16e213326bfa3) from IERS finals2000A.all (Bulletin A) of 2026-09-24 alone, a knot on 1973-01-02 (MJD 41684) and every third day after it, then the table's last day (MJD 61680) as the final knot whether or not it falls on that grid, from which the engine rebuilds UT1 - UTC with the leap-second list; and the formal errors derived from finals2000A.all, observedErrors from 1973 and predictedErrors; no UT1 table before 1973-01-02: from 1972-01-01 to 1973-01-01 UT1 comes from the Delta T model (the time basis leap-utc-model-ut1)",
+      "leap-seconds.list: in the public domain, as its header states; finals2000A.all: Distribution Statement A, approved for public release",
+      ["dist/chunk-RSFJRXRT.js"], ["// src/time-scale-data.ts", "from: 41684,", "to: 61680,", "step: 3,", "firstYear: 1973,", "observedErrors:", "predictedErrors:", "e9c16e213326bfa3"]),
+    // The band's two constants that were first derived with C04, derived again without it: the floor before 1956 and
+    // the slope after ten years. The kept Owner confirmations section of the generated LICENSING.md restates both.
+    "delta-t-uncertainty": dataset("delta-t-uncertainty", "retained", "Delta T uncertainty band, before 1956 and after the observations",
+      "the band of Delta T's uncertainty before 1956 (SIG, pairs of year and seconds, linear between), built from measured indicators, with its floor of 0.46 s; before 1620 an estimate, not a calibrated 1-sigma; and its slope from ten years after the last observed day, 0.61 s a year (0.61 * h - 2.3052668 s at h years); the kept Owner confirmations section of LICENSING.md restates the floor and the slope",
+      "Zodiacs.org's own band; its sources, licences and numbers are in docs/platform/evidence/deltat-2026-09-25/ of the Zodiacs site repository, as src/deltat.ts says; for 3.1.0-rc.1 the floor (Table S15 of Stephenson, Morrison and Hohenkerk 2016 against USNO's historic_deltat.data at 0h UTC on every day from 1962-01-01 to 1971-12-31) and the slope (over 134 launches from 1851 to 2025, on an annual record of Table S15 to 1940, USNO's historic_deltat.data to 1973 and finals2000A.all after) were derived again from those sources alone, unchanged, as docs/evidence/3.1.0-rc.1-20261207/sigma/ of this repository records",
+      ["LICENSING.md", "dist/chunk-5XND6IN2.js"],
+      { "LICENSING.md": "The 0.46 s floor before 1956 and the 0.61 s a year", "dist/chunk-5XND6IN2.js": ["var SIG = [", "0.61 * h - 2.3052668"] }),
+    "tt-minus-tai": dataset("tt-minus-tai", "retained", "TT - TAI and the continuous-UTC offset",
+      "TT - TAI, 32.184 s exactly (TT_MINUS_TAI_MS), which the time-bands declarations state as TT = UTC + (TAI - UTC) + 32.184 s, and the continuous-UTC rule after the IERS table, TT = UTC + 69.184 s (TAI - UTC of 37 s plus 32.184 s), which the time-scale declarations state and the receipt's continuous-UTC convention names",
+      "the defining offset of TT from TAI, as upstream src/time-scale.ts states it",
+      ["dist/chunk-RSFJRXRT.js", "dist/receipt.js", "dist/time-bands-BC8FFCUK.d.ts", "dist/time-scale-B2wYx-ea.d.ts"],
+      {
+        "dist/chunk-RSFJRXRT.js": ["var TT_MINUS_TAI_MS = 32184;", "32.184 s + TAI"],
+        "dist/receipt.js": "tt-utc-plus-69.184s",
+        "dist/time-bands-BC8FFCUK.d.ts": "(TT is UTC + (TAI \u2212 UTC) + 32.184 s exactly",
+        "dist/time-scale-B2wYx-ea.d.ts": "TT = UTC + 69.184 s"
+      })
+  });
+
+/**
+ * The files of 3.1.0-rc.1's inventory that the build of 3.1.0-rc.2 names otherwise: the same modules, found by
+ * their banners (the JavaScript chunks) and by their names but for the hash (the declaration chunks), which moved
+ * with the export TIME_SCALE_DATA adds to the chunks that load the time basis.
+ */
+const RENAMED_IN_3_1_0_RC_2 = Object.freeze({
+  "dist/api-BFsYozbX.d.ts": "dist/api-_kWtbtKu.d.ts",
+  "dist/ayanamsa-B7kbU8q7.d.ts": "dist/ayanamsa-CIk98C_9.d.ts",
+  "dist/chunk-JSDMRG5I.js": "dist/chunk-EZNNSOVC.js",
+  "dist/chunk-K6MR6GL3.js": "dist/chunk-TCZ56JZS.js",
+  "dist/chunk-MLDSOPVF.js": "dist/chunk-XRCV4UHB.js",
+  "dist/chunk-RSFJRXRT.js": "dist/chunk-GTABQMLZ.js",
+  "dist/time-bands-BC8FFCUK.d.ts": "dist/time-bands-MNwcfxuo.d.ts",
+  "dist/time-scale-B2wYx-ea.d.ts": "dist/time-scale-D_3BzyIb.d.ts"
+});
+
+/** The exclusion audits (above, for their shape): 3.0.0's, 3.1.0-rc.1's and 3.1.0-rc.2's. */
 export const REVIEWED_ARCHIVES = Object.freeze({
   ...REVIEWED_THROUGH_3_0_0,
   // 3.1.0-rc.1 (ZOD-451): the files 3.0.0's audit keeps and leaves out, the same modules under the names this build
@@ -770,32 +835,35 @@ export const REVIEWED_ARCHIVES = Object.freeze({
       "dist/internal.d.ts", "dist/internal.js", "dist/minor-bodies.d.ts", "dist/minor-bodies.js", "dist/vedic.d.ts", "dist/vedic.js",
       "docs/calc.md", "skills/zodiacs-compute/SKILL.md"
     ].map((file) => `package/${file}`)),
-    datasets: renamedDatasets(REVIEWED_THROUGH_3_0_0["0addb2f4d39ea4d8e87f54ad82a033a16a94859c78845f055d2208e04259a9a3"].datasets, RENAMED_IN_3_1_0_RC_1, {
-      "delta-t-table": dataset("delta-t-table", "retained", "Delta T table, model zodiacs-deltat/1",
-        "32 values of Table S15 of Stephenson, Morrison and Hohenkerk 2016, rounded to 0.01 s, and constants of its equations (4.1) and (5.1); from 1941, 91 values in 0.01 s (table digest 8b631e8e2776bd7d): the whole-year rows of 1941.0 to 1973.0 of USNO's historic_deltat.data, rounded to 0.01 s, then from 1974.0 values derived from IERS finals2000A.all (Bulletin A) of 2026-09-24, whose rows begin on 1973-01-02, with TAI - UTC from the IERS leap-second list",
-        "Table S15: CC BY 4.0, credited in NOTICE; historic_deltat.data: a work of the US Government; finals2000A.all: Distribution Statement A, approved for public release; leap-seconds.list: in the public domain, as its header states",
-        ["dist/chunk-5XND6IN2.js"], ["// src/deltat.ts", "8b631e8e2776bd7d"]),
+    datasets: DATASETS_3_1_0_RC_1
+  }),
+  // 3.1.0-rc.2: 3.1.0-rc.1's files, kept and left out, under the names this build gives them (RENAMED_IN_3_1_0_RC_2),
+  // with one more kept, the declaration of TIME_SCALE_DATA (dist/time-scale-data-C_2js6Ne.d.ts), which holds no value;
+  // and 3.1.0-rc.1's inventory, with the time-scale tables' dataset naming TIME_SCALE_DATA, the tables' dates written
+  // beside them. No table changed. Untagged: a manifest of it names no tag, and --tag finds none.
+  "15faa40c3f83c5b8adb5c116a7fd6490ff9c7befd1db1209d279adf5fa76d7bc": Object.freeze({
+    version: "3.1.0-rc.2",
+    expectedCommit: "29e3736cfc65c69c3342c6f201355994cdcb9dde",
+    expectedTarballSha256: "0ff349828022672abd1e37e729fd425de9b32f2a6feb1c38aaac0f977b517c6c",
+    expectedTag: null,
+    expectedTagCommit: null,
+    expectedTarballBytes: 914_008,
+    retained: Object.freeze({ files: 84, bytes: 793_855, digest: "50139ee8d12e674461f5f8946192d777515bc755ee2e39feb6fc8b47a4a854b2" }),
+    omitted: Object.freeze([
+      "CHANGELOG.md", "README.md", "dist/ayanamsa-CIk98C_9.d.ts", "dist/calc.d.ts", "dist/calc.js", "dist/chunk-EZNNSOVC.js", "dist/chunk-VPDIH5FF.js",
+      "dist/de440-pack.d.ts", "dist/de440-pack.js", "dist/de440.d.ts", "dist/de440.js", "dist/internal-math.d.ts", "dist/internal-math.js",
+      "dist/internal.d.ts", "dist/internal.js", "dist/minor-bodies.d.ts", "dist/minor-bodies.js", "dist/vedic.d.ts", "dist/vedic.js",
+      "docs/calc.md", "skills/zodiacs-compute/SKILL.md"
+    ].map((file) => `package/${file}`)),
+    datasets: renamedDatasets(DATASETS_3_1_0_RC_1, RENAMED_IN_3_1_0_RC_2, {
+      // As in 3.1.0-rc.1, with TIME_SCALE_DATA: the dates of the same two tables, which scripts/build-time-scales.mjs
+      // writes as literals beside them.
       "time-scale-tables": dataset("time-scale-tables", "retained", "TAI - UTC and UT1 - UTC tables, with their formal errors",
-        "the 28 changes of the IERS leap-second list (updated 2026-07-06, expiring 2027-06-28); UT1 - TAI in whole milliseconds (table digest e9c16e213326bfa3) from IERS finals2000A.all (Bulletin A) of 2026-09-24 alone, a knot on 1973-01-02 (MJD 41684) and every third day after it, then the table's last day (MJD 61680) as the final knot whether or not it falls on that grid, from which the engine rebuilds UT1 - UTC with the leap-second list; and the formal errors derived from finals2000A.all, observedErrors from 1973 and predictedErrors; no UT1 table before 1973-01-02: from 1972-01-01 to 1973-01-01 UT1 comes from the Delta T model (the time basis leap-utc-model-ut1)",
+        "the 28 changes of the IERS leap-second list (updated 2026-07-06, expiring 2027-06-28); UT1 - TAI in whole milliseconds (table digest e9c16e213326bfa3) from IERS finals2000A.all (Bulletin A) of 2026-09-24 alone, a knot on 1973-01-02 (MJD 41684) and every third day after it, then the table's last day (MJD 61680) as the final knot whether or not it falls on that grid, from which the engine rebuilds UT1 - UTC with the leap-second list; and the formal errors derived from finals2000A.all, observedErrors from 1973 and predictedErrors; no UT1 table before 1973-01-02: from 1972-01-01 to 1973-01-01 UT1 comes from the Delta T model (the time basis leap-utc-model-ut1); and TIME_SCALE_DATA, the two tables' dates as YYYY-MM-DD: the list's update and expiry, the table's file date, digest, first day (1973-01-02), last observed day (2026-09-24) and last day (2027-10-02), and the earlier of the expiry and the last day",
         "leap-seconds.list: in the public domain, as its header states; finals2000A.all: Distribution Statement A, approved for public release",
-        ["dist/chunk-RSFJRXRT.js"], ["// src/time-scale-data.ts", "from: 41684,", "to: 61680,", "step: 3,", "firstYear: 1973,", "observedErrors:", "predictedErrors:", "e9c16e213326bfa3"]),
-      // The band's two constants that were first derived with C04, derived again without it: the floor before 1956 and
-      // the slope after ten years. The kept Owner confirmations section of the generated LICENSING.md restates both.
-      "delta-t-uncertainty": dataset("delta-t-uncertainty", "retained", "Delta T uncertainty band, before 1956 and after the observations",
-        "the band of Delta T's uncertainty before 1956 (SIG, pairs of year and seconds, linear between), built from measured indicators, with its floor of 0.46 s; before 1620 an estimate, not a calibrated 1-sigma; and its slope from ten years after the last observed day, 0.61 s a year (0.61 * h - 2.3052668 s at h years); the kept Owner confirmations section of LICENSING.md restates the floor and the slope",
-        "Zodiacs.org's own band; its sources, licences and numbers are in docs/platform/evidence/deltat-2026-09-25/ of the Zodiacs site repository, as src/deltat.ts says; for 3.1.0-rc.1 the floor (Table S15 of Stephenson, Morrison and Hohenkerk 2016 against USNO's historic_deltat.data at 0h UTC on every day from 1962-01-01 to 1971-12-31) and the slope (over 134 launches from 1851 to 2025, on an annual record of Table S15 to 1940, USNO's historic_deltat.data to 1973 and finals2000A.all after) were derived again from those sources alone, unchanged, as docs/evidence/3.1.0-rc.1-20261207/sigma/ of this repository records",
-        ["LICENSING.md", "dist/chunk-5XND6IN2.js"],
-        { "LICENSING.md": "The 0.46 s floor before 1956 and the 0.61 s a year", "dist/chunk-5XND6IN2.js": ["var SIG = [", "0.61 * h - 2.3052668"] }),
-      "tt-minus-tai": dataset("tt-minus-tai", "retained", "TT - TAI and the continuous-UTC offset",
-        "TT - TAI, 32.184 s exactly (TT_MINUS_TAI_MS), which the time-bands declarations state as TT = UTC + (TAI - UTC) + 32.184 s, and the continuous-UTC rule after the IERS table, TT = UTC + 69.184 s (TAI - UTC of 37 s plus 32.184 s), which the time-scale declarations state and the receipt's continuous-UTC convention names",
-        "the defining offset of TT from TAI, as upstream src/time-scale.ts states it",
-        ["dist/chunk-RSFJRXRT.js", "dist/receipt.js", "dist/time-bands-BC8FFCUK.d.ts", "dist/time-scale-B2wYx-ea.d.ts"],
-        {
-          "dist/chunk-RSFJRXRT.js": ["var TT_MINUS_TAI_MS = 32184;", "32.184 s + TAI"],
-          "dist/receipt.js": "tt-utc-plus-69.184s",
-          "dist/time-bands-BC8FFCUK.d.ts": "(TT is UTC + (TAI \u2212 UTC) + 32.184 s exactly",
-          "dist/time-scale-B2wYx-ea.d.ts": "TT = UTC + 69.184 s"
-        })
+        ["dist/chunk-GTABQMLZ.js"],
+        ["// src/time-scale-data.ts", "from: 41684,", "to: 61680,", "step: 3,", "firstYear: 1973,", "observedErrors:", "predictedErrors:", "e9c16e213326bfa3",
+          "var TIME_SCALE_DATA = /* @__PURE__ */ Object.freeze({", 'from: "1973-01-02", observedTo: "2026-09-24", to: "2027-10-02" })'])
     })
   })
 });
@@ -2388,7 +2456,7 @@ function c04Refusal(c04, version, archiveSha256) {
   const registry = c04.listed
     ? `C04_FREE_ARCHIVES lists the archive (SHA-256 ${archiveSha256}), but its files still hold markers`
     : `C04_FREE_ARCHIVES in scripts/pack-tropical-minimal.mjs holds no entry for the archive (SHA-256 ${archiveSha256}), so no build of ${UPSTREAM_NAME} ${version} is established C04-free; ` +
-      `it lists ${free.length > 0 ? `the archives of ${listOf(free)}, from the candidate that carries ZOD-451` : "no archive"}`;
+      `it lists ${free.length > 0 ? `the archives of ${listOf(free)}, from the ${free.length > 1 ? "candidates that carry" : "candidate that carries"} ZOD-451` : "no archive"}`;
   return new Refusal(4, `--require-c04-free: the package of ${version} is not established free of values derived from IERS EOP 20 C04 (c04 is "${c04.status}").` +
     `${found.length > 0 ? `\nMarkers found:\n- ${found.join("\n- ")}` : "\nNo marker was found."}\n${registry}.`);
 }

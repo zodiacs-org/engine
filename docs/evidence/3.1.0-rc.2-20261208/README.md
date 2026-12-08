@@ -29,6 +29,19 @@ run's archive has SHA-256
 `15faa40c3f83c5b8adb5c116a7fd6490ff9c7befd1db1209d279adf5fa76d7bc`, 2,900,642
 bytes and 108 files; `node scripts/verify-packed-consumer.mjs` passed on it.
 
+The carried archive, `artifacts/zodiacs-engine-3.1.0-rc.2.tgz`, is the dry
+run's bytes: SHA-256
+`15faa40c3f83c5b8adb5c116a7fd6490ff9c7befd1db1209d279adf5fa76d7bc`, 2,900,642
+bytes, 108 files, 4,941,477 unpacked, as `dry-run-archive.json` records.
+The Pack job of CI run 47995314384 (Linux x64, Node 22.23.5) packed the
+source commit `29e3736c` to the same SHA-256, bit for bit, and that is the
+file carried. In that run the engine jobs on Node 20, 22 and 24 each passed
+155 test files, skipped `src/de440-kernel.test.ts`, which the tier-B job
+runs, and failed only `scripts/root-unchanged.test.mjs`, which can pass only
+once this archive is carried; `src/techniques/site-parity.test.ts` and
+`src/time-scale-near-end.test.ts`, which differ in their last bits on Apple
+silicon, passed there.
+
 Against the carried archive of 3.1.0-rc.1
 (`artifacts/zodiacs-engine-3.1.0-rc.1.tgz`, unpacked outside the checkout),
 the package holds one more file, the declaration file of the new constant

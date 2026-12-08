@@ -125,7 +125,8 @@ runs, so CI starts the check with node directly.
 | 2.1.0-rc.1 | `3f6eb0e0148634630a497950ef2e5eca7faf3e44b0398044fa690a6d2aeef894` | 2,790,624 | 101 | `05db3f3c5ca72aa5039040335ae5d8b7c4f60754` | "Carry the packed 2.1.0-rc.1 tarball" | Candidate, merged (pull request 152); never tagged or published. 2.1.0 is its code with the version changed |
 | 2.1.0 | `272bf36f705d033a19a5ad87e0e17113d6e53f96a02331cddefe7b41597b4afc` | 2,790,732 | 101 | `92825deeeb5c74c5f56b37d5d612c3439347087e` | "Carry the packed 2.1.0 tarball" | Release, merged (pull request 153); on npm as `latest` since 2026-11-23 (Release run 45205449248, Sigstore log index `4053381011`); npm's tarball is these bytes (SHA-256 and SHA-1 checked 2026-11-23, `docs/evidence/2.1.0-published-20261123/`); tagged `v2.1.0` (DOI `10.5281/zenodo.24470679`) |
 | 3.0.0 | `0addb2f4d39ea4d8e87f54ad82a033a16a94859c78845f055d2208e04259a9a3` | 2,891,330 | 107 | `2e4310ff42d4bc85cb5e33a5a4d9f3295fd36322` | "Carry the packed 3.0.0 tarball" | Candidate for 3.0.0, awaiting the owner's review; not tagged or published |
-| 3.1.0-rc.1 | `39764df0471fa78001731ac2376aad9d9e7bc60c65851f65b15708a47a01b475` | 2,898,586 | 107 | `7f87a65efe931d0a9630a23c42e50d00c6011eaf` | "Carry the packed 3.1.0-rc.1 tarball" | Draft candidate for 3.1.0 (pull request 162); not tagged or published |
+| 3.1.0-rc.1 | `39764df0471fa78001731ac2376aad9d9e7bc60c65851f65b15708a47a01b475` | 2,898,586 | 107 | `7f87a65efe931d0a9630a23c42e50d00c6011eaf` | "Carry the packed 3.1.0-rc.1 tarball" | Draft candidate for 3.1.0 (pull request 162), superseded by 3.1.0-rc.2 on the same pull request; never tagged or published. Still this file |
+| 3.1.0-rc.2 | `15faa40c3f83c5b8adb5c116a7fd6490ff9c7befd1db1209d279adf5fa76d7bc` | 2,900,642 | 108 | `29e3736cfc65c69c3342c6f201355994cdcb9dde` | "Carry the packed 3.1.0-rc.2 tarball" | Draft candidate for 3.1.0 (pull request 162); not tagged or published |
 
 1.1.0-rc.9, 1.1.0-rc.10, 1.1.0-rc.11, 1.1.0-rc.12 and 1.1.0-rc.13 are five cuts of one draft, pull request 101.
 1.1.0-rc.9 was carried on 2026-11-14 and reviewed in draft; the owner then
@@ -272,6 +273,30 @@ the version in `package.json` is carried, and `src/techniques/site-parity.test.t
 passed on Linux x64 on all three. It is not to be tagged or published on
 npm until the owner approves it. The record is in
 `docs/evidence/3.1.0-rc.1-20261207/`.
+
+3.1.0-rc.1 and 3.1.0-rc.2 are two cuts of one draft, pull request 162.
+3.1.0-rc.2 adds one export, `TIME_SCALE_DATA`, the dates of the IERS
+leap-second list and UT1 table the time basis reads, and changes no value
+the engine computes (CHANGELOG.md). That changes packed files, and
+3.1.0-rc.1 was already carried, so by the rule above the new bytes took a
+new version, and 3.1.0-rc.1's archive stays, unchanged, with its receipt,
+its entry and its row's facts; the check needed no exception. 3.1.0-rc.1 was
+never tagged or published and is not meant to be. 3.1.0-rc.2's source
+commit is `29e3736cfc65c69c3342c6f201355994cdcb9dde`, on 3.1.0-rc.1's carry
+commit (`2f4692e2`). Its archive is 2,900,642 bytes, 4,941,477 unpacked in
+108 files, of which 1,451,925 are beside the DE440 pack and the minor-body
+tables, under the cap of 1,463,000, which is not raised; the twelve entry
+budgets 3.1.0-rc.1 raised are raised again to their measurements
+(CHANGELOG.md). It was packed once, by the Pack job of CI run 47995314384 on
+the source commit (Linux x64, Node 22.23.5); a pack of a clean copy of the
+source tree on macOS with Node 24.13.0 gave the same bytes. It was carried
+on 2026-12-08, after every other job of that run and the Conformance,
+Runtime conformance, Atlas, CodeQL, Offline CLI consumer and Python package
+workflows on the source commit had passed: the engine jobs on Node 20, 22
+and 24 failed only `scripts/root-unchanged.test.mjs`, which can pass only
+once the archive of the version in `package.json` is carried. It is not to
+be tagged or published on npm until the owner approves it. The record is in
+`docs/evidence/3.1.0-rc.2-20261208/`.
 
 2.0.0-rc.6 is the sixth candidate for 2.0.0, cut on main at `ed8be41`
 (2.0.0-rc.5, pull request 140) with pull request 128 (`f8a7e7e`, the Tehran
