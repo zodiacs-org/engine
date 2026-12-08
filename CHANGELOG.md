@@ -1,5 +1,89 @@
 # Engine changelog
 
+## 3.1.0-rc.2 (unreleased candidate)
+
+A candidate for 3.1.0, on 3.1.0-rc.1 (`2f4692e2`), on the same draft pull
+request; it is not tagged or published, and `artifacts/README.md` records
+what happens to it. It adds one export, the dates of the IERS data the time
+basis reads, and changes no value the engine computes. The evidence is in
+`docs/evidence/3.1.0-rc.2-20261208/`; sizes are measured on this build with
+Node 24.13.0.
+
+### Added
+
+- **`TIME_SCALE_DATA` and its type `TimeScaleData`**, in
+  `@zodiacs/engine/time` and the root (and so `@zodiacs/engine/core`), one
+  frozen object in every entry: the dates, each a `YYYY-MM-DD` that stands
+  for its 0h UTC, of the two IERS tables `timeBasis` reads. `leapSeconds`
+  gives the leap-second list's `updated` and `expires` (from that date a
+  record's `leapSeconds.listed` is false); `ut1` gives the UT1 − UTC table's
+  `version`, the date of its `finals2000A.all`, and its `digest`, as a
+  chart's `deltaT.table` and `deltaT.tableDigest` name them, and its `from`,
+  `observedTo` (after it `ut1MinusUtc.source` is `"predicted"`) and `to`
+  (after it the basis is `"continuous-utc"`); and `expires` is the earlier
+  of `leapSeconds.expires` and `ut1.to`. In this build the list was updated
+  2026-07-06 and expires 2027-06-28, and the table of 2026-09-24 (digest
+  `e9c16e213326bfa3`) runs from 1973-01-02, observed to 2026-09-24, to
+  2027-10-02, so `expires` is 2027-06-28. `scripts/build-time-scales.mjs`
+  writes it beside the tables, as string literals, so a refresh of the data
+  moves it in the same write and reading it keeps neither table in a bundle
+  (`scripts/pure-tables.mjs`). The engine compares these dates with no
+  clock; past them it computes as before, and each result says which rule
+  gave it. The fields are typed `string`, not as literal dates, so a refresh
+  changes no declaration (`docs/versioning.md`, `docs/time.md`).
+
+### Sizes and budgets
+
+Import graphs beside the DE440 pack and the minor-body tables, as
+`npm run package:contents` measures them on this build, against the carried
+archive of 3.1.0-rc.1. Every graph that loads the chunk holding the time
+basis grows by 354 bytes, the constant and its export name; the root's,
+`./core`'s and `./time`'s by 392, their own files re-exporting it. The same
+twelve graphs whose budgets 3.1.0-rc.1 raised outgrow them again, and each
+budget is set to the measurement rounded up to the next hundred bytes, for
+the owner to decide with the candidate (budget, 3.1.0-rc.1's graph, this
+build's, new budget):
+
+| Entry | Budget | 3.1.0-rc.1 | 3.1.0-rc.2 | New budget | Why |
+| --- | ---: | ---: | ---: | ---: | --- |
+| `.` | 122,600 | 122,549 | 122,941 | 123,000 | `TIME_SCALE_DATA`, which it re-exports |
+| `./calc` | 172,500 | 172,498 | 172,852 | 172,900 | the root's chunks |
+| `./core` | 122,600 | 122,549 | 122,941 | 123,000 | the root's graph |
+| `./internal` | 80,100 | 80,098 | 80,452 | 80,500 | the root's chunks |
+| `./minor-bodies` | 60,800 | 60,781 | 61,135 | 61,200 | the time basis it shares with the root |
+| `./receipt` | 84,900 | 84,884 | 85,238 | 85,300 | the root's chunks |
+| `./sky` | 107,500 | 107,498 | 107,852 | 107,900 | the root's chunks |
+| `./techniques` | 175,400 | 175,399 | 175,753 | 175,800 | the root's chunks |
+| `./time` | 45,000 | 44,995 | 45,387 | 45,400 | `TIME_SCALE_DATA`, which it re-exports |
+| `./timing` | 142,600 | 142,514 | 142,868 | 142,900 | the root's chunks |
+| `./vedic` | 157,200 | 157,114 | 157,468 | 157,500 | the root's chunks |
+| `./window` | 120,700 | 120,674 | 121,028 | 121,100 | the root's chunks |
+
+The other nine graphs keep their sizes and budgets. The package holds
+108 files, one more than 3.1.0-rc.1, the declaration file of the new
+constant; beside the pack and the tables it is 1,451,925 bytes, inside the cap
+of 1,463,000, which is not raised; `budgets.json` is not changed
+(`docs/evidence/3.1.0-rc.2-20261208/results/package-contents.txt`).
+
+### Conformance
+
+Every verdict and every residual equals 3.1.0-rc.1's against suite 0.3.0
+(640 vectors; `conformance/RESULTS.md`): after `useDe440()`, 639 pass and 1
+unsupported; on astronomy-engine, 392 pass, 247 fail and 1 unsupported. Only
+the engine version the results name changes. The results were written with
+Node 22.22.2 on Apple silicon (ICU 78.2, tz 2025c), as 3.1.0-rc.1's were.
+
+### Tests
+
+New: `src/time-scale-data.test.ts`, which checks `TIME_SCALE_DATA` against
+the two tables and against the bounds the time basis compares instants
+with, its dates' form, that it is frozen, what `timeBasis` gives on each
+side of each date, and that the time entry, the root and the core entry
+give one object; no test compares its dates with the day it runs. The time
+entry's lists of its names (`src/time.test.ts`,
+`scripts/module-resolution-smoke.mjs`) and the packed-consumer check
+(`scripts/verify-packed-consumer.mjs`, types and values) name it.
+
 ## 3.1.0-rc.1 (unreleased candidate)
 
 A candidate for 3.1.0, on 3.0.0 (main at `6e1cff55`), on a draft pull

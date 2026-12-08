@@ -445,7 +445,7 @@ export interface MoonPhase {
 }
 
 /** This package's version, as package.json names it. A string: it changes with every release. */
-export const ENGINE_VERSION: string = "3.1.0-rc.1";
+export const ENGINE_VERSION: string = "3.1.0-rc.2";
 
 /**
  * astronomy-engine, the ephemeris the engine computes on where the shipped

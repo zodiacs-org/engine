@@ -203,8 +203,10 @@ for (const aspect of today.aspects) {
   instant's UT1 and TT with the `deltaT` and `timeScale` records a chart
   reports; `elapsedDays`; `EPHEMERIS_SPAN`; the frame that turns
   astronomy-engine's vectors to the ecliptic of date: `tilt`,
-  `eclipticFrame`, `meanEcliptic` and `eclipticOfDate`; and `timeBands`, the
-  1-σ bands of a recorded instant's TT and UT1 (see *Time*).
+  `eclipticFrame`, `meanEcliptic` and `eclipticOfDate`; `timeBands`, the
+  1-σ bands of a recorded instant's TT and UT1; and, from 3.1.0-rc.2,
+  `TIME_SCALE_DATA`, the dates of the IERS leap-second list and UT1 table
+  the build carries, which the root exports too (see *Time*).
 - `@zodiacs/engine/de440`, new in 1.1.0-rc.3: `openDe440Pack` opens a sealed
   pack of Chebyshev series refitted from DE440 that the caller supplies and
   checks it against the SHA-256 it is given, and the root's

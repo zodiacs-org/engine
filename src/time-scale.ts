@@ -27,6 +27,7 @@ import type { DeltaT } from "./deltat.js";
 import {
   LEAP_SECOND_LIST,
   LEAP_SECONDS_EXPIRE_MS,
+  TIME_SCALE_DATA,
   UT1_DATA,
   UT1_FINALS_FIRST_UT1_MS,
   UT1_FROM_MS,
@@ -34,7 +35,7 @@ import {
   UT1_TO_MS
 } from "./time-scale-data.js";
 
-export { LEAP_SECOND_LIST, UT1_DATA };
+export { LEAP_SECOND_LIST, TIME_SCALE_DATA, UT1_DATA };
 
 /** The scale an input instant is on. UTC unless a caller says otherwise. */
 export type TimeScaleName = "utc" | "ut1" | "tt";
@@ -97,6 +98,37 @@ export interface TimeBasis {
   ttDays: number;
   deltaT: DeltaT;
   timeScale: TimeScale;
+}
+
+/**
+ * The dates of the IERS data `timeBasis` reads, as `TIME_SCALE_DATA` gives
+ * them for this build (from 3.1.0-rc.2): the leap-second list and the UT1 −
+ * UTC table. Each is a date, YYYY-MM-DD, that stands for its 0h UTC, as
+ * `Date.parse` reads it. A refresh of the tables changes the values, not this
+ * shape. Past these dates the engine still computes, and each result says
+ * which rule gave it (`TimeScale`).
+ */
+export interface TimeScaleData {
+  readonly leapSeconds: {
+    /** The list's last update. */
+    readonly updated: string;
+    /** The list's expiry: at or after it (and after `ut1.to` on continuous-UTC) the last TAI − UTC is carried and `leapSeconds.listed` is false. */
+    readonly expires: string;
+  };
+  readonly ut1: {
+    /** The date of the finals2000A.all file the table was built from, as a chart's `deltaT.table` names it. */
+    readonly version: string;
+    /** The table's digest, as a chart's `deltaT.tableDigest` names it. */
+    readonly digest: string;
+    /** The table's first day: on UTC input the basis is "iers" from it, and "leap-utc-model-ut1" from 1972-01-01 to it. */
+    readonly from: string;
+    /** The last observed day: after it `ut1MinusUtc.source` is "predicted". */
+    readonly observedTo: string;
+    /** The table's last day: after it the basis is "continuous-utc", with UT1 from the ΔT model. */
+    readonly to: string;
+  };
+  /** The earlier of `leapSeconds.expires` and `ut1.to`: on UTC input, `leapSeconds.listed` turns false at the earlier of `leapSeconds.expires` (0h UTC) and the instant after `ut1.to` (0h UTC), where the basis turns "continuous-utc". */
+  readonly expires: string;
 }
 
 const DAY = 86_400_000;

@@ -75,6 +75,22 @@ describe("scripts/build-time-scales.mjs", () => {
     // The committed list passes it.
     expect(() => build({ leapText, finals })).not.toThrow();
   });
+
+  it("sets TIME_SCALE_DATA.expires to the earlier of leapSeconds.expires and ut1.to in both orderings", () => {
+    const { finals, leapText } = inputs();
+    // Committed sources: leap-second list expires 2027-06-28, earlier than UT1 table end 2027-10-02.
+    expect(render(build({ leapText, finals }))).toContain('  expires: "2027-06-28"\n');
+    // Synthetic list expiring 2027-12-28 (NTP 4038940800), later than UT1 table end 2027-10-02.
+    const laterNtp = (Date.UTC(2027, 11, 28) / 1000) + 2_208_988_800;
+    const lines = leapText.split("\n").map((line) => (line.startsWith("#@") ? `#@\t${laterNtp}` : line));
+    const { updated, expires, rows } = parseLeapSecondsLoose(lines.join("\n"));
+    const sha1 = createHash("sha1").update([updated, expires, ...rows.flat()].join("")).digest("hex");
+    const words = sha1.match(/.{8}/g).join(" ");
+    const laterList = lines.map((line) => (line.startsWith("#h") ? `#h\t${words}` : line)).join("\n");
+    const rendered = render(build({ leapText: laterList, finals }));
+    expect(rendered).toContain('leapSeconds: /*#__PURE__*/ Object.freeze({ updated: "2026-07-06", expires: "2027-12-28" })');
+    expect(rendered).toContain('  expires: "2027-10-02"\n');
+  });
 });
 
 /** The list's numbers without its hash check, to forge a list in a test. */

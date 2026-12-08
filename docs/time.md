@@ -351,12 +351,13 @@ import it.
 | `meanEcliptic(frame, x, y, z)` | an EQJ vector on the mean ecliptic and equinox of date |
 | `eclipticOfDate(x, y, z, tt)` | an EQJ vector's longitude and latitude on the true ecliptic and equinox of date, degrees |
 | `DELTA_T_IERS_MODEL`, `TIME_SCALE_NAMES` | `"iers-utc/1"`, the root's own value, and the frozen list `["utc", "ut1", "tt"]` |
+| `TIME_SCALE_DATA` | from 3.1.0-rc.2, the dates of the IERS data `timeBasis` reads in this build, the root's own frozen object, each a `YYYY-MM-DD` that stands for its 0h UTC: `leapSeconds.updated` and `leapSeconds.expires` (from it `leapSeconds.listed` is false); `ut1.version` and `ut1.digest`, as a chart's `deltaT.table` and `deltaT.tableDigest` name the table; `ut1.from`, the table's first day, `ut1.observedTo`, after which `ut1MinusUtc.source` is `"predicted"`, and `ut1.to`, after which the basis is `"continuous-utc"`; and `expires`, the earlier of `leapSeconds.expires` and `ut1.to`. `scripts/build-time-scales.mjs` writes it with the tables, so a refresh moves both |
 | `timeBands(record)` | the 1-σ bands, in seconds, of the TT and the UT1 of a recorded instant, `{ tt, ut1 }`, from its `deltaT` and `timeScale`: a `TimeBasis`, a chart, a calc instant, or a natal envelope's result from the time-basis set on (*The time bands*, above) |
 
 The entry also exports the types these take and give: `TimeBasis`,
 `TimeScale`, `TimeScaleName`, `Ut1MinusUtc`, `LeapSeconds`, `DeltaT`,
-`DeltaTSegment`, `Tilt`, `EclipticFrame` and `TimeBands`
-(`api/time.api.md`).
+`DeltaTSegment`, `Tilt`, `EclipticFrame`, `TimeBands` and, from 3.1.0-rc.2,
+`TimeScaleData` (`api/time.api.md`).
 
 Each function is the one the engine computes with (`src/time-scale.ts`,
 `src/nutation.ts`, `src/frame.ts`), behind a check. It throws `RangeError`
@@ -1062,6 +1063,11 @@ the values change.
   while no leap second is added after 2017-01-01, and UT1 comes from the
   extrapolated ΔT model, whose band reaches 1,200 s within `EPHEMERIS_SPAN`.
   UT1 − UTC then passes −3,600 s in 2957; a natal record bounds it to a day.
+  From 3.1.0-rc.2 `TIME_SCALE_DATA` gives these dates for the build in use
+  (`leapSeconds.expires`, `ut1.to`, and `expires`, the earlier of the two),
+  so code can read from the package itself when its results begin to rest on
+  the carried TAI − UTC and the ΔT model; the engine compares them with no
+  clock, and computes on past them as above.
 - Known limitation: the ΔT model `zodiacs-deltat/1` steps back 13.95 ms at
   1941.0 (1940-12-31T18:00 UT1), where its spline hands over to its knots
   (review finding F-47), and this candidate keeps the step. Removing it would
