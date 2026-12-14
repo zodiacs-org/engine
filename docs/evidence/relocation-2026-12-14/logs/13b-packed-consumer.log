@@ -1,0 +1,105 @@
+{
+  "version": "3.2.0-dev.relocation.0",
+  "minorBodies": "passed",
+  "de440": "passed",
+  "de440Pack": "passed",
+  "birthWindow": "passed",
+  "techniques": "passed",
+  "sky": "passed",
+  "houses": "passed",
+  "planetaryReturns": "passed",
+  "timeBasis": "passed",
+  "timeEntry": "passed",
+  "liteEntry": "passed",
+  "zoneHistory": "passed",
+  "timing": "passed",
+  "configuredAspects": "passed",
+  "exactAspectBoundaries": "passed",
+  "chartDeclinations": "passed",
+  "sunConvention": "passed",
+  "boundMargin": "passed",
+  "exactSeparation": "passed",
+  "ephemerisSpan": "passed",
+  "metadata": "passed",
+  "bodyLabels": "passed",
+  "ephemerisRangeErrors": "passed",
+  "crossings": "passed",
+  "publicExamples": "passed",
+  "errors": "passed",
+  "optionalIsolation": "passed",
+  "geoRetry": "passed",
+  "geoSchemaRecovery": "passed",
+  "geoCacheMutationIsolation": "passed",
+  "natalEnvelope": "passed",
+  "redactedDiagnostic": "passed",
+  "typedFlagCompatibility": "passed",
+  "derivedEchoReplay": "passed",
+  "suppliedChartMetadata": "passed",
+  "flagRejections": "passed",
+  "scalarSnapshots": "passed",
+  "civilSettingsBeforeIntl": "passed",
+  "oneZeroAdditions": "passed",
+  "conventionIds": "passed",
+  "require": {
+    "entries": 22,
+    "required": "loaded",
+    "sameAsImport": true,
+    "useDe440": "jpl-de440"
+  },
+  "fallback": {
+    "missing": {
+      "expected": "unavailable",
+      "error": "De440Error: the pack's SHA-256 is not the one expected",
+      "natalFlags": [
+        "de440-unavailable"
+      ],
+      "ephemeris": "astronomy-engine"
+    },
+    "damaged-one-character": {
+      "expected": "unavailable",
+      "error": "De440Error: the pack's SHA-256 is not the one expected",
+      "natalFlags": [
+        "de440-unavailable"
+      ],
+      "ephemeris": "astronomy-engine"
+    },
+    "damaged-cut-short": {
+      "expected": "unavailable",
+      "error": "De440Error: the pack's SHA-256 is not the one expected",
+      "natalFlags": [
+        "de440-unavailable"
+      ],
+      "ephemeris": "astronomy-engine"
+    },
+    "undecodable": {
+      "expected": "unavailable",
+      "error": "InvalidCharacterError: Invalid character",
+      "natalFlags": [
+        "de440-unavailable"
+      ],
+      "ephemeris": "astronomy-engine"
+    },
+    "not-loaded": {
+      "expected": "not-loaded",
+      "error": "the shipped DE440 pack is not loaded: call useDe440() from @zodiacs/engine/de440/pack, or supply a pack through @zodiacs/engine/de440 and withEphemeris",
+      "natalFlags": [
+        "de440-unavailable"
+      ],
+      "ephemeris": "astronomy-engine"
+    },
+    "restored": {
+      "expected": "whole",
+      "error": null,
+      "natalFlags": [],
+      "ephemeris": "jpl-de440"
+    }
+  },
+  "artifact": "<scratch>/packdir/zodiacs-engine-3.2.0-dev.relocation.0.tgz",
+  "sha256": "67b085efe22d017ca609b18e374383cc43fd129f49d6193fc4a8bc8cef1bcb40",
+  "runtime": "v22.23.5",
+  "typescript": "5.9.3",
+  "typeRoots": "none (types: [])",
+  "directory": "<scratch>/tmp-consumer/zodiacs-engine-consumer-kMnlrL",
+  "types": "passed",
+  "directoryRemoved": true
+}

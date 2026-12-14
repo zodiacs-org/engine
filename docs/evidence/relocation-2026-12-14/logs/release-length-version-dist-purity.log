@@ -1,0 +1,1 @@
+dist purity passed: no bare import and no top-level await in the 68 JavaScript files under dist/; esbuild bundles the root's natalChart (79792 bytes, 36629 gzipped of 40000, no DE440 pack) and each of the 22 entry points whole, for a browser and minified, with no warning
