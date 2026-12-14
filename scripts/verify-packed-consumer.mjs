@@ -254,9 +254,9 @@ import {
   angleLongitude, angleLongitudeDetailed, astrocartography, localSpace, pathCrossings, relocatedChart,
   type AcgAngle, type AcgBody, type AcgLine, type Astrocartography, type AstrocartographyOptions, type GeoPlace, type LineOptions,
   type LocalSpace, type LocalSpaceLine, type LocalSpaceOptions, type PathCrossing, type PathCrossings, type PathCrossingsOptions,
-  type RelocationLabel, type RelocationOptions, type RelocationProjection
+  type DetailedResult as MovedDetail, type RelocationLabel, type RelocationOptions, type RelocationProjection
 } from "@zodiacs/engine/relocation";
-import type { Chart as MovedChart, ChartFlag as MovedFlag, DetailedResult as MovedDetail } from "@zodiacs/engine";
+import type { Chart as MovedChart, ChartFlag as MovedFlag } from "@zodiacs/engine";
 const movedBirth = { utc: "2000-01-01T12:00:00Z", latitude: 10, longitude: 20 };
 const there: GeoPlace = { latitude: 60, longitude: -150 };
 const movedChart: MovedChart = relocatedChart(movedBirth, there);

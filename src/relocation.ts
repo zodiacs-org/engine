@@ -52,3 +52,5 @@ export type {
   RelocationProjection
 } from "./relocation/lines.js";
 export type { GeoPlace } from "./relocation/sphere.js";
+/** What `angleLongitudeDetailed` returns: a value with the ephemeris it came from and its flags. */
+export type { DetailedResult } from "./types.js";
