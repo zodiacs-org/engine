@@ -404,7 +404,7 @@ type AyanamsaName = "lahiri" | "fagan-bradley" | "krishnamurti" | "raman" | "yuk
 // exported by @zodiacs/engine/vedic (AyanamsaPrecessionModel)
 type AyanamsaPrecessionModel = "engine" | "newcomb" | "iau1976";
 
-// exported by @zodiacs/engine (BodyName), @zodiacs/engine/core (BodyName), @zodiacs/engine/crossings (BodyName)
+// exported by @zodiacs/engine (BodyName), @zodiacs/engine/core (BodyName), @zodiacs/engine/crossings (BodyName), @zodiacs/engine/stars (BodyName)
 type BodyName = "Sun" | "Moon" | "Mercury" | "Venus" | "Mars" | "Jupiter" | "Saturn" | "Uranus" | "Neptune" | "Pluto" | "North Node" | "South Node";
 
 // exported by @zodiacs/engine (BodyPosition), @zodiacs/engine/core (BodyPosition)
@@ -447,7 +447,7 @@ declare const EPHEMERIS_SPAN: Readonly<{
     readonly toTT: "3998-09-03T12:00:00";
 }>;
 
-// exported by @zodiacs/engine (EphemerisFallback), @zodiacs/engine/core (EphemerisFallback), @zodiacs/engine/minor-bodies (EphemerisFallback)
+// exported by @zodiacs/engine (EphemerisFallback), @zodiacs/engine/core (EphemerisFallback), @zodiacs/engine/minor-bodies (EphemerisFallback), @zodiacs/engine/stars (EphemerisFallback)
 type EphemerisFallback = "de440-unavailable" | "outside-de440-span";
 
 // exported by @zodiacs/engine (Houses), @zodiacs/engine/core (Houses)
@@ -484,7 +484,7 @@ interface SearchWindow {
     readonly maxSamples?: number;
 }
 
-// exported by @zodiacs/engine (TimeScaleName), @zodiacs/engine/core (TimeScaleName), @zodiacs/engine/minor-bodies (TimeScaleName), @zodiacs/engine/time (TimeScaleName)
+// exported by @zodiacs/engine (TimeScaleName), @zodiacs/engine/core (TimeScaleName), @zodiacs/engine/minor-bodies (TimeScaleName), @zodiacs/engine/stars (TimeScaleName), @zodiacs/engine/time (TimeScaleName)
 type TimeScaleName = "utc" | "ut1" | "tt";
 
 // not exported by any entry point
@@ -509,6 +509,6 @@ interface Ut1MinusUtc {
     source: "observed" | "predicted" | "fallback" | "model";
 }
 
-// exported by @zodiacs/engine (ZodiacSign), @zodiacs/engine/core (ZodiacSign), @zodiacs/engine/minor-bodies (ZodiacSign)
+// exported by @zodiacs/engine (ZodiacSign), @zodiacs/engine/core (ZodiacSign), @zodiacs/engine/minor-bodies (ZodiacSign), @zodiacs/engine/stars (ZodiacSign)
 type ZodiacSign = "aries" | "taurus" | "gemini" | "cancer" | "leo" | "virgo" | "libra" | "scorpio" | "sagittarius" | "capricorn" | "aquarius" | "pisces";
 ```

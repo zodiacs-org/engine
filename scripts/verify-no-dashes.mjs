@@ -5,7 +5,8 @@
 //
 // It reads README.md, CHANGELOG.md, LICENSING.md, NOTICE, docs/calc.md,
 // docs/guide.md (the README's detailed sections, from 3.0.0), docs/de440.md,
-// docs/comparison.md, skills/zodiacs-compute/SKILL.md, tools/wheel/README.md
+// docs/comparison.md, docs/stars.md (from 3.2.0-dev.stars.0),
+// skills/zodiacs-compute/SKILL.md, tools/wheel/README.md
 // and every PARKED.md in the repository, each that exists. CHANGELOG.md is
 // read down to its first entry for a version that artifacts/archives.json
 // carries an archive of on the base branch (REF, origin/main by default): that
@@ -32,6 +33,7 @@ export const DOCUMENTS = Object.freeze([
   "docs/guide.md",
   "docs/de440.md",
   "docs/comparison.md",
+  "docs/stars.md",
   "skills/zodiacs-compute/SKILL.md",
   "tools/wheel/README.md"
 ]);

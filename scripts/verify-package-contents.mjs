@@ -61,6 +61,8 @@ const required = [
   "dist/lite-sect.js",
   "dist/minor-bodies.d.ts",
   "dist/minor-bodies.js",
+  "dist/stars.d.ts",
+  "dist/stars.js",
   "dist/window.d.ts",
   "dist/window.js",
   // From 3.0.0 two documents ship beside the code, for agents and for callers
@@ -624,7 +626,18 @@ const ENTRY_BUDGETS = {
   // review's (minorBodyPositions refuses a sparse list's holes), 60,282.
   // With the third review's (each body's solution written beside its table,
   // the options and the specs read in fewer bytes), 60,281.
-  "./minor-bodies": 60_300
+  "./minor-bodies": 60_300,
+  // New in 3.2.0-dev.stars.0 (ZOD-544, a placeholder, not a candidate): the
+  // fixed stars, their places, contacts and parans. 120,943 bytes, 74,658 of
+  // them dist/stars.js and the rest eleven chunks it shares with the root
+  // (the frame, the nutation and the houses module it takes the mean
+  // obliquity from, the time scales and ΔT, the signs, the default source
+  // and smaller helpers); 121,000. The placeholder's version string is 12
+  // bytes longer than 3.0.0's, which puts ./internal at 79,610, ./sky at
+  // 107,010 and ./techniques at 174,911, over their budgets above. They are
+  // not raised here, since no candidate is cut
+  // (docs/evidence/stars-20261214/).
+  "./stars": 121_000
 };
 
 /** The dist/ files an entry loads statically, with their bytes. */
@@ -923,6 +936,14 @@ const TOTAL_CAP = 1_463_000;
 // 107 files, of which 1,406,665 bytes are neither the pack nor the tables,
 // 5,835 more than the 105 files before them, 59 of the 5,835 being the two
 // entries the documents add to package.json's "files". The cap is not raised.
+//
+// 3.2.0-dev.stars.0 (ZOD-544, a placeholder, not a candidate): 109 files, of
+// which 1,526,986 bytes are neither the pack nor the tables, 106,735 more
+// than main's 1,420,251 at 6e1cff55: dist/stars.js and dist/stars.d.ts
+// (95,726), the 12 bytes of the version string, this entry's CHANGELOG lines
+// and NOTICE's, LICENSING.md's, the README's and package.json's
+// (docs/evidence/stars-20261214/results/pack.json). That is over the cap,
+// which is not raised here, since no candidate is cut.
 const restBytes = report.unpackedSize - PACK_DATA_BYTES - MINOR_BODY_DATA_BYTES;
 assert(restBytes <= TOTAL_CAP, `package is unexpectedly large: ${restBytes} bytes unpacked beside the DE440 pack and the minor-body tables, over ${TOTAL_CAP}`);
 
@@ -1019,7 +1040,7 @@ assert(read("dist/time.js").includes(nutationChunk), "dist/time.js must import t
 assert(files.some((file) => /^dist\/chunk-[^/]+\.js$/u.test(file) && /\bfunction gastHours\(/u.test(read(file)) && read(file).includes(nutationChunk)),
   "the ephemeris chunk must import the chunk that holds the nutation");
 assert.deepEqual(Object.keys(graphs).filter((name) => graphs[name].sizes.has(nutationHolders[0])).sort(),
-  [".", "./calc", "./core", "./de440", "./de440/pack", "./internal", "./minor-bodies", "./sky", "./techniques", "./time", "./timing", "./vedic", "./window"],
+  [".", "./calc", "./core", "./de440", "./de440/pack", "./internal", "./minor-bodies", "./sky", "./stars", "./techniques", "./time", "./timing", "./vedic", "./window"],
   "the entry points whose graphs load the nutation must be the ones LICENSING.md names");
 // dist/de440.js re-exports the DE440 reader from a chunk of its own, which
 // imports the nutation's (until 2.1.0 dist/de440.js imported that chunk
@@ -1062,6 +1083,23 @@ for (const [name, body] of Object.entries(horizons.bodies)) {
 }
 assert(notice.includes("Horizons On-Line Ephemeris System") && notice.includes("dist/minor-bodies.js"),
   "NOTICE must acknowledge NASA JPL's Horizons On-Line Ephemeris System for the minor-body tables");
+// The fixed-star catalogue (3.2.0-dev.stars.0): in dist/stars.js, the file
+// of @zodiacs/engine/stars, and no other file, which only ./stars' graph
+// loads, as LICENSING.md says; its digest, recorded beside the rows, stands
+// for it. NOTICE carries Ephemera's MIT notice and the acknowledgements, and
+// LICENSING.md the SHA-256 of the file the rows were ported from and the
+// rows' own.
+const STARS_CATALOGUE_DIGEST = "28b5deb4c40323822fe91adcaa9e677f826e1b7ade9c7e6657f4bbdff15edc82";
+const STARS_SOURCE_SHA256 = "25d39822c005cb7524d2dd2c6dbe21aaab9920e6e53767984c46ce79c50aa25e";
+const catalogueHolders = files.filter((file) => file.endsWith(".js") && read(file).includes(STARS_CATALOGUE_DIGEST));
+assert.deepEqual(catalogueHolders, ["dist/stars.js"], "the fixed-star catalogue must be in dist/stars.js and no other file");
+assert.deepEqual(Object.keys(graphs).filter((name) => graphs[name].sizes.has("dist/stars.js")), ["./stars"],
+  "no entry point but ./stars may load the fixed-star catalogue, as LICENSING.md says");
+assert(notice.includes("Copyright (c) 2026 Intellecat") && notice.includes("dist/stars.js") && notice.includes("VizieR I/311") &&
+  notice.includes("Credit: ESA") && notice.includes("IAU Working Group on Star Names"),
+  "NOTICE must carry Ephemera's MIT notice and acknowledge Hipparcos, the CDS and the IAU star names for the fixed-star catalogue");
+assert(prose("LICENSING.md").includes(STARS_SOURCE_SHA256) && prose("LICENSING.md").includes(STARS_CATALOGUE_DIGEST),
+  "LICENSING.md must record the SHA-256 of the file the fixed-star catalogue was ported from and the catalogue's digest");
 assert(read("README.md").includes(LICENSE_EXPRESSION), "README.md must state the licence expression");
 // The shipped text refers to the separate earlier package without naming it.
 for (const file of files) {

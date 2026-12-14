@@ -1,0 +1,204 @@
+{
+  "node": "v22.23.5",
+  "files": {
+    "identical": {
+      "count": 43,
+      "files": [
+        "chunk-47ERTK5X.js",
+        "chunk-4RCOOAGI.js",
+        "chunk-A3U2ZS2W.js",
+        "chunk-AF7WLUSL.js",
+        "chunk-AS2DD5JC.js",
+        "chunk-BHJXUY67.js",
+        "chunk-CPALRSPC.js",
+        "chunk-CV53HA7R.js",
+        "chunk-EEW7746S.js",
+        "chunk-ETZONQFT.js",
+        "chunk-IBITS4BY.js",
+        "chunk-KFTJMMG7.js",
+        "chunk-LTALVVC6.js",
+        "chunk-LWZS7HI3.js",
+        "chunk-OVXQQEXL.js",
+        "chunk-RMBWKZI2.js",
+        "chunk-SCRO6HWB.js",
+        "chunk-U5P32ZD3.js",
+        "chunk-VPDIH5FF.js",
+        "chunk-XO7MHH32.js",
+        "conventions.js",
+        "crossings.js",
+        "de440-pack.js",
+        "de440.js",
+        "deltat.js",
+        "houses-extra.js",
+        "time.js",
+        "tzdb-2026f-00-RAB4YONA.js",
+        "tzdb-2026f-01-SWR7EW5U.js",
+        "tzdb-2026f-02-SOLHCLDL.js",
+        "tzdb-2026f-03-LYLMCVL7.js",
+        "tzdb-2026f-04-XTKMZPKX.js",
+        "tzdb-2026f-05-EOKCMY5O.js",
+        "tzdb-2026f-06-O4LQW2N6.js",
+        "tzdb-2026f-07-2FDJ5OJ7.js",
+        "tzdb-2026f-08-OKEWSMIX.js",
+        "tzdb-2026f-09-5GB7FKLF.js",
+        "tzdb-2026f-10-GXHCIASR.js",
+        "tzdb-2026f-11-66EMKXFG.js",
+        "tzdb-2026f-12-YK3CZCIY.js",
+        "tzdb-2026f-13-UNZD3QIH.js",
+        "tzdb-2026f-14-4FQNGNZM.js",
+        "tzdb-2026f-15-5TA3B2WI.js"
+      ]
+    },
+    "importOrderOnly": {
+      "count": 18,
+      "files": [
+        "calc.js",
+        "chunk-2DXLUHM5.js -> chunk-OWX634KP.js",
+        "chunk-ID5EAAFY.js -> chunk-6WUBJ2CQ.js",
+        "chunk-OUEU2NTY.js -> chunk-3JJT54XX.js",
+        "chunk-RZHTCZUW.js -> chunk-LXK3FPIC.js",
+        "chunk-U2TDDX6E.js -> chunk-4X2PHP2M.js",
+        "core.js",
+        "geo.js",
+        "index.js",
+        "internal-math.js",
+        "internal.js",
+        "minor-bodies.js",
+        "receipt.js",
+        "sky.js",
+        "techniques.js",
+        "timing.js",
+        "vedic.js",
+        "window.js"
+      ]
+    },
+    "otherwise": {
+      "count": 1,
+      "files": [
+        "chunk-YJIWPXJX.js -> chunk-CJDUJBIP.js"
+      ]
+    },
+    "onlyInBaseline": {
+      "count": 0,
+      "files": []
+    },
+    "onlyInCandidate": {
+      "count": 1,
+      "files": [
+        "stars.js"
+      ]
+    }
+  },
+  "graphs": {
+    ".": {
+      "baseline": 122049,
+      "candidate": 122061
+    },
+    "./calc": {
+      "baseline": 171260,
+      "candidate": 171272
+    },
+    "./conventions": {
+      "baseline": 2754,
+      "candidate": 2754
+    },
+    "./core": {
+      "baseline": 122049,
+      "candidate": 122061
+    },
+    "./crossings": {
+      "baseline": 9858,
+      "candidate": 9858
+    },
+    "./deltat": {
+      "baseline": 5232,
+      "candidate": 5232
+    },
+    "./geo": {
+      "baseline": 47724,
+      "candidate": 47724
+    },
+    "./houses": {
+      "baseline": 13678,
+      "candidate": 13678
+    },
+    "./internal": {
+      "baseline": 79598,
+      "candidate": 79610
+    },
+    "./internal/math": {
+      "baseline": 19326,
+      "candidate": 19338
+    },
+    "./lite": {
+      "baseline": 28930,
+      "candidate": 28930
+    },
+    "./receipt": {
+      "baseline": 81203,
+      "candidate": 81215
+    },
+    "./sky": {
+      "baseline": 106998,
+      "candidate": 107010
+    },
+    "./techniques": {
+      "baseline": 174899,
+      "candidate": 174911
+    },
+    "./time": {
+      "baseline": 44444,
+      "candidate": 44444
+    },
+    "./de440": {
+      "baseline": 55714,
+      "candidate": 55714
+    },
+    "./de440/pack": {
+      "baseline": 3377364,
+      "candidate": 3377364
+    },
+    "./minor-bodies": {
+      "baseline": 230281,
+      "candidate": 230293
+    },
+    "./stars": {
+      "baseline": null,
+      "candidate": 120943
+    },
+    "./timing": {
+      "baseline": 142014,
+      "candidate": 142026
+    },
+    "./vedic": {
+      "baseline": 156614,
+      "candidate": 156626
+    },
+    "./window": {
+      "baseline": 120174,
+      "candidate": 120186
+    }
+  },
+  "root": {
+    "baseline": {
+      "natalChart": {
+        "bytes": 79787,
+        "gzip": 36624
+      },
+      "whole root": {
+        "bytes": 108707,
+        "gzip": 47366
+      }
+    },
+    "candidate": {
+      "natalChart": {
+        "bytes": 79799,
+        "gzip": 36627
+      },
+      "whole root": {
+        "bytes": 108719,
+        "gzip": 47382
+      }
+    }
+  }
+}

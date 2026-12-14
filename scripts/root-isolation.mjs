@@ -10,8 +10,8 @@
 //   file, `// src/...`, read whatever the path's extension, spaces included.
 //
 // Either way, no module of an opt-in entry (timing, Vedic, geo, calc,
-// window, techniques, houses, sky, time, lite, the DE440 reader and the
-// shipped pack) and no zone history may be in the root's static graph. The
+// window, techniques, houses, sky, time, lite, the DE440 reader, the
+// shipped pack, the minor bodies and the stars) and no zone history may be in the root's static graph. The
 // two readings must agree: every marked module must be one the module list
 // gives for that file, and the module list must describe the files on disk
 // byte for byte, so that a stale list cannot hide a module either. The lite
@@ -45,14 +45,15 @@ import { existsSync, readFileSync } from "node:fs";
  * 3.0.0 it computes on astronomy-engine, `useDe440()` in src/de440-pack.ts
  * puts it on the pack, and the root's graph holds none of them again; and,
  * from 3.0.0, the minor-bodies entry's file and directory, src/minor-bodies.ts
- * and src/minor-bodies/, the tables among them. The
+ * and src/minor-bodies/, the tables among them; and the stars entry's file
+ * and directory, src/stars.ts and src/stars/, its catalogue among them. The
  * setting the two share, src/ephemeris-default.ts, is the root's own. The
  * root modules the lite parts are built from (src/declination.ts,
  * src/points.ts and the like) are the root's own; the export smoke test pins
  * the lite entry's modules (scripts/lite-entry.mjs).
  */
 export const OPT_IN_SOURCE =
-  /^src\/(?:(?:timing|vedic|geo|tzdb|techniques|sky|lite|core|de440|minor-bodies)(?:\/|\.[^/]*$)|(?:calc|window)(?:-[^/]*)?\.[^/]*$|(?:houses-extra|equator|first-millisecond|time|time-bands|sect|de440-pack)\.[^/]*$)/u;
+  /^src\/(?:(?:timing|vedic|geo|tzdb|techniques|sky|lite|core|de440|minor-bodies|stars)(?:\/|\.[^/]*$)|(?:calc|window)(?:-[^/]*)?\.[^/]*$|(?:houses-extra|equator|first-millisecond|time|time-bands|sect|de440-pack)\.[^/]*$)/u;
 
 /** The source path of every module esbuild marks in an output file: `// src/...`, any extension. */
 export function sourceMarkers(code) {

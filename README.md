@@ -77,6 +77,7 @@ Any engine can be measured through an adapter
 | `@zodiacs/engine/de440/pack` | `useDe440()`: the shipped NASA JPL DE440 pack as the default, in one line ([docs/de440.md](docs/de440.md)) |
 | `@zodiacs/engine/de440` | `openDe440Pack()`: a sealed DE440 pack you supply, used through the root's `withEphemeris` |
 | `@zodiacs/engine/minor-bodies` | Chiron, Ceres, Pallas, Juno and Vesta from 1800 to 2200 TT, from tables fitted to NASA JPL Horizons; tree-shakeable (below) |
+| `@zodiacs/engine/stars` | 410 named Hipparcos stars and the Galactic Center: apparent places, conjunctions and declination parallels with a chart's points, natal or transiting, and parans at a latitude, with receipts ([docs/stars.md](docs/stars.md)) |
 | `@zodiacs/engine/calc` | one calculation API over frames, centers and corrections, with bounds and receipts; ingresses, stations and lunations; the Swiss Ephemeris flag mapping ([docs/calc.md](docs/calc.md)) |
 | `@zodiacs/engine/geo` | IANA local time: tzdb 2026f's histories before 1970, the host's `Intl` from 1970; Julian dates, local mean time, a GeoNames client ([docs/time.md](docs/time.md)) |
 | `@zodiacs/engine/window` | birth-time windows: the cells within which signs, houses and aspects hold ([guide](docs/guide.md#birth-time-windows)) |

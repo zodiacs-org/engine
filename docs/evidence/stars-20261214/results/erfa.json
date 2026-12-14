@@ -1,0 +1,40 @@
+{
+  "engineVersion": "3.2.0-dev.stars.0",
+  "node": "v22.23.5",
+  "astronomyEngine": {
+    "ecliptic": {
+      "reference": "ERFA 2.0.1 via pyerfa 2.0.1.5: atci13, nut06a, obl06; apparent, true ecliptic of date; dates are JD TT (TDB taken equal to TT)",
+      "cases": 1644,
+      "worstArcsec": 0.001971,
+      "worstCase": "Propus at JD 2488070 TT",
+      "medianArcsec": 0.000647,
+      "over0001Arcsec": 435
+    },
+    "equatorial": {
+      "reference": "ERFA 2.0.1 via pyerfa 2.0.1.5: atci13 less the equation of the origins; apparent, true equator and equinox of date; dates are JD TT (TDB taken equal to TT)",
+      "cases": 1644,
+      "worstArcsec": 0.002246,
+      "worstCase": "Propus at JD 2488070 TT",
+      "medianArcsec": 0.000677,
+      "over0001Arcsec": 390
+    }
+  },
+  "de440": {
+    "ecliptic": {
+      "reference": "ERFA 2.0.1 via pyerfa 2.0.1.5: atci13, nut06a, obl06; apparent, true ecliptic of date; dates are JD TT (TDB taken equal to TT)",
+      "cases": 1644,
+      "worstArcsec": 0.001434,
+      "worstCase": "Gumala at JD 2488070 TT",
+      "medianArcsec": 0.000329,
+      "over0001Arcsec": 299
+    },
+    "equatorial": {
+      "reference": "ERFA 2.0.1 via pyerfa 2.0.1.5: atci13 less the equation of the origins; apparent, true equator and equinox of date; dates are JD TT (TDB taken equal to TT)",
+      "cases": 1644,
+      "worstArcsec": 0.001529,
+      "worstCase": "Markab at JD 2488070 TT",
+      "medianArcsec": 0.000334,
+      "over0001Arcsec": 330
+    }
+  }
+}

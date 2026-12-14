@@ -312,3 +312,67 @@ Astronomical Observatory, France:
 
 The other two, the proper motion of Sgr A*, come from M. J. Reid and
 A. Brunthaler 2004, ApJ 616, 872, table 2. LICENSING.md gives the terms.
+
+Fixed stars: Ephemera
+---------------------
+
+@zodiacs/engine/stars (src/stars.ts and src/stars/, built into
+dist/stars.js) carries a catalogue of 411 entries, the 410 stars of the
+Hipparcos new reduction that the IAU Working Group on Star Names has named
+and the Galactic Center, ported by scripts/stars/port-catalogue.mjs from
+Ephemera's data/stars_data.cpp at commit
+ce1bc21c7f9e1da150cd6e012d01474073147b15
+(https://github.com/intellecat/ephemera; the file's sha256
+25d39822c005cb7524d2dd2c6dbe21aaab9920e6e53767984c46ce79c50aa25e), and its
+reduction of a star's place (src/stars/place.ts) follows the method of
+Ephemera's src/stars.cpp:
+
+  MIT License
+
+  Copyright (c) 2026 Intellecat
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in all
+  copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+
+Fixed stars: Hipparcos, SIMBAD, VizieR and the IAU star names
+-------------------------------------------------------------
+
+Ephemera built the catalogue (its tools/make_stars.py) from these sources,
+obtained through the VizieR catalogue access tool (DOI 10.26093/cds/vizier;
+F. Ochsenbein et al. 2000, A&AS 143, 23) and the SIMBAD database
+(M. Wenger et al. 2000, A&AS 143, 9) of the CDS, Strasbourg Astronomical
+Observatory, France:
+
+  F. van Leeuwen 2007, Validation of the new Hipparcos reduction, A&A 474,
+  653-664 (VizieR I/311, Hipparcos, the New Reduction): the stars'
+  positions, proper motions and parallaxes, carried from epoch J1991.25 to
+  J2000.0. The European Space Agency's Hipparcos mission supplied the
+  underlying observations.
+  Credit: ESA
+  SIMBAD: the stars' radial velocities.
+
+Its names and V magnitudes are those of the IAU Working Group on Star
+Names' list of IAU star names (IAU-CSN, maintained by E. E. Mamajek,
+https://www.pas.rochester.edu/~emamajek/WGSN/IAU-CSN.txt). The Galactic
+Center's position comes from M. J. Reid and A. Brunthaler 2004, ApJ 616,
+872, and its proper motion from M. J. Reid and A. Brunthaler 2020, ApJ 892,
+39. LICENSING.md, Fixed stars, gives the terms.
+
+No data from the HYG database, no code or fixture of Caelus and no Swiss
+Ephemeris code, file, table or output is in the catalogue, its reduction or
+its tests.
