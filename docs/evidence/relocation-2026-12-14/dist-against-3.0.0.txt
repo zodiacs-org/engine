@@ -1,0 +1,35 @@
+this checkout: version 3.2.0-dev.relocation.0, 101 files in dist/ that are packed
+the archive: zodiacs-engine-3.0.0.tgz (version 3.0.0, sha256 0addb2f4d39ea4d8e87f54ad82a033a16a94859c78845f055d2208e04259a9a3), 99 files in dist/
+
+of the archive's 99 files:
+  79 identical (the same name and the same bytes)
+  0 identical but for the version string
+  13 identical but for the name of a file it imports
+  7 renamed, with the same bytes
+  0 changed
+  0 missing
+files this checkout adds: 2 (relocation.d.ts, relocation.js)
+
+calc.js: identical but for the name of a file it imports
+chunk-2DXLUHM5.js: renamed to chunk-JATQ7I52.js: the same bytes but for the version string or the name of a file it imports
+chunk-ETZONQFT.js: renamed to chunk-H5UKQTFW.js: the same bytes
+chunk-ID5EAAFY.js: renamed to chunk-BM5JNB3M.js: the same bytes but for the version string or the name of a file it imports
+chunk-OUEU2NTY.js: renamed to chunk-MDQRN7QA.js: the same bytes but for the version string or the name of a file it imports
+chunk-RZHTCZUW.js: renamed to chunk-FLGC5VRA.js: the same bytes but for the version string or the name of a file it imports
+chunk-U2TDDX6E.js: renamed to chunk-PE4ORLM2.js: the same bytes but for the version string or the name of a file it imports
+chunk-YJIWPXJX.js: renamed to chunk-WFKTUQMS.js: the same bytes but for the version string or the name of a file it imports
+core.js: identical but for the name of a file it imports
+geo.js: identical but for the name of a file it imports
+index.js: identical but for the name of a file it imports
+internal-math.js: identical but for the name of a file it imports
+internal.js: identical but for the name of a file it imports
+minor-bodies.js: identical but for the name of a file it imports
+receipt.js: identical but for the name of a file it imports
+sky.js: identical but for the name of a file it imports
+techniques.js: identical but for the name of a file it imports
+timing.js: identical but for the name of a file it imports
+vedic.js: identical but for the name of a file it imports
+window.js: identical but for the name of a file it imports
+
+relocation.d.ts: new, 13332 bytes
+relocation.js: new, 18018 bytes

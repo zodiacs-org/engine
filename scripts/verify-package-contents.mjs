@@ -61,6 +61,8 @@ const required = [
   "dist/lite-sect.js",
   "dist/minor-bodies.d.ts",
   "dist/minor-bodies.js",
+  "dist/relocation.d.ts",
+  "dist/relocation.js",
   "dist/window.d.ts",
   "dist/window.js",
   // From 3.0.0 two documents ship beside the code, for agents and for callers
@@ -624,7 +626,17 @@ const ENTRY_BUDGETS = {
   // review's (minorBodyPositions refuses a sparse list's holes), 60,282.
   // With the third review's (each body's solution written beside its table,
   // the options and the specs read in fewer bytes), 60,281.
-  "./minor-bodies": 60_300
+  "./minor-bodies": 60_300,
+  // Unreleased (ZOD-543): astrocartography lines, relocated charts, local
+  // space lines and path crossings (docs/relocation.md). dist/relocation.js
+  // (18,018 bytes) and the root's own chunks, which it reads the natal chart
+  // and the sidereal time from, with the options reader the techniques entry
+  // has: 126,511 bytes in 17 files, measured on the development version
+  // string, 17 bytes longer than a release's. No other entry loads
+  // dist/relocation.js, so no other graph grows by it. The measurement
+  // rounded up to the next hundred bytes, for the owner to decide with the
+  // candidate that first carries the entry.
+  "./relocation": 126_600
 };
 
 /** The dist/ files an entry loads statically, with their bytes. */
@@ -1019,7 +1031,7 @@ assert(read("dist/time.js").includes(nutationChunk), "dist/time.js must import t
 assert(files.some((file) => /^dist\/chunk-[^/]+\.js$/u.test(file) && /\bfunction gastHours\(/u.test(read(file)) && read(file).includes(nutationChunk)),
   "the ephemeris chunk must import the chunk that holds the nutation");
 assert.deepEqual(Object.keys(graphs).filter((name) => graphs[name].sizes.has(nutationHolders[0])).sort(),
-  [".", "./calc", "./core", "./de440", "./de440/pack", "./internal", "./minor-bodies", "./sky", "./techniques", "./time", "./timing", "./vedic", "./window"],
+  [".", "./calc", "./core", "./de440", "./de440/pack", "./internal", "./minor-bodies", "./relocation", "./sky", "./techniques", "./time", "./timing", "./vedic", "./window"],
   "the entry points whose graphs load the nutation must be the ones LICENSING.md names");
 // dist/de440.js re-exports the DE440 reader from a chunk of its own, which
 // imports the nutation's (until 2.1.0 dist/de440.js imported that chunk

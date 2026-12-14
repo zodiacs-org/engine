@@ -193,6 +193,18 @@ describe("the root entry's isolation check", () => {
     expect(checkRootIsolation(shared).held).toContain("src/ephemeris-default.ts");
   });
 
+  it("names the relocation entry's file and directory, and not files whose names only begin as theirs", () => {
+    for (const path of ["src/relocation.ts", "src/relocation.mts", "src/relocation/lines.ts", "src/relocation/sphere.ts", "src/relocation/a b.cts"]) {
+      expect(OPT_IN_SOURCE.test(path), path).toBe(true);
+    }
+    for (const path of ["src/relocations.ts", "src/relocation-x.ts", "src/relocationx/a.ts", "src/prelocation.ts"]) expect(OPT_IN_SOURCE.test(path), path).toBe(false);
+    // A root that imports the entry, or a module of it, fails the check from either reading.
+    for (const [path, pattern] of [["src/relocation.ts", /the root entry reaches src\/relocation\.ts/], ["src/relocation/lines.ts", /the root entry reaches src\/relocation\/lines\.ts/]]) {
+      expect(() => checkRootIsolation(build({ chunkModules: ["src/api.ts", "src/ephemeris.ts", path], rootImports: [path] }))).toThrow(pattern);
+      expect(() => checkRootIsolation(build({ chunkModules: ["src/api.ts", "src/ephemeris.ts", path] }))).toThrow(pattern);
+    }
+  });
+
   it("reads tsup's module list and the lite build's, and no other", () => {
     const tsup = build().metafile;
     const lite = { inputs: { "src/lite.ts": { imports: [] } }, outputs: { "dist/lite.js": { bytes: 1, inputs: { "src/lite.ts": {} }, imports: [] } } };
