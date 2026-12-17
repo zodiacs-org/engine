@@ -203,7 +203,9 @@ calc span. [L4 results](../conformance/RESULTS.md) and [additional reference cas
   time basis, as `positions()` and `natalChart()` read one
   ([time.md](time.md)): from 1972-01-01 to the end of the IERS UT1 table
   (2027-10-02), TT = UTC + (TAI − UTC) + 32.184 s from the IERS leap-second
-  list, and UT1 = UTC + (UT1 − UTC) from IERS; before 1972 civil time is
+  list, and UT1 = UTC + (UT1 − UTC) from IERS from 1973-01-02 (in 1972, from
+  3.1.0-rc.1, UT1 = TT − ΔT from the model, the basis
+  `"leap-utc-model-ut1"`); before 1972 civil time is
   read as UT1 and TT comes from the ΔT model (`zodiacs-deltat/1`); after the
   table (the continuous-UTC rule), TT = UTC + 69.184 s and UT1 = TT − ΔT from
   the model. Or
@@ -813,7 +815,8 @@ bands, so do not add `band` to `bounds`: that counts it twice.
 - **`events()`**: each event's `band` is `{ utc, ut1 }`, in seconds. The
   ephemeris fixes an event in TT, so its `jdTt` has no band, and only its
   clock labels move: `utc` is the band of TT − UTC at the event (0 on the
-  IERS basis and, after the table, on the continuous-UTC basis; the ΔT band
+  IERS basis, on the 1972 bridge and, after the table, on the continuous-UTC
+  basis; the ΔT band
   before 1972; √(u² + d²) on the `delta-t` basis after the table, up to
   2.0.0-rc.2) and `ut1`
   that of TT − UT1, the ΔT band there. An event's band is computed from its
@@ -929,9 +932,10 @@ is no comparison to take one from.
 | `lilith:true-osculating` | from 3.0.0, True Black Moon Lilith: the apogee of the two-body orbit of the geometric geocentric Moon's state vector, along −e with e = (v × h) / μ − r / \|r\| and μ = 398,600.4418 + 4,902.8001 km³/s², carried from EQJ to the true ecliptic of date as a body is, without the frame bias; on the DE440 pack, from the pack's Moon state at TDB (`time:tdb-three-term`) |
 | `speed:analytic`, `speed:central-difference-0.001d`, `speed:central-difference-0.25d` | how the speeds were found |
 | `ephemeris:astronomy-engine@2.1.19` | the ephemeris: truncated VSOP87 for the planets, a lunar series after Brown's theory (Montenbruck and Pfleger), an integrated Pluto |
-| `deltat:time-basis`, `deltat:pinned` | ΔT from the time basis (`iers-utc/1` from 1972-01-01 to the end of the IERS table, `zodiacs-deltat/1` outside it; each instant's `deltaT.model` says which), or the caller's value |
-| `time:tt-from-leap-seconds-and-ut1-from-iers-1972-to-table-end;delta-t-model-otherwise` | the time basis above, as the natal receipt's time-basis set names it ([time.md](time.md)), for a receipt whose instants all lie on or before the end of the IERS table (2027-10-02) or carry a pinned ΔT |
-| `time:tt-from-leap-seconds-and-ut1-from-iers-1972-to-table-end;tt-utc-plus-69.184s-and-ut1-from-delta-t-model-after;delta-t-model-before-1972` | the continuous-UTC rule ([time.md](time.md)), as the natal receipt's continuous-UTC sets name it: from 3.0.0, for a receipt with any instant on the `continuous-utc` basis, after the IERS table |
+| `deltat:time-basis`, `deltat:pinned` | ΔT from the time basis (`iers-utc/1` from 1973-01-02 (up to 3.0.0, from 1972-01-01) to the end of the IERS table, `zodiacs-deltat/1` outside it; each instant's `deltaT.model` says which), or the caller's value |
+| `time:tt-from-leap-seconds-and-ut1-from-iers-1972-to-table-end;delta-t-model-otherwise` | the time basis above, as the natal receipt's time-basis set names it ([time.md](time.md)), for a receipt whose instants all lie on or before the end of the IERS table (2027-10-02) or carry a pinned ΔT, and none on the 1972 bridge |
+| `time:tt-from-leap-seconds-and-ut1-from-iers-1972-to-table-end;tt-utc-plus-69.184s-and-ut1-from-delta-t-model-after;delta-t-model-before-1972` | the continuous-UTC rule ([time.md](time.md)), as the natal receipt's continuous-UTC sets name it: from 3.0.0, for a receipt with any instant on the `continuous-utc` basis, after the IERS table, and none on the 1972 bridge |
+| `time:tt-from-leap-seconds-and-ut1-from-delta-t-model-1972-01-01-to-1973-01-01;tt-from-leap-seconds-and-ut1-from-iers-1973-01-02-to-table-end;tt-utc-plus-69.184s-and-ut1-from-delta-t-model-after;delta-t-model-before-1972` | the time basis from 3.1.0-rc.1 ([time.md](time.md)), as the natal receipt's sets for the 1972 bridge name it: for a receipt with any instant on the `leap-utc-model-ut1` basis, in 1972, whatever its other instants, and for a search whose window reaches 1972 though neither end lies in it; it names every piece, the continuous-UTC rule's included |
 | `house:<system>`, `polar-fallback:whole` | the house system asked for, and whole sign where Placidus or Koch is undefined |
 | `angles:gast-and-true-obliquity`, `sidereal-time:gast-iau2006-era` | the angles from the engine's apparent sidereal time (the Earth rotation angle, astronomy-engine's IAU 2006 polynomial, and the equation of the equinoxes: Δψ cos εA and the two largest IAU 2000 complementary terms) and the true obliquity |
 | `aspects:major`, `search:scan-and-bisect` | the chart's major aspects; the crossing search |

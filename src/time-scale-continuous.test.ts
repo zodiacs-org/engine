@@ -18,16 +18,28 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
+import { unpackCarried } from "../scripts/carried-archive.mjs";
 import { GROUPS, TABLE_END, instantsBetween } from "../scripts/continuous-utc-instants.mjs";
 import { natalChart } from "./api.js";
 import { useDe440 } from "./de440-pack.js";
+import { DELTA_T_TABLE } from "./deltat.js";
 import { setDefaultEphemeris } from "./ephemeris.js";
 import { timeBands } from "./time-bands.js";
-import { UT1_TO_MS } from "./time-scale-data.js";
-import { UT1_FALLBACK_BAND, elapsedDays, timeBasis, timeBasisBeforeContinuousUtc } from "./time-scale.js";
+import { UT1_FROM_MS, UT1_TO_MS } from "./time-scale-data.js";
+import { LEAP_SECONDS_FROM, UT1_DATA, UT1_FALLBACK_BAND, elapsedDays, timeBasis, timeBasisBeforeContinuousUtc } from "./time-scale.js";
 
 const J2000 = Date.UTC(2000, 0, 1, 12);
 const DAY = 86_400_000;
+/** The groups whose records 3.1.0-rc.1 changes by design: the two tables' digests, and 1972. */
+const CHANGED_IN_3_1_0 = ["utc-1972-to-table-end", "edges-at-or-before-table-end"];
+/** The digests of the UT1 table and of the ΔT model's table that 1.1.0 to 3.0.0 carried. */
+const DIGESTS_TO_3_0_0 = { ut1: "064d98b4a531053a", deltaT: "6371988c510a1c6c" };
+/** A record with this build's table digests written as the earlier builds wrote theirs. */
+const withDigestsOf3_0_0 = (basis: ReturnType<typeof timeBasis>) => {
+  const { tableDigest } = basis.deltaT;
+  const digest = tableDigest === UT1_DATA.digest ? DIGESTS_TO_3_0_0.ut1 : tableDigest === DELTA_T_TABLE.digest ? DIGESTS_TO_3_0_0.deltaT : tableDigest;
+  return { ...basis, deltaT: { ...basis.deltaT, tableDigest: digest } };
+};
 const EVIDENCE = new URL("../docs/evidence/continuous-utc-20261117/", import.meta.url);
 const read = (path: string) => readFileSync(new URL(path, EVIDENCE), "utf8");
 
@@ -226,7 +238,7 @@ describe("what the continuous-UTC rule leaves as 1.1.0 and 2.0.0-rc.2 gave it", 
     (version) => JSON.parse(read(`results/time-basis-${version}.json`)) as { engine: string; groups: Record<string, { cases: number; sha256: string; first: unknown }> }
   );
 
-  it.each(Object.keys(GROUPS))("%s: every record to the bit", (name) => {
+  it.each(Object.keys(GROUPS).filter((name) => !CHANGED_IN_3_1_0.includes(name)))("%s: every record to the bit", (name) => {
     const cases = GROUPS[name]!;
     const records = cases.map(([ms, scale, pin, fields]) => {
       const basis = timeBasis(ms, scale, pin ?? undefined);
@@ -239,6 +251,47 @@ describe("what the continuous-UTC rule leaves as 1.1.0 and 2.0.0-rc.2 gave it", 
       expect(records[0], reference.engine).toEqual(group.first);
       expect(digest, reference.engine).toBe(group.sha256);
     }
+  });
+
+  /*
+   * From 3.1.0-rc.1 two groups change by design (docs/time.md): every record of
+   * the IERS basis or the ΔT model names the new tables' digests, though their
+   * values from 1973-01-02 are the same to the bit, and an instant of 1972 is
+   * on the bridge, TT from the leap seconds as before and UT1 from the ΔT
+   * model. They are held against the carried archives' own time entry, run
+   * here, whose records must first be the committed references' to the bit.
+   */
+  describe.each(["1.1.0", "2.0.0-rc.2"])("against the carried archive of %s", (version) => {
+    let archive: ReturnType<typeof unpackCarried> | undefined;
+    let then: typeof timeBasis;
+    beforeAll(async () => {
+      archive = unpackCarried(version);
+      ({ timeBasis: then } = (await archive.load("time.js")) as { timeBasis: typeof timeBasis });
+    }, 120_000);
+    afterAll(() => archive?.remove());
+
+    it.each(CHANGED_IN_3_1_0)("%s: the same records but the two digests, and 1972 on the bridge with its UTC, TT and leap seconds", (name) => {
+      const cases = GROUPS[name]!;
+      const reference = references.find((entry) => entry.engine === `@zodiacs/engine@${version}`)!.groups[name]!;
+      const before = cases.map(([ms, scale, pin]) => then(ms, scale, pin ?? undefined));
+      expect(createHash("sha256").update(JSON.stringify(before)).digest("hex")).toBe(reference.sha256);
+      let bridged = 0;
+      cases.forEach(([ms, scale, pin], index) => {
+        const now = timeBasis(ms, scale, pin ?? undefined);
+        const old = before[index]!;
+        if (now.timeScale.basis === "leap-utc-model-ut1") {
+          bridged += 1;
+          expect(old.timeScale.basis).toBe("iers");
+          expect(now.utcMs).toBe(old.utcMs);
+          expect(Math.abs(now.ttDays - old.ttDays) * DAY).toBeLessThan(1e-3);
+          expect(now.timeScale.leapSeconds).toEqual(old.timeScale.leapSeconds);
+          return;
+        }
+        expect(withDigestsOf3_0_0(now), new Date(ms).toISOString()).toEqual(old);
+      });
+      expect(bridged).toBe(cases.filter(([ms, scale]) => scale === "utc" && ms >= LEAP_SECONDS_FROM && ms < UT1_FROM_MS).length);
+      if (name === "utc-1972-to-table-end") expect(bridged).toBeGreaterThan(0);
+    });
   });
 
   it("gives the rule before it everywhere but on unpinned instants after the table", () => {

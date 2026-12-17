@@ -413,7 +413,9 @@ function firstWhere(holds: (time: number) => boolean, from: number, to: number):
  * does, and the TT between them where a step of the basis lies between them.
  * TT − UTC runs on across the end of the IERS table (69.184 s on both sides),
  * where UT1 − UTC steps by a few milliseconds from the table's last value to
- * the ΔT model's, so a change of basis is a step too.
+ * the ΔT model's, and across its start, 1973-01-02 (44.184 s on both sides),
+ * where it steps by 2.2 ms from the ΔT model's to the table's first value, so
+ * a change of basis is a step too.
  */
 const onePiece = (a: number, b: number): boolean => {
   const [before, after] = [timeBasis(a, "utc"), timeBasis(b, "utc")];
@@ -423,8 +425,9 @@ const onePiece = (a: number, b: number): boolean => {
 /**
  * Where the time basis steps inside REFERENCE_SPAN: at the ΔT model's handover
  * from its spline to its knots (1941.0, 1940-12-31T18:00:00Z), at 1972-01-01,
- * at each leap second, and where the IERS UT1 table ends (2027-10-02), where
- * UT1 steps by 2 ms and TT runs on. Every
+ * where the IERS UT1 table begins (1973-01-02), where UT1 steps by 2.2 ms and
+ * TT runs on, at each leap second, and where the table ends (2027-10-02),
+ * where UT1 steps by 2 ms and TT runs on. Every
  * sample installs its own ΔT (src/ephemeris.ts), so TT, UT1 and every position
  * and angle computed from them step there together, and nowhere else. Each
  * step is found from the engine's own arithmetic and kept with a millisecond

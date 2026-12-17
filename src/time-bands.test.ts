@@ -48,7 +48,15 @@ describe("the time bands", () => {
       ["1900-06-01T12:00:00Z", "utc", 64.5, "pinned", (_, u) => ({ tt: u, ut1: u }), ""],
       ["2050-06-01T12:00:00Z", "utc", 64.5, "pinned", (_, u) => ({ tt: u, ut1: u }), "u"],
       ["1900-06-01T12:00:00Z", "utc", undefined, "delta-t", (d, u) => ({ tt: Math.hypot(u, d), ut1: u }), "d"],
-      ["2050-06-01T12:00:00Z", "utc", undefined, "continuous-utc", (d) => ({ tt: 0, ut1: d }), "du"]
+      ["2050-06-01T12:00:00Z", "utc", undefined, "continuous-utc", (d) => ({ tt: 0, ut1: d }), "du"],
+      // The 1972 bridge (from 3.1.0-rc.1): TT from the leap seconds, exact on UTC input, and UT1 from the
+      // model, whose observed band, 0.03 s, u then equals; a pin there reads UT1 − UTC as 0 within 0.9 s.
+      ["1972-06-01T12:00:00Z", "utc", undefined, "leap-utc-model-ut1", (d) => ({ tt: 0, ut1: d }), "du"],
+      ["1972-06-01T12:00:00Z", "tt", undefined, "leap-utc-model-ut1", (d) => ({ tt: 0, ut1: d }), "du"],
+      ["1972-06-01T12:00:00Z", "ut1", undefined, "leap-utc-model-ut1", (d) => ({ tt: d, ut1: 0 }), "du"],
+      ["1972-06-01T12:00:00Z", "utc", 42.5, "pinned", (_, u) => ({ tt: u, ut1: u }), "u"],
+      ["1972-06-01T12:00:00Z", "tt", 42.5, "pinned", (d) => ({ tt: 0, ut1: d }), ""],
+      ["1972-06-01T12:00:00Z", "ut1", 42.5, "pinned", (d) => ({ tt: d, ut1: 0 }), ""]
     ];
     for (const [iso, scale, pin, basisName, row, needs] of rows) {
       const basis = timeBasis(at(iso), scale, pin);
@@ -66,6 +74,10 @@ describe("the time bands", () => {
     const later = timeBasis(at("2050-06-01T12:00:00Z"));
     expect(uOf(later)).toBe(dOf(later));
     expect(uOf(timeBasis(at("2050-06-01T12:00:00Z"), "utc", 64.5))).toBe(0.9);
+    const bridge = timeBasis(at("1972-06-01T12:00:00Z"));
+    expect([dOf(bridge), uOf(bridge)]).toEqual([0.03, 0.03]);
+    expect(timeBands(bridge)).toEqual({ tt: 0, ut1: 0.03 });
+    expect(timeBands(timeBasis(at("1972-06-01T12:00:00Z"), "utc", 42.5))).toEqual({ tt: 0.9, ut1: 0.9 });
   });
 
   it("step where the time basis steps, at each seam of T3, a millisecond either side", () => {
@@ -73,12 +85,20 @@ describe("the time bands", () => {
     // 1941.0, where ΔT steps 13.95 ms and its σ does not; then 1956.0, where σ falls to the observed 0.03 s.
     for (const band of bands("1940-12-31T18:00:00Z")) expect(band).toEqual({ tt: 0.46, ut1: 0 });
     expect(bands("1956-01-01T12:00:00Z")).toEqual([{ tt: 0.46, ut1: 0 }, { tt: 0.03, ut1: 0 }, { tt: 0.03, ut1: 0 }]);
-    // The IERS basis begins: TT exact, and UT1 − UTC's band C04's 1.9 ms plus the table's 0.79 ms.
+    // The leap seconds begin: TT exact, and UT1 from the ΔT model with its observed band, 0.03 s (from 3.1.0-rc.1).
     const start = bands("1972-01-01T00:00:00Z");
     expect(start[0]).toEqual({ tt: 0.03, ut1: 0 });
     for (const band of start.slice(1)) {
       expect(zero(band.tt)).toBe(true);
-      expect(band.ut1).toBeCloseTo(0.00269, 12);
+      expect(band.ut1).toBe(0.03);
+    }
+    // The IERS table begins on 1973-01-02: UT1 − UTC's band, finals2000A's largest observed formal error of 1973,
+    // 1.313 ms, and the table's 0.79 ms; TT stays exact across it.
+    const join = bands("1973-01-02T00:00:00Z");
+    expect(join[0]).toEqual({ tt: 0, ut1: 0.03 });
+    for (const band of join.slice(1)) {
+      expect(zero(band.tt)).toBe(true);
+      expect(band.ut1).toBeCloseTo(0.001313 + 0.00079, 12);
     }
     // A leap second, the last observed day, the leap-second list's expiry: TT stays exact.
     for (const iso of ["2017-01-01T00:00:00Z", "2026-09-24T00:00:00Z", "2027-06-28T00:00:00Z", "2027-10-02T00:00:00Z"]) {

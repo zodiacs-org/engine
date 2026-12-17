@@ -22,18 +22,48 @@ const PREDICTED = yearOfMjd(DELTA_T_TABLE.predictedTo);
 const sigmaAt = (year: number) => deltaTAt(ut(year)).sigma!;
 
 describe("zodiacs-deltat/1", () => {
-  it("is within 0.2 s of IERS at gate 1's twelve dated values, with σ at least the IERS formal error", () => {
-    const { values } = fixture<{ values: GateValue[] }>("iers-12.json");
+  it("is within 0.2 s of IERS finals2000A.all at gate 1's ten dated values, with σ at least the IERS formal error", () => {
+    // From 3.1.0-rc.1 gate 1 holds its finals2000A.all rows alone (src/fixtures/iers-10.json); its two rows of
+    // 1962 and 1969 came from another IERS series, which the repository no longer carries.
+    const { values } = fixture<{ values: (GateValue & { source: string; sourceRow: string; ut1MinusUtc: number; taiMinusUtc: number })[] }>(
+      "iers-10.json"
+    );
     expect(values.map((v) => v.date)).toEqual([
-      "1962-03-15", "1969-09-15", "1977-03-15", "1984-09-15", "1992-03-15", "1999-09-15",
+      "1977-03-15", "1984-09-15", "1992-03-15", "1999-09-15",
       "2007-03-15", "2014-09-15", "2017-08-21", "2020-01-01", "2024-04-08", "2026-09-22"
     ]);
     for (const v of values) {
+      expect(v.source).toBe("finals2000A.all");
+      // Bulletin A's columns, 1 to 134: its UT1 − UTC in columns 59 to 68, and ΔT = 32.184 s + (TAI − UTC) − (UT1 − UTC).
+      expect(v.sourceRow.length, v.date).toBeLessThanOrEqual(134);
+      expect(Number(v.sourceRow.slice(58, 68)), v.date).toBe(v.ut1MinusUtc);
+      expect(Math.abs(32.184 + v.taiMinusUtc - v.ut1MinusUtc - v.ttMinusUt1), v.date).toBeLessThan(5e-5);
       const result = deltaTAt(utOfMjd(v.mjd));
       expect(Math.abs(result.seconds - v.ttMinusUt1), v.date).toBeLessThanOrEqual(0.2);
       expect(result.sigma!, v.date).toBeGreaterThanOrEqual(v.ut1MinusUtcError);
       expect(result.segment, v.date).toBe("observed");
     }
+  });
+
+  it("is within 0.031 s of USNO's half-year rows from 1962.5 to 1972.5, which lie between its knots (RMS 0.0171 s)", () => {
+    // The knots of 1941.0 to 1973.0 are the whole-year rows of USNO's historic_deltat.data; these rows of the same
+    // file, held out, test the interpolation between them, not the series itself.
+    const { values, source } = fixture<{ values: { year: number; ttMinusUt1: number; error: number }[]; source: { sha256: string } }>(
+      "usno-deltat-holdout.json"
+    );
+    expect(source.sha256).toBe("9f43514119060601a00624a5d9287a91b0b1f5e12bec5209bbabda90b392b70b");
+    expect(values.map((v) => v.year)).toEqual(Array.from({ length: 11 }, (_, k) => 1962.5 + k));
+    const residuals = values.map((v) => {
+      const result = deltaTAt(ut(v.year));
+      expect(result.segment).toBe("observed");
+      return result.seconds - v.ttMinusUt1;
+    });
+    const max = Math.max(...residuals.map(Math.abs));
+    const rms = Math.sqrt(residuals.reduce((sum, r) => sum + r * r, 0) / residuals.length);
+    // 0.031 s at 1970.5, to the rounding of binary64.
+    expect(max).toBeLessThanOrEqual(0.031 + 1e-9);
+    expect(max).toBeGreaterThan(0.03);
+    expect(rms).toBeLessThanOrEqual(0.0171);
   });
 
   it("represents Table S15 of Stephenson, Morrison & Hohenkerk (2016) within 0.02 s from −720 to 1941", () => {

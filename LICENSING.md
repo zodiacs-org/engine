@@ -1,8 +1,10 @@
 # Licensing gate
 
-Status: **GO for a package licensed `MIT AND CC-BY-4.0`**, subject to the
-repository operator having authority to publish the Zodiacs.org-authored
-TypeScript under the MIT license. The package ships a pack of series refitted
+Status: **GO for a package licensed `MIT AND CC-BY-4.0`**. Through 3.0.0
+this status was subject to the repository operator having authority to
+publish the Zodiacs.org-authored TypeScript under the MIT license; the owner
+confirmed that authority in writing on 7 December 2026 (*Owner
+confirmations, 7 December 2026*). The package ships a pack of series refitted
 from JPL's DE440, which the owner holds to be public data (2026-11-13);
 NAIF's rules permit redistributing its kernels unmodified but do not speak of
 data refitted from one, so shipping the pack rests on the owner's reading and
@@ -10,16 +12,17 @@ not on a statement of JPL's or NAIF's. On 2026-11-16 the owner answered, in
 writing, the question "Do you accept shipping the NASA DE440 data in 1.1.0?"
 with "Yes. I delegate these decisions to you." (*DE440 pack*). From 3.0.0
 it also ships tables fitted to vectors from NASA JPL's Horizons system for
-five minor bodies, whose terms are a further question for the owner
-(*Minor-body tables*). Four
-questions are left open for the owner. As they were at 1.1.0, the terms for
-IERS EOP 20 C04 redistribution remain unconfirmed for both the 367 rows the
-repository carries and the values the package derives from them (*IERS
-data*), the CDS's terms leave commercial use of the 20 star values it
-supplies unresolved, and no terms were read for the two values from Reid
-and Brunthaler. The fourth question is whether ESA's non-commercial
-terms reach the 15 values from the Hipparcos new reduction through VizieR
-(*Timing and Vedic values*). On 2026-11-20 at 10:37 Asia/Bangkok, the owner
+five minor bodies (*Minor-body tables*). On 7 December 2026 the owner
+accepted in writing shipping both, in 3.0.0 and in 3.1.0-rc.1. Three
+questions are left open for the owner: the CDS's terms leave commercial use
+of the 20 star values it supplies unresolved, no terms were read for the two
+values from Reid and Brunthaler, and it is open whether ESA's
+non-commercial terms reach the 15 values from the Hipparcos new reduction
+through VizieR (*Timing and Vedic values*). A fourth, open from 0.1.1-rc.15
+to 3.0.0, the terms of IERS EOP 20 C04 for the 367 rows the repository
+carried and the values the package derived from them, is closed from
+3.1.0-rc.1, whose package holds no value of that series or derived from it
+(*IERS data*). On 2026-11-20 at 10:37 Asia/Bangkok, the owner
 answered "Re-accept the licence questions and add Hipparcos as a 4th."
 The decision record gives the superseding answer at 11:16 Asia/Bangkok:
 "ship 2.0.0 with the open licence questions NOTED, not settled and NOT
@@ -110,7 +113,44 @@ shared sky data and the GeoNames data), and grants no licence to this code.
 These modules therefore come into the package on the same condition as the
 ones above: that the repository operator has authority to publish the
 Zodiacs.org-authored TypeScript under the MIT license (the status at the
-top of this file).
+top of this file). The owner confirmed that authority in writing on
+7 December 2026 (next section).
+
+## Owner confirmations, 7 December 2026
+
+Dias, the sole owner and operator of Zodiacs.org, confirmed in writing on
+7 December 2026 (Asia/Bangkok), for the unreleased candidate 3.1.0-rc.1:
+
+1. **Ported code.** Every commit to the Zodiacs.org TypeScript modules this
+   package ports from `zodiacs-org/site`, at the site commits named in
+   *Provenance chain* above, was made by Dias or under the site repository's
+   Zodiacs Admin account, with no contractor or outside contributor (checked
+   with `git log` on those files at those commits). As sole owner and
+   operator of Zodiacs.org, Dias has the authority to publish that code under
+   the MIT License, and publishes it so.
+2. **DE440 refit and minor-body tables.** Dias accepts shipping the refit of
+   JPL DE440 (`de440-1790-2210.v2.zeph`, *DE440 pack*) and the five
+   minor-body tables fitted to NASA JPL Horizons output (*Minor-body
+   tables*), in 3.0.0 (recorded here retroactively: 3.0.0 shipped before this
+   entry was written) and in 3.1.0-rc.1.
+3. **IERS EOP C04.** From 3.1.0-rc.1 the package holds no value of the C04
+   series or derived from it, and the repository no longer carries its rows.
+   UT1 from 2 January 1973 comes from `finals2000A.all` (USNO Bulletin A,
+   columns 58, 59 to 68 and 69 to 78; Distribution Statement A). From
+   1 January 1972 to 1 January 1973 the engine takes TT from the
+   public-domain leap-second list and solves UT1 from `zodiacs-deltat/1`
+   (`basis: "leap-utc-model-ut1"`, `sigma: 0.03 s`). The whole-year ΔT knots
+   for 1941.0 to 1973.0 are rounded from USNO `historic_deltat.data`, a work
+   of the US Government. The 0.46 s floor before 1956 and the 0.61 s a year
+   slope of the ΔT band were derived again without C04 and did not change
+   (`docs/evidence/3.1.0-rc.1-20261207/sigma/`). The 367-row extract
+   (`scripts/time-scale-sources/eopc04-1972.txt`) and the two C04 rows of a
+   test fixture are removed from the tree. C04 remains a comparison only,
+   read from a copy kept outside the repository and pinned by SHA-256; the
+   repository holds the comparison script and its aggregate statistics
+   (`docs/evidence/3.1.0-rc.1-20261207/c04/`). Earlier commits and the
+   carried archives through 3.0.0 in `artifacts/` stay unchanged (*IERS
+   data*).
 
 `src/exact.ts`, added in 0.1.1-rc.13, is this package's own implementation of
 exact sums of binary64 values for the configured-aspect and declination
@@ -253,7 +293,9 @@ to you."
 That acceptance, recorded as given for 1.1.0, covers 2.0.0 too, which ships
 the same sealed pack: it was given with "Yes. I delegate these decisions to
 you.", and under that delegation it is taken to extend to 2.0.0 and its
-candidates.
+candidates. On 7 December 2026 the owner accepted in writing shipping the
+pack in 3.0.0 (recorded retroactively) and in 3.1.0-rc.1 (*Owner
+confirmations, 7 December 2026*).
 
 Data refitted or compressed from JPL's DE ephemerides has been redistributed
 for decades, by commercial and open-source software alike. One public
@@ -350,8 +392,10 @@ all is not settled by these sources. The package redistributes no Horizons
 response: the tables are numbers Zodiacs.org computed from the responses,
 and `NOTICE` credits the system and says that JPL has not reviewed them.
 Shipping the tables therefore rests on the owner's position, which this file
-asks the owner to confirm in writing before a release carrying them is
-published, as it asked for the DE440 pack (*DE440 pack*).
+asked the owner to confirm in writing before a release carrying them is
+published, as it asked for the DE440 pack (*DE440 pack*). The owner
+confirmed it in writing on 7 December 2026, for 3.0.0 (retroactively) and
+3.1.0-rc.1 (*Owner confirmations, 7 December 2026*).
 
 No competitor's code or data, and no Swiss Ephemeris code, file, table or
 output, went into the tables, their fit or the code that reads them: the
@@ -367,13 +411,26 @@ Hohenkerk 2016 (Proc. R. Soc. A 472: 20160404), rounded to 0.01 s, and
 constants of its equations (4.1) and (5.1). The article and its electronic
 supplement are CC BY 4.0, which permits redistribution with attribution;
 `NOTICE` carries it. The 2020 addendum's revised table has no established
-licence and is not shipped. From 1941 the table holds values derived from
-USNO files (US Government works) and IERS Earth-orientation data (EOP 20 C04
-and Bulletin A). For those IERS files this record states only what their
-providers' pages say (see *IERS data* below). The derivation, every source's
-digest, and the measurements are in the Zodiacs site repository,
-`docs/platform/evidence/deltat-2026-09-25/`. No Swiss Ephemeris
-output was used to build the table; Swiss is used there only as a comparison
+licence and is not shipped. From 1941 the table holds 91 values in 0.01 s.
+From 3.1.0-rc.1 its whole-year values of 1941.0 to 1973.0 are rounded from
+the US Naval Observatory's `historic_deltat.data`
+(https://maia.usno.navy.mil/ser7/historic_deltat.data, Last-Modified
+2026-06-18T17:26:25Z, 30,345 bytes, SHA-256
+`9f43514119060601a00624a5d9287a91b0b1f5e12bec5209bbabda90b392b70b`), a work
+of the US Government, which the repository carries unchanged
+(`scripts/time-scale-sources/historic_deltat.data`); the file has no header
+beyond its column names and states no other terms. The values after 1973 are
+derived from IERS Bulletin A (`finals2000A.all`, *IERS data* below) with the
+leap-second list. `scripts/build-deltat-table.mjs` rebuilds every value and
+the table's digest from those committed files and checks that
+`src/deltat.ts` holds them. Up to 3.0.0 three of the values of 1962 to 1972
+were derived from another IERS series (*IERS data*). For the IERS files this
+record states only what their providers' pages say. The first derivation,
+every source's digest, and the measurements are in the Zodiacs site
+repository, `docs/platform/evidence/deltat-2026-09-25/`, and the band's two
+constants derived again from the files above in
+`docs/evidence/3.1.0-rc.1-20261207/sigma/`. No Swiss Ephemeris output was
+used to build the table; Swiss is used there only as a comparison
 instrument, and only statistics are committed.
 
 ## Nutation (IAU 2000B)
@@ -472,34 +529,27 @@ each one's SHA-256:
   repository, not packed, as a source of the conformance suite
   (`conformance/sources/l3/leap-seconds.list`), which a unit test also reads
   to check that the IERS list holds the same leap seconds.
-- **UT1 − UTC in 1972**: UT1 − TAI on 1972-01-01 and every third day from
-  1972-01-02, in whole milliseconds, and the largest formal error of those days,
-  derived from the IERS EOP 20 C04 series, `eopc04.1962-now`, which the IERS
-  Earth Orientation Centre at Paris Observatory produces and serves at
-  https://hpiers.obspm.fr/iers/eop/eopc04/eopc04.1962-now (retrieved
-  2026-09-29, Last-Modified 2026-09-28T13:21:06Z, SHA-256
-  `e16cfbba34574b8bad3cf81e2e56a84c2b4bbfd3c822cf9ebdd860bf97d711dc`). The
-  repository carries the file's six header lines and its 367 rows from
-  1972-01-01 to 1973-01-01 unchanged
-  (`scripts/time-scale-sources/eopc04-1972.txt`); the package carries only the
-  values derived from them. No statement of terms was found for it (see *IERS
-  data* below).
-- **UT1 − UTC from 1973-01-02**: sampled in the same way from IERS
-  `finals2000A.all` of 2026-09-24 (Bulletin A; see *IERS data* below). The
-  repository carries the date, flag, UT1 − UTC and formal error of the 19,997
-  rows that give UT1 − UTC
+- **UT1 − UTC from 1973-01-02**: UT1 − TAI in whole milliseconds every
+  third day from 1973-01-02 and on the last day, and the formal errors,
+  derived from IERS `finals2000A.all` of 2026-09-24 (Bulletin A; see *IERS
+  data* below), its columns 58 (the flag), 59 to 68 (UT1 − UTC) and 69 to 78
+  (its formal error). The repository carries the date, flag, UT1 − UTC and
+  formal error of the 19,997 rows that give UT1 − UTC
   (`scripts/time-scale-sources/finals2000A-20260924-ut1.csv.gz`); the package
   carries only the values derived from them.
+- **1972**: no table. From 3.1.0-rc.1 the engine takes TT from the
+  leap-second list and UT1 from the ΔT model (*ΔT data*); up to 3.0.0 it
+  carried a table for 1972 derived from another IERS series (*IERS data*).
 
-`NOTICE` names the three sources.
+`NOTICE` names the two sources.
 
 ## IERS data
 
-Three IERS products reach the package: `finals2000A.all` and EOP 20 C04 in
-the UT1 table and, from 1941, in the ΔT table (see *ΔT data* above), and the
-leap-second list in the time basis. For each, this record states what its
-providers' pages and files say, and asserts no licence that they do not
-state.
+Two IERS products reach the package from 3.1.0-rc.1: `finals2000A.all` in
+the UT1 table and, from 1974, in the ΔT table (see *ΔT data* above), and the
+leap-second list in the time basis. Up to 3.0.0 a third reached it, EOP 20
+C04 (below). For each, this record states what its providers' pages and
+files say, and asserts no licence that they do not state.
 
 - **Bulletin A, `finals2000A.all`.** `finals2000A.all` and Bulletin A are
   products of the IERS Rapid Service/Prediction Centre. Bulletin A itself
@@ -514,8 +564,27 @@ state.
   these data free of charge and asks users to cite them. No IERS statement to
   that effect was found on the IERS pages read on 2026-09-29 (its Terms of
   Reference, its data and publication pages, and the pages of its EOP Centre
-  at Paris Observatory), so this file no longer says so.
-- **EOP 20 C04, `eopc04.1962-now`.** A product of the IERS Earth Orientation
+  at Paris Observatory), so this file no longer says so. The engine reads the
+  file's Bulletin A columns only (58, 59 to 68 and 69 to 78), and none of
+  Bulletin B's (135 to 185).
+- **EOP 20 C04, `eopc04.1962-now`, removed in 3.1.0-rc.1.** From
+  3.1.0-rc.1 the package holds no value of this series or derived from it,
+  and the repository no longer carries its rows: the 367-row extract that
+  0.1.1-rc.15 to 3.0.0 carried (`scripts/time-scale-sources/eopc04-1972.txt`,
+  the six header lines and the rows of 1972-01-01 to 1973-01-01), the two
+  rows of 1962 and 1969 in a test fixture (`src/fixtures/iers-12.json`, now
+  `iers-10.json` without them), and the generator's code that read it are
+  removed, and the three ΔT knots of 1962, 1966 and 1968 that came from it are
+  USNO's (*ΔT data*). The series remains a comparison only:
+  `docs/evidence/3.1.0-rc.1-20261207/c04/compare-c04.mjs` reads a copy kept
+  outside the repository, refuses any file but the extract or the whole
+  `eopc04.1962-now` by SHA-256, and the repository holds its aggregate
+  statistics alone. What earlier candidates recorded stays as they recorded
+  it: their evidence under `docs/evidence/` (outputs of the 1972 table among
+  them), the receipts and logs they wrote, a 17-character marker of 3.0.0's
+  packed table that `scripts/pack-tropical-minimal.mjs` searches for, and the
+  carried archives through 3.0.0 in `artifacts/`. What follows is the record
+  as it stood through 3.0.0. A product of the IERS Earth Orientation
   Centre at Paris Observatory. The file's header names the Centre, the series
   ("EOP (IERS) 20 C04 TIME SERIES consistent with ITRF 2020 - sampled at 0h
   UTC"), a description and a contact, and states no terms. The description,
@@ -532,11 +601,8 @@ state.
   (BKG), and limits the agency's liability for the site and its content; it
   states no terms for IERS data. No statement of terms or licence was found
   for EOP 20 C04. The Centre's page for the series gives, as its technical
-  note, Bizouard, Lambert, Gattano, Becker and Richard, "The IERS EOP 14C04
-  solution for Earth orientation parameters consistent with ITRF 2014",
-  J. Geod. 93, 621-633 (2019), doi:10.1007/s00190-018-1186-3, whose author
-  list and title were checked against that DOI's record (read 2026-09-29);
-  `NOTICE` cites it.
+  note, Bizouard, Lambert, Gattano, Becker and Richard (J. Geod. 93, 621-633,
+  2019, doi:10.1007/s00190-018-1186-3), which `NOTICE` cited through 3.0.0.
 - **The leap-second list, `leap-seconds.list`.** In the public domain, as
   its own header states (quoted above).
 

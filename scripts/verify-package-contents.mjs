@@ -407,6 +407,63 @@ for (const file of files) {
 //   ./timing        140,800   140,782   142,014   142,100
 // Each new budget is the measurement rounded up to the next hundred bytes,
 // for the owner to decide with the candidate.
+//
+// 3.1.0-rc.1 takes UT1 in 1972 from the ΔT model, with TT from the leap
+// seconds (the bridge, basis "leap-utc-model-ut1", src/time-scale.ts), and
+// begins the UT1 table on 1973-01-02 with finals2000A.all alone: the table
+// loses its 1972 knots and its early fields, and the time basis gains the
+// bridge's three branches (UTC and TT input, UT1 input before the table's
+// first UT1) and their record, and one piece of the time basis for UT1
+// input on the ΔT model before 1972 and on the bridge, 500 bytes net in the
+// root's graph. ./receipt adds the two conventions sets of the bridge, their
+// time-scale id, the feature they require, the checks of the bridge's record
+// and the check of every record's leap seconds against the list, 2,865 bytes
+// beyond the root's growth; ./calc the bridge's time-basis id, for a search
+// whose window reaches 1972 too, the steps of 1973-01-02 and 1972-01-01 that
+// a reversed window names and the bridge's band in timeBands, 738 more;
+// ./time 51 more for that band. The other graphs that load the root's chunks
+// grow by the root's 500. Measured on this build (Node 24.13.0),
+// the budget above, 3.0.0's measurement, this build's, new budget:
+//   .               122,100   122,049   122,549   122,600
+//   ./calc          171,300   171,260   172,498   172,500
+//   ./core          122,100   122,049   122,549   122,600
+//   ./internal       79,600    79,598    80,098    80,100
+//   ./minor-bodies   60,300    60,281    60,781    60,800
+//   ./receipt        81,300    81,203    84,884    84,900
+//   ./sky           107,000   106,998   107,498   107,500
+//   ./techniques    174,900   174,899   175,399   175,400
+//   ./time           44,500    44,444    44,995    45,000
+//   ./timing        142,100   142,014   142,514   142,600
+//   ./vedic         156,700   156,614   157,114   157,200
+//   ./window        120,200   120,174   120,674   120,700
+// Each new budget is the measurement rounded up to the next hundred bytes,
+// for the owner to decide with the candidate. The other eight graphs keep
+// their sizes and budgets but ./internal/math, which grows by 5 bytes to
+// 19,331, inside its 20,000.
+//
+// 3.1.0-rc.2 adds TIME_SCALE_DATA, the dates of the leap-second list and the
+// UT1 table as string literals (src/time-scale-data.ts, which
+// scripts/build-time-scales.mjs writes), to the chunk that holds the time
+// basis. Every graph that loads that chunk grows by 354 bytes, the constant
+// and its export name; the root's, ./core's and ./time's by 392, their own
+// files re-exporting it. Measured on this build (Node 24.13.0) and on the
+// carried archive of 3.1.0-rc.1, the budget above, 3.1.0-rc.1's measurement,
+// this build's, new budget:
+//   .               122,600   122,549   122,941   123,000
+//   ./calc          172,500   172,498   172,852   172,900
+//   ./core          122,600   122,549   122,941   123,000
+//   ./internal       80,100    80,098    80,452    80,500
+//   ./minor-bodies   60,800    60,781    61,135    61,200
+//   ./receipt        84,900    84,884    85,238    85,300
+//   ./sky           107,500   107,498   107,852   107,900
+//   ./techniques    175,400   175,399   175,753   175,800
+//   ./time           45,000    44,995    45,387    45,400
+//   ./timing        142,600   142,514   142,868   142,900
+//   ./vedic         157,200   157,114   157,468   157,500
+//   ./window        120,700   120,674   121,028   121,100
+// Each new budget is the measurement rounded up to the next hundred bytes,
+// for the owner to decide with the candidate. The other nine graphs keep
+// their sizes and budgets.
 const ENTRY_BUDGETS = {
   // rc.14: 81,712 bytes. rc.15: 95,273. Of the 13,561 bytes more, 10,294 are
   // the time basis every chart now needs (the leap-second and IERS UT1
@@ -427,7 +484,9 @@ const ENTRY_BUDGETS = {
   // 3.0.0: 119,568, without the DE440 reader and the pack; lowered to 119,600.
   // With True Black Moon Lilith, 121,550; raised to 121,600 (above). With
   // ./minor-bodies' chunks, 122,049; raised to 122,100 (above).
-  ".": 122_100,
+  // 3.1.0-rc.1: 122,549, with the 1972 bridge; raised to 122,600 (above).
+  // 3.1.0-rc.2: 122,941, with TIME_SCALE_DATA; raised to 123,000 (above).
+  ".": 123_000,
   // New in rc.16 (feature-api): the uniform calculation API, its frames,
   // centers, corrections, bounds and receipts. 106,779 bytes as integrated on
   // rc.15's time basis, 34,449 of them beyond the core's graph; 7.69 per cent
@@ -450,7 +509,9 @@ const ENTRY_BUDGETS = {
   // Black Moon Lilith, 169,675; raised to 169,700 (above). With
   // ./minor-bodies' chunks, 170,098; raised to 170,100 (above). With the
   // review's fixes, 171,260; raised to 171,300 (above).
-  "./calc": 171_300,
+  // 3.1.0-rc.1: 172,498, with the 1972 bridge; raised to 172,500 (above).
+  // 3.1.0-rc.2: 172,852, with TIME_SCALE_DATA; raised to 172,900 (above).
+  "./calc": 172_900,
   // New in 1.1.0-rc.1: the ids of the conventions registry. 2,754 bytes, its
   // own file and the chunk of ids it shares with ./receipt; 5.30 per cent of
   // headroom.
@@ -463,7 +524,9 @@ const ENTRY_BUDGETS = {
   // same as the root's; raised to 119,600 (above), for the owner to decide.
   // With True Black Moon Lilith, 121,550; raised to 121,600 (above). With
   // ./minor-bodies' chunks, 122,049; raised to 122,100 (above).
-  "./core": 122_100,
+  // 3.1.0-rc.1: 122,549, with the 1972 bridge; raised to 122,600 (above).
+  // 3.1.0-rc.2: 122,941, with TIME_SCALE_DATA; raised to 123,000 (above).
+  "./core": 123_000,
   // rc.15: 9,410. 1.0.0-rc.1: 9,942, its options read as the shared reader
   // reads them; 0.58 per cent, not raised.
   "./crossings": 10_000,
@@ -523,7 +586,9 @@ const ENTRY_BUDGETS = {
   // 3.0.0: 77,269, without the DE440 reader; lowered to 77,300. With True
   // Black Moon Lilith, 79,251; raised to 79,300 (above). With
   // ./minor-bodies' chunks, 79,598; raised to 79,600 (above).
-  "./internal": 79_600,
+  // 3.1.0-rc.1: 80,098, with the 1972 bridge; raised to 80,100 (above).
+  // 3.1.0-rc.2: 80,452, with TIME_SCALE_DATA; raised to 80,500 (above).
+  "./internal": 80_500,
   "./internal/math": 20_000, // rc.15: 18,165
   // New in 1.1.0-rc.2: declination parallels, the sect under a named
   // convention, composite midpoints and their aspects, and the dignities,
@@ -543,7 +608,10 @@ const ENTRY_BUDGETS = {
   // to 77,400, the measurement and about one per cent, for the owner to
   // decide with the candidate.
   // 3.0.0: 81,203, with ./minor-bodies' chunks; raised to 81,300 (above).
-  "./receipt": 81_300,
+  // 3.1.0-rc.1: 84,884, with the bridge's two sets and their checks;
+  // raised to 84,900 (above).
+  // 3.1.0-rc.2: 85,238, with TIME_SCALE_DATA; raised to 85,300 (above).
+  "./receipt": 85_300,
   // Returns, composite and Davison charts, the void-of-course Moon, aspect
   // patterns, dignities and Moon-sign candidates, moved from Zodiacs.org:
   // 141,745 as first built, with the core's graph and the local-time chunk
@@ -558,7 +626,9 @@ const ENTRY_BUDGETS = {
   // 3.0.0: 172,494, without the DE440 reader; lowered to 172,500. With True
   // Black Moon Lilith, 174,476; raised to 174,500 (above). With
   // ./minor-bodies' chunks, 174,899; raised to 174,900 (above).
-  "./techniques": 174_900,
+  // 3.1.0-rc.1: 175,399, with the 1972 bridge; raised to 175,400 (above).
+  // 3.1.0-rc.2: 175,753, with TIME_SCALE_DATA; raised to 175,800 (above).
+  "./techniques": 175_800,
   // New in 1.1.0-rc.2: the time basis and the frame of date with no
   // ephemeris (Zodiacs.org's finding F-53), and the time bands it re-exports.
   // 1.1.0-rc.2: 42,306 bytes in 7 files, dist/time.js and the six chunks it
@@ -568,7 +638,11 @@ const ENTRY_BUDGETS = {
   // 1.1.0-rc.3: 42,472, the nutation chunk now also exporting its terms,
   // arguments and offsets to ./de440; raised to 42,600 with the owner's
   // approval of 2026-11-10; 0.30 per cent of headroom.
-  "./time": 44_500,
+  // 3.1.0-rc.1: 44,995, with the 1972 bridge and its band; raised to 45,000
+  // (above).
+  // 3.1.0-rc.2: 45,387, with TIME_SCALE_DATA, which it re-exports; raised to
+  // 45,400 (above).
+  "./time": 45_400,
   // Rise, set, transit and planetary hours, 83,254 bytes as first built, of
   // which 15,902 are beyond the core's graph; it reaches the ephemeris chunk
   // for the engine's clock (onChartClock), and so the core modules that chunk
@@ -579,7 +653,9 @@ const ENTRY_BUDGETS = {
   // 3.0.0: 104,669, without the DE440 reader; lowered to 104,700. With True
   // Black Moon Lilith, 106,651; raised to 106,700 (above). With
   // ./minor-bodies' chunks, 106,998; raised to 107,000 (above).
-  "./sky": 107_000,
+  // 3.1.0-rc.1: 107,498, with the 1972 bridge; raised to 107,500 (above).
+  // 3.1.0-rc.2: 107,852, with TIME_SCALE_DATA; raised to 107,900 (above).
+  "./sky": 107_900,
   // rc.15: 112,485, the core's graph included; as carried, 114,916. With
   // planetary returns 117,219. rc.16: 123,039, raised from 120,000 for the
   // nutation in the ephemeris chunk; 4.84 per cent of headroom.
@@ -587,7 +663,9 @@ const ENTRY_BUDGETS = {
   // Black Moon Lilith, 140,359; raised to 140,400 (above). With
   // ./minor-bodies' chunks, 140,782; raised to 140,800 (above). With the
   // review's fixes, 142,014; raised to 142,100 (above).
-  "./timing": 142_100,
+  // 3.1.0-rc.1: 142,514, with the 1972 bridge; raised to 142,600 (above).
+  // 3.1.0-rc.2: 142,868, with TIME_SCALE_DATA; raised to 142,900 (above).
+  "./timing": 142_900,
   // rc.15: 114,106, the core's graph included; as carried, 116,779. rc.16:
   // 122,131, raised from 120,000 for the nutation in the ephemeris chunk
   // (the ayanamsas now use its frame); 4.80 per cent of headroom. rc.17:
@@ -605,7 +683,9 @@ const ENTRY_BUDGETS = {
   // 3.0.0: 154,171, without the DE440 reader; lowered to 154,200. With True
   // Black Moon Lilith, 156,153; raised to 156,200 (above). With
   // ./minor-bodies' chunks, 156,614; raised to 156,700 (above).
-  "./vedic": 156_700,
+  // 3.1.0-rc.1: 157,114, with the 1972 bridge; raised to 157,200 (above).
+  // 3.1.0-rc.2: 157,468, with TIME_SCALE_DATA; raised to 157,500 (above).
+  "./vedic": 157_500,
   // New in rc.16 (feature-window): birth-time window partitions, the search
   // and its enclosures. 97,064 bytes as integrated on rc.15's time basis,
   // 33,971 of them beyond the core's graph; 8.17 per cent of headroom. With
@@ -617,14 +697,20 @@ const ENTRY_BUDGETS = {
   // 3.0.0: 117,769, without the DE440 reader; lowered to 117,800. With True
   // Black Moon Lilith, 119,751; raised to 119,800 (above). With
   // ./minor-bodies' chunks, 120,174; raised to 120,200 (above).
-  "./window": 120_200,
+  // 3.1.0-rc.1: 120,674, with the 1972 bridge; raised to 120,700 (above).
+  // 3.1.0-rc.2: 121,028, with TIME_SCALE_DATA; raised to 121,100 (above).
+  "./window": 121_100,
   // New in 3.0.0: Chiron, Ceres, Pallas, Juno and Vesta (above): 60,190
   // bytes beside the five tables (MINOR_BODY_TABLES below); 60,200. With the
   // review's fixes, 60,274; raised to 60,300 (above). With the second
   // review's (minorBodyPositions refuses a sparse list's holes), 60,282.
   // With the third review's (each body's solution written beside its table,
   // the options and the specs read in fewer bytes), 60,281.
-  "./minor-bodies": 60_300
+  // 3.1.0-rc.1: 60,781, with the 1972 bridge in the time basis it shares
+  // with the root; raised to 60,800 (above).
+  // 3.1.0-rc.2: 61,135, with TIME_SCALE_DATA in that chunk; raised to
+  // 61,200 (above).
+  "./minor-bodies": 61_200
 };
 
 /** The dist/ files an entry loads statically, with their bytes. */

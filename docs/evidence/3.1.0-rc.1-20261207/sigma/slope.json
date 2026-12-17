@@ -1,0 +1,117 @@
+{
+  "what": "The slope of the zodiacs-deltat/1 σ band beyond ten years after the last observed day: the smallest value, rounded up to 0.01 s/yr, with σ(10) + slope·(h - 10) >= the model rule's p68 error at every whole-year horizon from 20 to 100 years in every launch window. No IERS C04 data is read.",
+  "record": "ΔT at the start of each whole year y: Table S15 (2016) at y, 1620 to 1940; USNO historic_deltat.data whole-year row y, 1941 to 1973; IERS finals2000A rows flagged I, 1974 to 2026, ΔT = 32.184 + (TAI - UTC) - (UT1 - UTC), linear between 0h UTC days at MJD = 51544.5 + (y - 2000)·365.25 (1 January at 0h, 6h or 12h UTC, or 31 December at 18h UTC after a leap year)",
+  "rule": "ΔT_L + s·τ(1 - e^(-h/τ)) + LT(L + h) - LT(L) - LT'(L)·h, s = ΔT_L - ΔT_(L-1), τ = 15 years, LT the integral of SMH 2016 eq. (5.1); error = prediction - record",
+  "p68": "the floor(0.68(n - 1))-th, counting from 0, of the n sorted absolute errors",
+  "launchWindows": [
+    "1851-2025, launches with L + h <= 2026",
+    "1955-2025, launches with L + h <= 2026",
+    "1700-2025, launches with L + h <= 2026"
+  ],
+  "sigmaAt10Seconds": 3.7947332,
+  "engineSlopeSecondsPerYear": 0.61,
+  "derivedSlopeSecondsPerYear": 0.61,
+  "unchanged": true,
+  "constantSeconds": 2.3052668,
+  "engineConstantSeconds": 2.3052668,
+  "constantUnchanged": true,
+  "binding": {
+    "window": "1851-2025",
+    "horizonYears": 42,
+    "launches": 134,
+    "p68Seconds": 23.083092,
+    "requiredSlopeSecondsPerYear": 0.602761,
+    "roundedUpSecondsPerYear": 0.61
+  },
+  "windows": [
+    {
+      "window": "1851-2025",
+      "horizonsReached": [
+        1,
+        100
+      ],
+      "binding": {
+        "window": "1851-2025",
+        "horizonYears": 42,
+        "launches": 134,
+        "p68Seconds": 23.083092,
+        "requiredSlopeSecondsPerYear": 0.602761,
+        "roundedUpSecondsPerYear": 0.61
+      },
+      "engineSigmaCoverage": {
+        "what": "the engine's σ(h) over the model rule's p68 at every whole-year horizon the window reaches, 1 to 100",
+        "minimumRatio": 1.01,
+        "atHorizonYears": 42,
+        "horizonsBelowP68": []
+      }
+    },
+    {
+      "window": "1955-2025",
+      "horizonsReached": [
+        1,
+        71
+      ],
+      "binding": {
+        "window": "1955-2025",
+        "horizonYears": 46,
+        "launches": 26,
+        "p68Seconds": 22.83246,
+        "requiredSlopeSecondsPerYear": 0.528826,
+        "roundedUpSecondsPerYear": 0.53
+      },
+      "engineSigmaCoverage": {
+        "what": "the engine's σ(h) over the model rule's p68 at every whole-year horizon the window reaches, 1 to 100",
+        "minimumRatio": 1.128,
+        "atHorizonYears": 46,
+        "horizonsBelowP68": []
+      }
+    },
+    {
+      "window": "1700-2025",
+      "horizonsReached": [
+        1,
+        100
+      ],
+      "binding": {
+        "window": "1700-2025",
+        "horizonYears": 62,
+        "launches": 265,
+        "p68Seconds": 20.230316,
+        "requiredSlopeSecondsPerYear": 0.316069,
+        "roundedUpSecondsPerYear": 0.32
+      },
+      "engineSigmaCoverage": {
+        "what": "the engine's σ(h) over the model rule's p68 at every whole-year horizon the window reaches, 1 to 100",
+        "minimumRatio": 1.6274,
+        "atHorizonYears": 30,
+        "horizonsBelowP68": []
+      }
+    }
+  ],
+  "inputs": [
+    {
+      "file": "docs/evidence/3.1.0-rc.1-20261207/sigma/Table-S15.txt",
+      "sha256": "b972e922e6a2b666c7fb4baa4014b84818066458a3c3d300d630d991621cd037",
+      "bytes": 5194,
+      "what": "Table S15 of Stephenson, Morrison & Hohenkerk 2016 (CC BY 4.0), copied unchanged"
+    },
+    {
+      "file": "scripts/time-scale-sources/historic_deltat.data",
+      "sha256": "9f43514119060601a00624a5d9287a91b0b1f5e12bec5209bbabda90b392b70b",
+      "bytes": 30345,
+      "what": "USNO historic_deltat.data (https://maia.usno.navy.mil/ser7/historic_deltat.data, Last-Modified 2026-06-18T17:26:25Z), TT - UT1 at half-year steps"
+    },
+    {
+      "file": "scripts/time-scale-sources/finals2000A-20260924-ut1.csv.gz",
+      "sha256": "b741c4e051866897a60c54f870ef08f329b7f177655f46baa7c92a0a5badb6e1",
+      "bytes": 215916,
+      "what": "UT1 - UTC (Bulletin A columns) of IERS finals2000A.all of 2026-09-24, rows flagged I used"
+    },
+    {
+      "file": "scripts/time-scale-sources/leap-seconds.list",
+      "sha256": "db5a895f16853b03bfc865e8d68f9fc8710ef1740e3400c701cd46a5bbbc3433",
+      "bytes": 5065,
+      "what": "IERS leap-seconds.list, TAI - UTC from 1972"
+    }
+  ]
+}
