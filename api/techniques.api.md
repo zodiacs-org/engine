@@ -446,7 +446,7 @@ interface BirthInput {
     deltaT?: number;
 }
 
-// exported by @zodiacs/engine (BodyName), @zodiacs/engine/core (BodyName), @zodiacs/engine/crossings (BodyName)
+// exported by @zodiacs/engine (BodyName), @zodiacs/engine/core (BodyName), @zodiacs/engine/crossings (BodyName), @zodiacs/engine/stars (BodyName)
 type BodyName = "Sun" | "Moon" | "Mercury" | "Venus" | "Mars" | "Jupiter" | "Saturn" | "Uranus" | "Neptune" | "Pluto" | "North Node" | "South Node";
 
 // exported by @zodiacs/engine (BodyPosition), @zodiacs/engine/core (BodyPosition)
@@ -495,7 +495,7 @@ interface ChartInput {
     flags?: readonly ChartFlag[];
 }
 
-// exported by @zodiacs/engine (DateInput), @zodiacs/engine/core (DateInput), @zodiacs/engine/minor-bodies (DateInput)
+// exported by @zodiacs/engine (DateInput), @zodiacs/engine/core (DateInput), @zodiacs/engine/minor-bodies (DateInput), @zodiacs/engine/stars (DateInput)
 type DateInput = Date | string | number;
 
 // exported by @zodiacs/engine (DeltaT), @zodiacs/engine/calc (DeltaT), @zodiacs/engine/core (DeltaT), @zodiacs/engine/deltat (DeltaT), @zodiacs/engine/time (DeltaT)
@@ -514,7 +514,7 @@ type DeltaTSegment = "long-term" | "reconstructed" | "observed" | "predicted" | 
 // exported by @zodiacs/engine (Element), @zodiacs/engine/core (Element)
 type Element = "fire" | "earth" | "air" | "water";
 
-// exported by @zodiacs/engine (EphemerisFallback), @zodiacs/engine/core (EphemerisFallback), @zodiacs/engine/minor-bodies (EphemerisFallback)
+// exported by @zodiacs/engine (EphemerisFallback), @zodiacs/engine/core (EphemerisFallback), @zodiacs/engine/minor-bodies (EphemerisFallback), @zodiacs/engine/stars (EphemerisFallback)
 type EphemerisFallback = "de440-unavailable" | "outside-de440-span";
 
 // exported by @zodiacs/engine (HouseSystem), @zodiacs/engine/calc (HouseSystem), @zodiacs/engine/core (HouseSystem), @zodiacs/engine/houses (HouseSystem)
@@ -549,7 +549,7 @@ interface TimeScale {
     leapSeconds: LeapSeconds | null;
 }
 
-// exported by @zodiacs/engine (TimeScaleName), @zodiacs/engine/core (TimeScaleName), @zodiacs/engine/minor-bodies (TimeScaleName), @zodiacs/engine/time (TimeScaleName)
+// exported by @zodiacs/engine (TimeScaleName), @zodiacs/engine/core (TimeScaleName), @zodiacs/engine/minor-bodies (TimeScaleName), @zodiacs/engine/stars (TimeScaleName), @zodiacs/engine/time (TimeScaleName)
 type TimeScaleName = "utc" | "ut1" | "tt";
 
 // exported by @zodiacs/engine (Ut1MinusUtc), @zodiacs/engine/core (Ut1MinusUtc), @zodiacs/engine/time (Ut1MinusUtc)
@@ -559,6 +559,6 @@ interface Ut1MinusUtc {
     source: "observed" | "predicted" | "fallback" | "model";
 }
 
-// exported by @zodiacs/engine (ZodiacSign), @zodiacs/engine/core (ZodiacSign), @zodiacs/engine/minor-bodies (ZodiacSign)
+// exported by @zodiacs/engine (ZodiacSign), @zodiacs/engine/core (ZodiacSign), @zodiacs/engine/minor-bodies (ZodiacSign), @zodiacs/engine/stars (ZodiacSign)
 type ZodiacSign = "aries" | "taurus" | "gemini" | "cancer" | "leo" | "virgo" | "libra" | "scorpio" | "sagittarius" | "capricorn" | "aquarius" | "pisces";
 ```

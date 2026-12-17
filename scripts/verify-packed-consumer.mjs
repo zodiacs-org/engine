@@ -249,6 +249,18 @@ const firstSpec: MinorBodySpec | undefined = MINOR_BODIES[0];
 const chironName: MinorBodyName = chiron.name;
 const spanEnd: number = MINOR_BODIES_SPAN.toJdTt + chironPlace.speed + chiron.table.maxFitResidualKm;
 void namedPlaces; void firstSpec; void chironName; void spanEnd;
+import { DEFAULT_FIXED_STAR_ORBS, FIXED_STARS_CATALOGUE, findFixedStar, fixedStarParans, fixedStarPosition, fixedStarPositionsDetailed, fixedStars, natalFixedStarConjunctions, transitFixedStarConjunctions, type FixedStar, type FixedStarContactsResult, type FixedStarParansResult, type FixedStarPosition, type MagnitudeOrb, type StarFlag } from "@zodiacs/engine/stars";
+import { natalChart as starChart, transits as starTransits } from "@zodiacs/engine";
+const firstStar: FixedStar | undefined = fixedStars()[0];
+const regulusPlace: FixedStarPosition = fixedStarPosition("Regulus", "2000-01-01T12:00:00Z", { timeScale: "tt", place: "apparent" });
+const starFlags: readonly StarFlag[] = fixedStarPositionsDetailed(new Date(0), [findFixedStar("Spica")!]).flags;
+const starOrbs: readonly MagnitudeOrb[] = DEFAULT_FIXED_STAR_ORBS;
+const synthetic = starChart({ utc: "1987-09-14T06:42:00Z", latitude: 41.25, longitude: 12.5 });
+const starContacts: FixedStarContactsResult = natalFixedStarConjunctions(synthetic, { kinds: ["conjunction", "contra-parallel"] });
+const transitContacts: FixedStarContactsResult = transitFixedStarConjunctions(starTransits(synthetic, "2026-12-14T00:00:00Z"));
+const starParans: FixedStarParansResult = fixedStarParans(synthetic, { latitude: 60, events: ["rising", "culminating"] });
+const catalogueEntries: number = FIXED_STARS_CATALOGUE.entries;
+void firstStar; void regulusPlace; void starFlags; void starOrbs; void starContacts; void transitContacts; void starParans; void catalogueEntries;
 `
 );
 // An explicit project: "types": [] keeps @types packages in parent directories
@@ -791,7 +803,31 @@ assert.throws(() => sky.skyEvents("Sun", {latitude: 91, longitude: 0}, "2024-06-
   assert.deepEqual(minor.minorBodyPositions("2000-01-01T00:00:00Z").map((place) => place.body), ["Chiron", "Ceres", "Pallas", "Juno", "Vesta"]);
   assert.throws(() => minor.minorBodyPosition(minor.chiron, "1799-12-31T00:00:00Z"), RangeError);
 }
-console.log(JSON.stringify({version: ENGINE_VERSION, minorBodies: "passed", de440: "passed", de440Pack: "passed", birthWindow: "passed", techniques: "passed", sky: "passed", houses: "passed", planetaryReturns: "passed", timeBasis: "passed", timeEntry: "passed", liteEntry: "passed", zoneHistory: "passed", timing: "passed", configuredAspects: "passed", exactAspectBoundaries: "passed", chartDeclinations: "passed", sunConvention: "passed", boundMargin: "passed", exactSeparation: "passed", ephemerisSpan: "passed", metadata: "passed", bodyLabels: "passed", ephemerisRangeErrors: "passed", crossings: "passed", publicExamples: "passed", errors: "passed", optionalIsolation: "passed", geoRetry: "passed", geoSchemaRecovery: "passed", geoCacheMutationIsolation: "passed", natalEnvelope: "passed", redactedDiagnostic: "passed", typedFlagCompatibility: "passed", derivedEchoReplay: "passed", suppliedChartMetadata: "passed", flagRejections: "passed", scalarSnapshots: "passed", civilSettingsBeforeIntl: "passed", oneZeroAdditions: "passed", conventionIds: "passed"}));
+{
+  // The fixed stars (3.2.0-dev.stars.0): Regulus at J2000.0 TT, a case of the
+  // ERFA table src/fixtures/stars-erfa.json: 149.829040596, 0.464813209
+  // degrees on the true ecliptic of date, within 0.01 arcsecond on
+  // astronomy-engine's Earth and on the pack's, which useDe440() makes the
+  // default. The catalogue holds 411 entries; parans and contacts carry receipts.
+  const stars = await import("@zodiacs/engine/stars");
+  const near = (place) => Math.abs(place.lon - 149.829040596) * 3600 <= 0.01 && Math.abs(place.lat - 0.464813209) * 3600 <= 0.01;
+  const at = new Date(Math.round((2451545 - 2440587.5) * 86400000));
+  root.setDefaultEphemeris("astronomy-engine");
+  const plainRegulus = stars.fixedStarPosition("Regulus", at, { timeScale: "tt" });
+  assert.deepEqual([plainRegulus.ephemeris.name, plainRegulus.flags], ["astronomy-engine", []]);
+  assert(near(plainRegulus), "Regulus on astronomy-engine is not within 0.01 arcsecond of ERFA");
+  (await import("@zodiacs/engine/de440/pack")).useDe440();
+  const packRegulus = stars.fixedStarPosition("Regulus", at, { timeScale: "tt" });
+  assert.deepEqual([packRegulus.ephemeris.name, packRegulus.flags], ["jpl-de440", []]);
+  assert(near(packRegulus), "Regulus on the pack is not within 0.01 arcsecond of ERFA");
+  root.setDefaultEphemeris("astronomy-engine");
+  assert.equal(stars.fixedStars().length, 411);
+  const synthetic = natalChart({ utc: "1987-09-14T06:42:00Z", latitude: 41.25, longitude: 12.5 });
+  assert.equal(stars.natalFixedStarConjunctions(synthetic).receipt.schema, "zodiacs.stars-receipt.v1");
+  assert.equal(stars.fixedStarParans(synthetic).receipt.request.latitude, 41.25);
+  assert.throws(() => stars.fixedStarPosition("Regulus", "4100-01-01T00:00:00Z"), RangeError);
+}
+console.log(JSON.stringify({version: ENGINE_VERSION, minorBodies: "passed", stars: "passed", de440: "passed", de440Pack: "passed", birthWindow: "passed", techniques: "passed", sky: "passed", houses: "passed", planetaryReturns: "passed", timeBasis: "passed", timeEntry: "passed", liteEntry: "passed", zoneHistory: "passed", timing: "passed", configuredAspects: "passed", exactAspectBoundaries: "passed", chartDeclinations: "passed", sunConvention: "passed", boundMargin: "passed", exactSeparation: "passed", ephemerisSpan: "passed", metadata: "passed", bodyLabels: "passed", ephemerisRangeErrors: "passed", crossings: "passed", publicExamples: "passed", errors: "passed", optionalIsolation: "passed", geoRetry: "passed", geoSchemaRecovery: "passed", geoCacheMutationIsolation: "passed", natalEnvelope: "passed", redactedDiagnostic: "passed", typedFlagCompatibility: "passed", derivedEchoReplay: "passed", suppliedChartMetadata: "passed", flagRejections: "passed", scalarSnapshots: "passed", civilSettingsBeforeIntl: "passed", oneZeroAdditions: "passed", conventionIds: "passed"}));
 `
 );
 const result = JSON.parse(run(process.execPath, ["consumer.mjs"]).trim());
@@ -825,6 +861,7 @@ import { bodyLongitude, bodyLongitudeDetailed } from "@zodiacs/engine/internal";
 import { createNatalEnvelope, parseNatalEnvelope, serializeNatalEnvelope } from "@zodiacs/engine/receipt";
 import { useDe440 } from "@zodiacs/engine/de440/pack";
 import * as minor from "@zodiacs/engine/minor-bodies";
+import * as stars from "@zodiacs/engine/stars";
 const expectUnavailable = process.argv[2] !== "whole";
 // From 3.0.0 the shipped pack is the default after useDe440(), which throws where the pack cannot be opened and
 // leaves the default on it; "not-loaded" asks for the pack with setDefaultEphemeris("de440") alone.
@@ -870,6 +907,12 @@ assert.equal(lilith.fallback, flags[0]);
 for (const place of [minor.minorBodyPosition(minor.ceres, birth.utc), ...minor.minorBodyPositions(birth.utc)]) {
   assert.deepEqual(place.flags, flags);
   assert.equal(place.ephemeris.name, name);
+}
+// From 3.2.0-dev.stars.0 a fixed star's place, contacts and parans name the Earth they were reduced with, flagged.
+for (const labelled of [stars.fixedStarPosition("Spica", birth.utc), stars.fixedStarPositionsDetailed(birth.utc, ["Regulus"]),
+  stars.natalFixedStarConjunctions(natal), stars.fixedStarParans(natal)]) {
+  assert.deepEqual(labelled.flags, flags);
+  assert.equal(labelled.ephemeris.name, name);
 }
 assert.deepEqual(root.searchLongitudeCrossings("Sun", 30, "1990-01-01T00:00:00Z", "1991-01-01T00:00:00Z").flags, flags);
 for (const body of ["Sun", "Moon", "Pluto", "North Node"]) {

@@ -29,6 +29,7 @@ const lite = await import("@zodiacs/engine/lite");
 const de440 = await import("@zodiacs/engine/de440");
 const de440Pack = await import("@zodiacs/engine/de440/pack");
 const minorBodies = await import("@zodiacs/engine/minor-bodies");
+const stars = await import("@zodiacs/engine/stars");
 
 // The checks below pin values and receipts written on astronomy-engine, and
 // compare the root with the entries that compute on it (calc, window, sky).
@@ -736,6 +737,41 @@ for (const [entry, own] of [
   assert.throws(() => minorBodies.minorBodyPosition(minorBodies.chiron, "2200-01-02T00:00:00Z"), RangeError, "a minor body outside its tables is refused");
 }
 
+// The stars entry (from 3.2.0-dev.stars.0): its graph, read both ways, holds
+// its own modules, the catalogue among them, and of the opt-in modules only
+// its own and the equator of date it shares with calc and sky: no DE440 file,
+// no root ephemeris; it imports astronomy-engine and nothing lazy. A place
+// follows the root's default source: astronomy-engine, then the shipped pack
+// after useDe440().
+{
+  checkSelfContained("stars", ["astronomy-engine"]);
+  for (const name of [
+    "DEFAULT_FIXED_STAR_ORBS", "FIXED_STARS_CATALOGUE", "STARS_RECEIPT_SCHEMA", "findFixedStar", "fixedStarParans", "fixedStarPosition",
+    "fixedStarPositions", "fixedStarPositionsDetailed", "fixedStars", "horizonEvents", "natalFixedStarConjunctions", "transitFixedStarConjunctions"
+  ]) {
+    assert.ok(name in stars, `@zodiacs/engine/stars exports ${name}`);
+  }
+  const graph = staticGraph({ metafile, read: readBuilt, entryOutput: "dist/stars.js", entrySource: "src/stars.ts" });
+  for (const reading of [graph.sources, graph.held, graph.marked]) {
+    assert(reading.includes("src/stars/catalogue-data.ts") && reading.includes("src/stars/place.ts"), "the stars entry's own modules are not listed or marked");
+    for (const source of reading) {
+      assert(!OPT_IN_SOURCE.test(source) || /^src\/stars(?:\/|\.ts$)/u.test(source) || source === "src/equator.ts",
+        `the stars entry reaches ${source}, another opt-in entry's module`);
+      assert(source !== "src/ephemeris.ts", "the stars entry reaches the root's ephemeris");
+    }
+  }
+  assert.equal(stars.fixedStars().length, 411, "the stars entry's catalogue holds 411 entries");
+  engine.setDefaultEphemeris("astronomy-engine");
+  const plain = stars.fixedStarPosition("Regulus", "2000-01-01T12:00:00Z");
+  assert.deepEqual([plain.ephemeris.name, plain.flags], ["astronomy-engine", []], "a star's Earth is astronomy-engine's by default");
+  de440Pack.useDe440();
+  const packed = stars.fixedStarPosition("Regulus", "2000-01-01T12:00:00Z");
+  assert.deepEqual([packed.ephemeris.name, packed.flags], [de440.DE440_EPHEMERIS_NAME, []], "after useDe440() a star's Earth is the pack's");
+  assert(Math.abs(packed.lon - plain.lon) * 3600 < 0.01, "the two Earths give Regulus's place to within 0.01 arcsecond");
+  engine.setDefaultEphemeris("astronomy-engine");
+  assert.throws(() => stars.fixedStarPosition("Regulus", "4100-01-01T00:00:00Z"), RangeError, "a place outside the engine's span is refused");
+}
+
 // The geo entry reaches the zone histories only through dynamic imports, one
 // per shard file. Since ./techniques shares the local-time code, that code,
 // and so the imports, can sit in a chunk of the geo entry's static graph.
@@ -778,5 +814,6 @@ console.log(
     `${root.outputs.length} files) reaches no module of an opt-in entry and no zone history, ` +
     "the root's default source is astronomy-engine until useDe440() loads the shipped pack, which no graph but ./de440/pack's holds, " +
     "the core entry is the root under its 2.x name, the minor-bodies entry holds its tables and no DE440 file and follows the default source, " +
+    "the stars entry holds its catalogue and no DE440 file and follows the default source, " +
     "the geo entry loads its 16 shards lazily, require() of every entry point loads the module import() loads, and a bundler can leave out every table of the built files a program does not read, but in programs that load ./calc or ./vedic"
 );

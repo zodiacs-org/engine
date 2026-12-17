@@ -360,6 +360,55 @@ reader (`src/minor-bodies/table.ts`) and the reduction
 (`src/minor-bodies/reduce.ts`, after `src/de440/reduce.ts`) are this
 package's own. The tables do not change the SPDX expression.
 
+## Fixed stars
+
+From 3.2.0-dev.stars.0 `@zodiacs/engine/stars` (`src/stars.ts` and
+`src/stars/`) carries a catalogue of 411 entries: the 410 stars of the
+Hipparcos new reduction that the IAU Working Group on Star Names has named,
+and the Galactic Center. `scripts/stars/port-catalogue.mjs` writes it into
+`src/stars/catalogue-data.ts`, which the build places in `dist/stars.js`, the
+file of `@zodiacs/engine/stars`, and in no other file
+(`scripts/verify-package-contents.mjs` checks that by the catalogue's digest,
+and that no other entry point's graph loads it). The script ports the rows of
+Ephemera's `data/stars_data.cpp` (https://github.com/intellecat/ephemera, at
+commit `ce1bc21c7f9e1da150cd6e012d01474073147b15`, MIT, Copyright (c) 2026
+Intellecat), refuses any file whose SHA-256 is not
+`25d39822c005cb7524d2dd2c6dbe21aaab9920e6e53767984c46ce79c50aa25e`, and
+records the SHA-256 of the rows it writes,
+`28b5deb4c40323822fe91adcaa9e677f826e1b7ade9c7e6657f4bbdff15edc82`
+(`CATALOGUE_DIGEST`, which `src/stars.test.ts` recomputes). The reduction of a
+star's place (`src/stars/place.ts`) follows the method of Ephemera's
+`src/stars.cpp`. `NOTICE` carries Ephemera's MIT notice.
+
+Ephemera built the file with its `tools/make_stars.py` from three sources,
+which `NOTICE` acknowledges: the names, designations and V magnitudes of the
+IAU Working Group on Star Names' list (IAU-CSN, maintained by E. E. Mamajek);
+the positions, proper motions and parallaxes of the Hipparcos new reduction
+(F. van Leeuwen 2007, VizieR I/311), through VizieR, carried from epoch
+J1991.25 to J2000.0 with ERFA's `pmsafe`; and radial velocities from SIMBAD.
+The Galactic Center's position is M. J. Reid and A. Brunthaler's (2004, ApJ
+616, 872) and its proper motion theirs of 2020 (ApJ 892, 39). Each star thus
+carries five values derived from ESA's Hipparcos data obtained through
+VizieR and, for 409 of the 410, a radial velocity from SIMBAD (the other
+has 0 in the file): the questions *Timing and Vedic values* sets out
+for the 22 values of the ayanamsas (the CDS's terms for commercial use, and
+whether ESA's archive terms, CC BY-NC 3.0 IGO, reach values obtained through
+VizieR) reach this catalogue too, at that scale, and are not settled by the
+sources read there. No terms of the IAU Working Group on Star Names' list
+were read for this change. Shipping the catalogue therefore rests on the
+owner's position, which this file asks the owner to confirm in writing before
+a release carrying it is published, as it asked for the DE440 pack and the
+minor-body tables.
+
+The accuracy tests' references, `src/fixtures/stars-erfa.json` and
+`src/fixtures/stars-erfa-equatorial.json`, are ERFA's apparent places of
+every entry at four instants, computed with pyerfa 2.0.1.5 by
+`scripts/stars/make-erfa-reference.py` from the catalogue's own astrometry;
+they are not packed. No data from the HYG database (CC BY-SA), no code or
+fixture of Caelus and no Swiss Ephemeris code, file, table or output went into
+the catalogue, its reduction, its conjunctions, its parans or their tests.
+The catalogue does not change the SPDX expression.
+
 ## ΔT data
 
 `src/deltat.ts` ships 32 values of Table S15 of Stephenson, Morrison &
@@ -387,7 +436,9 @@ ephemeris chunk, `dist/time.js` and the DE440 reader's chunk (which
 the root, `./core`, `./calc`, `./de440`, `./internal`, `./sky`,
 `./techniques`, `./time`, `./timing`, `./vedic` and `./window` load them, and
 so does that of `./de440/pack`, which opens its pack with `./de440`, and from
-3.0.0 that of `./minor-bodies`, through the frame of date.
+3.0.0 that of `./minor-bodies`, through the frame of date, and from
+3.2.0-dev.stars.0 that of `./stars`, through the frame of date and for the
+true obliquity.
 `@zodiacs/engine/de440` sums the same terms in the order the research
 runtime of zodiacs.org sums them. The model is D. D.
 McCarthy and B. J. Luzum, "An abridged model of the precession-nutation of
@@ -591,9 +642,12 @@ their attribution.
 The 22 values are in that one chunk and nowhere else in the package: the
 graphs of `./calc` and `./vedic` load it, and no other entry point's does.
 The root entry (`.`), `./core`, `./minor-bodies` and every entry point but
-`./calc` and `./vedic` carry none of the values from ESA's Hipparcos data or
-the CDS, and so none of the questions below reaches them
-(`scripts/verify-package-contents.mjs` checks which graphs load the chunk).
+`./calc`, `./vedic` and, from 3.2.0-dev.stars.0, `./stars` carry none of the
+values from ESA's Hipparcos data or the CDS, and so none of the questions
+below reaches them (`scripts/verify-package-contents.mjs` checks which graphs
+load the chunk, and that only `./stars` loads the fixed-star catalogue).
+`./stars` carries its own catalogue, built from the same sources, and the
+same questions reach it (*Fixed stars*).
 
 The terms for the 20 values that the Strasbourg astronomical Data Center
 (CDS) supplies, through VizieR and SIMBAD, are the CDS's. Its General Terms and

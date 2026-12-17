@@ -37,6 +37,7 @@ describe("the no-dashes check", () => {
       "docs/guide.md",
       "docs/de440.md",
       "docs/comparison.md",
+      "docs/stars.md",
       "skills/zodiacs-compute/SKILL.md",
       "tools/wheel/README.md"
     ]);

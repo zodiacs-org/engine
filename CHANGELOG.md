@@ -1,5 +1,72 @@
 # Engine changelog
 
+## 3.2.0-dev.stars.0 (development placeholder, not a candidate)
+
+A development version on 3.0.0 (main at `6e1cff55`) for the draft pull
+request of ZOD-544. No archive is carried for it, none is packed, and it is
+not released: `3.2.0-dev.stars.0` is a SemVer 2.0.0 prerelease placeholder,
+for the owner to replace with a candidate's version when one is cut. Sizes
+below are measured on this build with Node 22.23.5 and esbuild 0.27.7
+(`docs/evidence/stars-20261214/`).
+
+### Added
+
+- **`@zodiacs/engine/stars`**, an opt-in entry point for fixed stars
+  ([docs/stars.md](docs/stars.md)):
+  - `fixedStars()`, `findFixedStar()` and `FIXED_STARS_CATALOGUE`: 411
+    entries, the 410 stars of the Hipparcos new reduction that the IAU
+    Working Group on Star Names has named and the Galactic Center, ported
+    from Ephemera's catalogue (MIT) by `scripts/stars/port-catalogue.mjs`,
+    with its sources acknowledged in `NOTICE` and its terms in `LICENSING.md`,
+    *Fixed stars*.
+  - `fixedStarPosition()`, `fixedStarPositions()` and
+    `fixedStarPositionsDetailed()`: a star's apparent place (space motion,
+    annual parallax, the Sun's light deflection, annual aberration, the frame
+    bias, IAU 2006 precession and IAU 2000B nutation) or astrometric place, on
+    the ecliptic and the equator of date. Against ERFA's apparent places of
+    every entry at 1900.0, J2000.0, 2027-01-01 and 2100.0 TT, 1,644 cases on
+    each frame, every place is within 0.01″ on astronomy-engine and after
+    `useDe440()` (`src/stars.test.ts`); the worst measured is 0.001971″ and
+    0.002246″ on astronomy-engine, 0.001434″ and 0.001529″ after
+    `useDe440()`.
+  - `natalFixedStarConjunctions()` and `transitFixedStarConjunctions()`:
+    conjunctions in longitude, parallels and contra-parallels in declination
+    between the stars and a natal chart's bodies and angles, or the moving
+    bodies of `transits()`, with orbs by magnitude class
+    (`DEFAULT_FIXED_STAR_ORBS`, a convention of this engine) and a sorted,
+    deterministic list.
+  - `fixedStarParans()` and `horizonEvents()`: parans of a chart's bodies
+    with the stars at a latitude, by the RAMC of rising, culminating,
+    setting and anti-culminating, with circumpolar and never-rising objects
+    decided on the inclusive bounds |φ + δ| ≥ 90° and |φ − δ| ≥ 90°; checked
+    against astronomy-engine's `Horizon` for every entry at seven latitudes.
+  - Each result names the source of the stars' Earth and Sun and carries the
+    fallback flags (`"de440-unavailable"`, `"outside-de440-span"`) and
+    `"outside-reference-span"`; the contacts, the parans and
+    `fixedStarPositionsDetailed()` carry a receipt
+    (`"zodiacs.stars-receipt.v1"`) with the catalogue's digest.
+
+### Sizes
+
+- The stars entry's import graph is 120,943 bytes, its budget 121,000.
+- The root's graph holds no module of the entry. Built with the version
+  string held at `"3.0.0"`, every file of main's build at `6e1cff55` is in
+  this one with the same modules, 46 of the 62 byte for byte and 16
+  differing only in the order of their import statements; every entry
+  point's graph has main's size, and the root's `natalChart` application is
+  79,787 bytes minified on both. With this version string, 12 bytes longer, every graph that loads
+  the root's types chunk is 12 bytes larger, and the budgets of
+  `./internal` (79,610 of 79,600), `./sky` (107,010 of 107,000) and
+  `./techniques` (174,911 of 174,900) are exceeded; they are not raised
+  here, for the owner to decide with the candidate.
+- The package would hold 109 files, 5,016,538 bytes unpacked, of which
+  1,526,986 are neither the DE440 pack nor the minor-body tables, 106,735
+  more than main's 1,420,251 at `6e1cff55`: `dist/stars.js` and
+  `dist/stars.d.ts` (95,726 bytes), the version string, and these lines and
+  the entry's in `NOTICE`, `LICENSING.md`, the README and `package.json`.
+  That is over the cap of 1,463,000 in `scripts/verify-package-contents.mjs`,
+  which is not raised here either.
+
 ## 3.0.0 (cut 2026-11-27)
 
 A major release, cut on 2026-11-27 on 2.1.0 (main at `7aeb1086`). It is

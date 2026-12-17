@@ -1,0 +1,143 @@
+{
+  "baseline": {
+    "version": "3.0.0",
+    "files": 107,
+    "unpackedSize": 4909803,
+    "rest": 1420251
+  },
+  "candidate": {
+    "version": "3.2.0-dev.stars.0",
+    "files": 109,
+    "unpackedSize": 5016538,
+    "rest": 1526986
+  },
+  "difference": 106735,
+  "changed": [
+    {
+      "path": "CHANGELOG.md",
+      "baseline": 237391,
+      "candidate": 241410,
+      "difference": 4019
+    },
+    {
+      "path": "LICENSING.md",
+      "baseline": 44292,
+      "candidate": 47711,
+      "difference": 3419
+    },
+    {
+      "path": "NOTICE",
+      "baseline": 15088,
+      "candidate": 18207,
+      "difference": 3119
+    },
+    {
+      "path": "README.md",
+      "baseline": 10482,
+      "candidate": 10736,
+      "difference": 254
+    },
+    {
+      "path": "dist/chunk-2DXLUHM5.js",
+      "baseline": 672,
+      "candidate": null,
+      "difference": -672
+    },
+    {
+      "path": "dist/chunk-3JJT54XX.js",
+      "baseline": null,
+      "candidate": 9583,
+      "difference": 9583
+    },
+    {
+      "path": "dist/chunk-4X2PHP2M.js",
+      "baseline": null,
+      "candidate": 33365,
+      "difference": 33365
+    },
+    {
+      "path": "dist/chunk-6WUBJ2CQ.js",
+      "baseline": null,
+      "candidate": 18280,
+      "difference": 18280
+    },
+    {
+      "path": "dist/chunk-CJDUJBIP.js",
+      "baseline": null,
+      "candidate": 197,
+      "difference": 197
+    },
+    {
+      "path": "dist/chunk-ETZONQFT.js",
+      "baseline": 24451,
+      "candidate": null,
+      "difference": -24451
+    },
+    {
+      "path": "dist/chunk-H5UKQTFW.js",
+      "baseline": null,
+      "candidate": 24451,
+      "difference": 24451
+    },
+    {
+      "path": "dist/chunk-ID5EAAFY.js",
+      "baseline": 18280,
+      "candidate": null,
+      "difference": -18280
+    },
+    {
+      "path": "dist/chunk-LXK3FPIC.js",
+      "baseline": null,
+      "candidate": 14401,
+      "difference": 14401
+    },
+    {
+      "path": "dist/chunk-OUEU2NTY.js",
+      "baseline": 9583,
+      "candidate": null,
+      "difference": -9583
+    },
+    {
+      "path": "dist/chunk-OWX634KP.js",
+      "baseline": null,
+      "candidate": 672,
+      "difference": 672
+    },
+    {
+      "path": "dist/chunk-RZHTCZUW.js",
+      "baseline": 14401,
+      "candidate": null,
+      "difference": -14401
+    },
+    {
+      "path": "dist/chunk-U2TDDX6E.js",
+      "baseline": 33365,
+      "candidate": null,
+      "difference": -33365
+    },
+    {
+      "path": "dist/chunk-YJIWPXJX.js",
+      "baseline": 185,
+      "candidate": null,
+      "difference": -185
+    },
+    {
+      "path": "dist/stars.d.ts",
+      "baseline": null,
+      "candidate": 21068,
+      "difference": 21068
+    },
+    {
+      "path": "dist/stars.js",
+      "baseline": null,
+      "candidate": 74658,
+      "difference": 74658
+    },
+    {
+      "path": "package.json",
+      "baseline": 5579,
+      "candidate": 5765,
+      "difference": 186
+    }
+  ]
+}
