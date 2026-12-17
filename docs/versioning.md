@@ -9,14 +9,15 @@ the release it leads to.
 
 ## What is public
 
-- **The entry points.** The nineteen that `package.json` exports and the
-  README documents: the root, `./calc`, `./conventions` (from 1.1.0-rc.1),
+- **The entry points.** The twenty that `package.json` exports: the root,
+  `./calc`, `./conventions` (from 1.1.0-rc.1),
   `./core` (from 2.0.0-rc.3), `./crossings`, `./de440` (from 1.1.0-rc.3),
   `./de440/pack` (from 1.1.0-rc.9), `./deltat`, `./geo`,
   `./houses`, `./lite` (from 1.1.0-rc.2), `./minor-bodies` (from 3.0.0),
-  `./receipt`, `./sky`,
+  `./receipt`, `./relocation` (after 3.0.0, in no release yet), `./sky`,
   `./techniques`, `./time` (from 1.1.0-rc.2), `./timing`, `./vedic` and
-  `./window`. `./internal` and
+  `./window`. The README documents the nineteen of 3.0.0, and
+  [relocation.md](relocation.md) the one added since. `./internal` and
   `./internal/math` are private to Zodiacs.org
   and carry no promise (README; [guide.md](guide.md), *Internal site
   entry points*).

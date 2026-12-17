@@ -29,6 +29,7 @@ const lite = await import("@zodiacs/engine/lite");
 const de440 = await import("@zodiacs/engine/de440");
 const de440Pack = await import("@zodiacs/engine/de440/pack");
 const minorBodies = await import("@zodiacs/engine/minor-bodies");
+const relocation = await import("@zodiacs/engine/relocation");
 
 // The checks below pin values and receipts written on astronomy-engine, and
 // compare the root with the entries that compute on it (calc, window, sky).
@@ -736,6 +737,65 @@ for (const [entry, own] of [
   assert.throws(() => minorBodies.minorBodyPosition(minorBodies.chiron, "2200-01-02T00:00:00Z"), RangeError, "a minor body outside its tables is refused");
 }
 
+// The relocation entry: its graph, read both ways, holds its own two modules
+// and of the opt-in modules only its own, and the build gives it no chunk of
+// its own: every other file it loads is one the root loads, or the chunk that
+// reads an options object, which the techniques entry loads. So it adds
+// dist/relocation.js to a program that has those and nothing else. Its
+// results follow the root's default source and name it:
+// astronomy-engine, then the shipped pack after useDe440(); a call over its
+// vertex allowance is refused before anything is read; and a chart moved inside
+// the polar circle says that its Placidus houses fell back.
+{
+  for (const name of [
+    "ACG_ANGLES", "DEFAULT_MAX_VERTICES", "MAX_STEP", "MAX_VERTICES", "RELOCATION_BODIES", "RELOCATION_CONVENTIONS", "RelocationBudgetError",
+    "angleLongitude", "angleLongitudeDetailed", "astrocartography", "localSpace", "pathCrossings", "relocatedChart"
+  ]) {
+    assert.ok(name in relocation, `@zodiacs/engine/relocation exports ${name}`);
+  }
+  assert.equal(Object.keys(relocation).length, 13, "@zodiacs/engine/relocation exports other names than the thirteen listed");
+  const graph = staticGraph({ metafile, read: readBuilt, entryOutput: "dist/relocation.js", entrySource: "src/relocation.ts" });
+  for (const reading of [graph.sources, graph.held, graph.marked]) {
+    assert(reading.includes("src/relocation/lines.ts") && reading.includes("src/relocation/sphere.ts"), "the relocation entry's own modules are not listed or marked");
+    for (const source of reading) {
+      assert(!OPT_IN_SOURCE.test(source) || /^src\/relocation(?:\/|\.ts$)/u.test(source), `the relocation entry reaches ${source}, another opt-in entry's module`);
+    }
+  }
+  const techniquesOutputs = staticGraph({ metafile, read: readBuilt, entryOutput: "dist/techniques.js", entrySource: "src/techniques.ts" }).outputs;
+  const shared = new Set([...root.outputs, ...techniquesOutputs]);
+  assert.deepEqual(graph.outputs.filter((file) => file !== "dist/relocation.js" && !shared.has(file)), [],
+    "the relocation entry loads a file that neither the root nor the techniques entry loads");
+  assert.deepEqual(graph.outputs.filter((file) => !root.outputs.includes(file)).map((file) => Object.keys(metafile.outputs[file].inputs)),
+    [["src/read-options.ts"], ["src/relocation/sphere.ts", "src/relocation/lines.ts", "src/relocation.ts"]],
+    "beside the root's files the relocation entry loads the options reader and its own file");
+  assert(!root.outputs.includes("dist/relocation.js"), "the root loads the relocation entry");
+  engine.setDefaultEphemeris("astronomy-engine");
+  const birth = { utc: "1987-06-15T03:21:00Z", latitude: 51.5, longitude: -0.1, houseSystem: "placidus" };
+  const plain = relocation.astrocartography(birth, { step: 10 });
+  assert.deepEqual([plain.ephemeris, plain.flags, plain.engineVersion], [{ ...engine.EPHEMERIS }, [], engine.ENGINE_VERSION], "astrocartography names astronomy-engine by default");
+  assert.equal(plain.lines.length, 40, "ten bodies have four lines each");
+  assert.equal(plain.vertices, plain.lines.reduce((sum, line) => sum + line.segments.reduce((count, segment) => count + segment.length, 0), 0), "vertices counts the vertices given");
+  const detailed = relocation.angleLongitudeDetailed(birth, "Sun", "MC", 0);
+  assert.deepEqual([detailed.value, detailed.ephemeris, detailed.flags], [plain.bodies[0].zenith.longitude, { ...engine.EPHEMERIS }, []],
+    "the Sun's MC line is the meridian of the place it is over");
+  assert.equal(relocation.angleLongitude(birth, "Sun", "MC", 0), detailed.value, "angleLongitude is angleLongitudeDetailed's value");
+  de440Pack.useDe440();
+  const packed = relocation.astrocartography(birth, { step: 10 });
+  assert.deepEqual([packed.ephemeris.name, packed.flags], [de440.DE440_EPHEMERIS_NAME, []], "after useDe440() the lines are the pack's bodies'");
+  assert(Math.abs(packed.bodies[0].zenith.longitude - plain.bodies[0].zenith.longitude) * 3600 < 5, "the two sources put the Sun's MC line within 5 arcseconds");
+  assert.equal(relocation.relocatedChart(birth, { latitude: 10, longitude: 20 }).ephemeris.name, de440.DE440_EPHEMERIS_NAME, "after useDe440() a relocated chart is the pack's");
+  engine.setDefaultEphemeris("astronomy-engine");
+  const moved = relocation.relocatedChart(birth, { latitude: 78.2, longitude: 15.6 });
+  assert.deepEqual([moved.input.houseSystem, moved.houses.system, moved.flags], ["placidus", "whole", ["polar-fallback", "polar-angles"]],
+    "a Placidus chart moved inside the polar circle falls back to whole-sign houses and says so");
+  assert.deepEqual([moved.input.utc.toISOString(), moved.input.latitude, moved.input.longitude], ["1987-06-15T03:21:00.000Z", 78.2, 15.6], "a relocated chart keeps the instant and takes the place");
+  assert.deepEqual(moved.bodies, engine.natalChart(birth).bodies, "a relocated chart's bodies are the natal chart's");
+  assert.throws(() => relocation.astrocartography(birth, { maxVertices: 100 }), (error) =>
+    error instanceof relocation.RelocationBudgetError && !(error instanceof RangeError) && error.required > 100 && error.maxVertices === 100,
+  "lines over the allowance are refused with a RelocationBudgetError");
+  assert.throws(() => relocation.astrocartography({ ...birth, timeKnown: false }), RangeError, "relocation without a birth time is refused");
+}
+
 // The geo entry reaches the zone histories only through dynamic imports, one
 // per shard file. Since ./techniques shares the local-time code, that code,
 // and so the imports, can sit in a chunk of the geo entry's static graph.
@@ -778,5 +838,6 @@ console.log(
     `${root.outputs.length} files) reaches no module of an opt-in entry and no zone history, ` +
     "the root's default source is astronomy-engine until useDe440() loads the shipped pack, which no graph but ./de440/pack's holds, " +
     "the core entry is the root under its 2.x name, the minor-bodies entry holds its tables and no DE440 file and follows the default source, " +
+    "the relocation entry shares the root's chunks, adds one file of its own and follows the default source, " +
     "the geo entry loads its 16 shards lazily, require() of every entry point loads the module import() loads, and a bundler can leave out every table of the built files a program does not read, but in programs that load ./calc or ./vedic"
 );

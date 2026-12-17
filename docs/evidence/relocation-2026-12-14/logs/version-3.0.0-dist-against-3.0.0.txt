@@ -1,0 +1,18 @@
+this checkout: version 3.0.0, 101 files in dist/ that are packed
+the archive: zodiacs-engine-3.0.0.tgz (version 3.0.0, sha256 0addb2f4d39ea4d8e87f54ad82a033a16a94859c78845f055d2208e04259a9a3), 99 files in dist/
+
+of the archive's 99 files:
+  96 identical (the same name and the same bytes)
+  0 identical but for the version string
+  2 identical but for the name of a file it imports
+  1 renamed, with the same bytes
+  0 changed
+  0 missing
+files this checkout adds: 2 (relocation.d.ts, relocation.js)
+
+chunk-ETZONQFT.js: renamed to chunk-H5UKQTFW.js: the same bytes
+geo.js: identical but for the name of a file it imports
+techniques.js: identical but for the name of a file it imports
+
+relocation.d.ts: new, 13348 bytes
+relocation.js: new, 18018 bytes

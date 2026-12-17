@@ -1,0 +1,129 @@
+{
+  "version": "3.2.0-dev.relocation.0",
+  "entries": {
+    ".": {
+      "bytes": 122066,
+      "files": 18,
+      "budget": 122100,
+      "over": 0
+    },
+    "./calc": {
+      "bytes": 171277,
+      "files": 19,
+      "budget": 171300,
+      "over": 0
+    },
+    "./conventions": {
+      "bytes": 2754,
+      "files": 2,
+      "budget": 2900,
+      "over": 0
+    },
+    "./core": {
+      "bytes": 122066,
+      "files": 18,
+      "budget": 122100,
+      "over": 0
+    },
+    "./crossings": {
+      "bytes": 9858,
+      "files": 2,
+      "budget": 10000,
+      "over": 0
+    },
+    "./deltat": {
+      "bytes": 5232,
+      "files": 2,
+      "budget": 5500,
+      "over": 0
+    },
+    "./geo": {
+      "bytes": 47724,
+      "files": 4,
+      "budget": 47800,
+      "over": 0
+    },
+    "./houses": {
+      "bytes": 13678,
+      "files": 1,
+      "budget": 15000,
+      "over": 0
+    },
+    "./internal": {
+      "bytes": 79615,
+      "files": 12,
+      "budget": 79600,
+      "over": 15
+    },
+    "./internal/math": {
+      "bytes": 19343,
+      "files": 5,
+      "budget": 20000,
+      "over": 0
+    },
+    "./receipt": {
+      "bytes": 81220,
+      "files": 10,
+      "budget": 81300,
+      "over": 0
+    },
+    "./sky": {
+      "bytes": 107015,
+      "files": 16,
+      "budget": 107000,
+      "over": 15
+    },
+    "./techniques": {
+      "bytes": 174916,
+      "files": 19,
+      "budget": 174900,
+      "over": 16
+    },
+    "./time": {
+      "bytes": 44444,
+      "files": 9,
+      "budget": 44500,
+      "over": 0
+    },
+    "./de440": {
+      "bytes": 55714,
+      "files": 5,
+      "budget": 55800,
+      "over": 0
+    },
+    "./de440/pack": {
+      "bytes": 3377364,
+      "files": 6,
+      "withData": true
+    },
+    "./minor-bodies": {
+      "bytes": 230298,
+      "files": 11,
+      "withData": true
+    },
+    "./relocation": {
+      "bytes": 126511,
+      "files": 17,
+      "budget": 126600,
+      "over": 0
+    },
+    "./timing": {
+      "bytes": 142031,
+      "files": 19,
+      "budget": 142100,
+      "over": 0
+    },
+    "./vedic": {
+      "bytes": 156631,
+      "files": 18,
+      "budget": 156700,
+      "over": 0
+    },
+    "./window": {
+      "bytes": 120191,
+      "files": 14,
+      "budget": 120200,
+      "over": 0
+    }
+  }
+}

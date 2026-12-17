@@ -1,6 +1,7 @@
 // The root entry computes, on the shipped DE440 pack and on astronomy-engine,
 // exactly what the carried archive of the version in package.json computes
-// (artifacts/archives.json). From 3.0.0 the root's default source is
+// (artifacts/archives.json), or, on a development version between candidates
+// (x.y.z-dev.*), what the newest carried archive computes. From 3.0.0 the root's default source is
 // astronomy-engine and useDe440(), from @zodiacs/engine/de440/pack, puts it
 // on the pack; a 2.x archive's root computes on the pack by default. So each
 // root is put on the pack the way its own build offers (useDe440() where its
@@ -40,7 +41,12 @@ import { conformanceBirths } from "./conformance-inputs.mjs";
 
 const at = (path) => new URL(`../${path}`, import.meta.url);
 const VERSION = JSON.parse(readFileSync(at("package.json"), "utf8")).version;
-const CARRIED = JSON.parse(readFileSync(at("artifacts/archives.json"), "utf8")).archives.find((entry) => entry.version === VERSION);
+const ARCHIVES = JSON.parse(readFileSync(at("artifacts/archives.json"), "utf8")).archives;
+// A version with a development prerelease (3.2.0-dev.relocation.0) is one between candidates, which carries no
+// archive and never will: the root is then held to the newest archive carried, the release it must still compute
+// as, until a candidate is cut. Any other version must carry its own archive, as before.
+const CARRIED = ARCHIVES.find((entry) => entry.version === VERSION)
+  ?? (/^\d+\.\d+\.\d+-dev\./u.test(VERSION) ? ARCHIVES.findLast((entry) => entry.status === "carried") : undefined);
 
 /** JSON without the engine's version, which names the build and not what it computes. */
 const text = (value) => JSON.stringify(value, (key, entry) => (key === "engineVersion" ? undefined : entry));
@@ -121,13 +127,13 @@ afterAll(() => {
   if (folder) rmSync(folder, { recursive: true, force: true });
 });
 
-describe(`the root entry against the carried archive of ${VERSION}`, () => {
+describe(`the root entry against the carried archive of ${CARRIED?.version ?? VERSION}`, () => {
   it("is the reference itself: the archive's root computes on the pack, by default in 2.x or after useDe440()", () => {
     expect(JSON.parse(reference.defaultSource).name).toBe("de440");
     expect(JSON.parse(reference.defaultSource).de440.opened).toBe(true);
     expect(reference.de440).toContain('"jpl-de440"');
     expect(reference.astronomyEngine).not.toContain('"jpl-de440"');
-    expect(reference.de440).not.toContain(VERSION);
+    expect(reference.de440).not.toContain(CARRIED.version);
   });
 
   it("adds one point to chartPoints, last, where the archive's has none", () => {

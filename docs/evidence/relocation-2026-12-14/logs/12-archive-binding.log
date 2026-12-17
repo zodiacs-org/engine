@@ -1,0 +1,3 @@
+Running the check in a new Node process without NODE_OPTIONS=--use-openssl-ca --max-old-space-size=8192.
+No archive artifacts/zodiacs-engine-3.2.0-dev.relocation.0.tgz is carried for 3.2.0-dev.relocation.0 yet; skipping the rebuild of HEAD.
+39 recorded archives (35 carried, 4 superseded) and their receipts hold only their recorded bytes across 665 commits, and each is bound to its source commit.

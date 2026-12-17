@@ -1,0 +1,20 @@
+0.1.0: 500 vectors as released; 0.3.0 holds each of them, with its convention ids
+0.2.0: 500 vectors as released; 0.3.0 holds each of them, with its convention ids
+L1 Positions: 240 vectors, 1 arbiter(s), sha256 5ead022c18c56b44fb129f423b16ea26525240289156564c40a99ff4a5924e2b
+  position.apparent.ecliptic-true-of-date: 240
+L2 Houses and angles: 150 vectors, 5 arbiter(s), sha256 23f8c47eeff926a64f97ce29bb0d0d73dd364d2f92952b8ed3b2a944a3a683c3
+  angles.asc-mc: 60
+  angles.vertex-east-point: 10
+  houses.cusps: 80
+L3 Time and calendars: 110 vectors, 5 arbiter(s), sha256 b8b981d8ef15e8d45e356323676863d7a6ee7763e68ac056d3618e44d2a42a11
+  time.zone-offset: 45
+  time.local-mean-time: 5
+  time.tt-minus-utc: 10
+  time.delta-t: 15
+  calendar.to-jdn: 25
+  calendar.from-jdn: 10
+L4 Event times: 140 vectors, 1 arbiter(s), sha256 4c153d887f993536549432213e81648e9d0b4fc940eb1f116c4aa732dba6e25f
+  event.ingress: 70
+  event.station: 30
+  event.lunation: 40
+conformance: 640 vectors conform to SPEC.md

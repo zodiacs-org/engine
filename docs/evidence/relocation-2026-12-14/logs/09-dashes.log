@@ -1,0 +1,5 @@
+
+> @zodiacs/engine@3.2.0-dev.relocation.0 dashes:check
+> node scripts/verify-no-dashes.mjs
+
+no-dashes passed: no en or em dash in 5024 lines of README.md, CHANGELOG.md, LICENSING.md, NOTICE, docs/calc.md, docs/guide.md, docs/de440.md, docs/comparison.md, skills/zodiacs-compute/SKILL.md, tools/wheel/README.md, python/PARKED.md, tools/cli/PARKED.md (CHANGELOG.md above the versions origin/main carries)

@@ -1,0 +1,5 @@
+
+> @zodiacs/engine@3.2.0-dev.relocation.0 api:check
+> node scripts/api-report.mjs --check
+
+api-report: 20 entry points match api/

@@ -1,0 +1,311 @@
+
+> @zodiacs/engine@3.2.0-dev.relocation.0 test:report
+> vitest run --reporter=default --reporter=json --outputFile=.cache/vitest-report.json
+
+
+ RUN  v2.1.9 /home/user/engine
+
+ ✓ scripts/pure-tables.test.mjs (28 tests) 1762ms
+   ✓ this checkout > has no table in src/ that a bundler cannot leave out but those, nothing that keeps one, and no misplaced mark 1174ms
+ ✓ bots/astrologer/facts/check-reading.test.ts (66 tests) 4394ms
+   ✓ a builder sheet read as a reading > passes itself: every line names a relation that is on the sheet 4163ms
+ ✓ src/relocation.test.ts (45 tests) 2819ms
+   ✓ the sky of a natal instant, against ERFA and JPL Horizons > on the shipped DE440 pack: the longitudes at which each body is on the four angles at a parallel 425ms
+ ✓ src/calc.test.ts (87 tests) 481ms
+ ✓ src/calc-sidereal.test.ts (65 tests) 3283ms
+   ✓ the sidereal zodiac in houses() > gives siderealChart()'s ascendant, midheaven and cusps to the bit, for every system 353ms
+   ✓ the sidereal zodiac in chart() > adds siderealChart()'s longitudes beside natalChart()'s chart 1124ms
+ ✓ scripts/pack-tropical-minimal.test.mjs (118 tests) 15748ms
+   ✓ determinism > writes the same bytes from two command-line runs in other time zones and directories 478ms
+   ✓ a consumer of the package, offline > imports every kept subpath, computes what the full archive computes in a tree of its own, loads a zone-history shard, and is refused the omitted subpaths 320ms
+   ✓ a consumer of the package, offline > type-checks every kept subpath under nodenext with skipLibCheck off, and fails when a shared declaration is missing 2197ms
+   ✓ refusals > refuses the older carried archives, naming the export each lacks or the path to the holder its root loads 481ms
+   ✓ git fixtures: repositories that borrow this one's objects > [P1] trusts an --archive only from the archive registry committed at HEAD, never from a working copy that differs 320ms
+   ✓ git fixtures: repositories that borrow this one's objects > [P2] checks a tag's source commit against HEAD's committed record and against the tag's history 442ms
+   ✓ review findings of 8363d4b7 > [P2] runs when it is invoked through a symbolic link, with usage on no arguments 341ms
+   ✓ review findings of 8363d4b7 > [P3] removes what it wrote when the manifest cannot be written, keeps what was there, and can run again 345ms
+   ✓ review findings of 48e39ffa > [P2] removes a file it created and wrote in part when the write fails, and the manifest's too, so a retry can run 339ms
+   ✓ review findings of 6d410b96 > [P3] returns exit 1 with a refusal, not an exception, when the output directory cannot be created 315ms
+   ✓ review findings of 6a53cb01 > [P3] uses an existing output directory as it is, never calling mkdir on it, as on a volume root 344ms
+ ✓ scripts/ratchet.test.mjs (26 tests) 350ms
+ ✓ src/timing/releasing.test.ts (18 tests) 298ms
+ ✓ tests/adversarial-astronomy.spec.ts (250 tests) 11436ms
+   ✓ polar latitudes, Placidus beside whole sign > returns no NaN from any house system at any latitude: a sweep of 26,208 charts 8038ms
+ ✓ src/vedic/varga-time.test.ts (83 tests) 10153ms
+   ✓ review 2's station against a boundary, through the public API > a last step of one unit in the last place: the D2 change gives the boundary it reaches, 285 4494ms
+   ✓ review 2's station against a boundary, through the public API > a last step of one unit in the last place: the D60 change gives the boundary it reaches, 278 4490ms
+ ✓ scripts/verify-archive-binding.test.mjs (24 tests) 20650ms
+   ✓ archive binding check > admits a withdrawn version only as pinned: absent from HEAD, set aside in its commits' manifests, never packed again 1167ms
+   ✓ archive binding check > allows pinned superseded bytes only in their pinned commit, and refuses any other superseded entry 789ms
+   ✓ archive binding check > refuses a rewritten manifest that whitelists replaced bytes 346ms
+   ✓ archive binding check > refuses artifacts/ as a symbolic link, at HEAD or in a middle commit restored by a merge 408ms
+   ✓ archive binding check > reads HEAD from git objects, never the working tree 372ms
+   ✓ archive binding check > rebuilds HEAD in both modes, so a packed file changed after the carrier fails either way 1864ms
+   ✓ archive binding check > refuses a second archive under a version npm reads as an existing one, and a HEAD changed only by build metadata 673ms
+   ✓ archive binding check > refuses numeric identifiers above 2^53 - 1, where npm's semver.eq takes two versions for one 770ms
+   ✓ archive binding check > refuses names that a case-insensitive or normalizing file system takes for one: variants of artifacts/, or two archives in it 1353ms
+   ✓ archive binding check > rebuilds with its own npm ci, whatever the checkout's node_modules holds 4915ms
+   ✓ archive binding check > never finds a build tool through the checkout's node_modules/.bin on PATH 483ms
+   ✓ archive binding check > never runs a git that npm run puts on PATH from the checkout 1647ms
+   ✓ archive binding check > keeps code that an .npmrc names for NODE_OPTIONS out of the check and its rebuilds 827ms
+   ✓ archive binding check > refuses a TMPDIR inside the checkout, or with a node_modules or package.json above it 943ms
+   ✓ archive binding check > runs no hook from the checkout's .git 1579ms
+   ✓ archive binding check > ignores replace refs and grafts in the checkout's .git 395ms
+ ✓ bots/astrologer/facts/reading-facts.test.ts (33 tests) 5078ms
+   ✓ civil time > gives both readings of a skipped wall time (IANA: New York sprang from UTC-5 to UTC-4 at 02:00 on 2026-03-08) 1591ms
+   ✓ civil time > gives both occurrences of a repeated wall time (IANA: New York fell back from UTC-4 to UTC-5 at 02:00 on 2026-11-01) 1472ms
+   ✓ civil time > never gives houses, angles, sect or a Moon degree without a birth time 483ms
+   ✓ natal facts > ranks aspects by orb, tightest first, numbered from 1 756ms
+   ✓ line IDs > gives the same IDs for the same input 740ms
+ ✓ src/time-scale.test.ts (103 tests) 579ms
+ ✓ src/receipt.test.ts (38 tests) 351ms
+ ✓ src/minor-bodies.test.ts (19 tests) 8851ms
+   ✓ minor-body speeds > are retrograde at every opposition and direct at every conjunction, 1800 to 2200 8313ms
+ ✓ src/relocation/sphere.test.ts (65 tests) 136ms
+ ✓ src/aspect-exactness.test.ts (8 tests) 1624ms
+   ✓ configured aspects under exact binary semantics > agree with the exact rational oracle on a decimal grid, wrapped and unwrapped, in both row orders 450ms
+   ✓ configured aspects under exact binary semantics > would fail the same oracle harness on the rc.11 arithmetic 454ms
+ ✓ src/window.test.ts (58 tests) 24226ms
+   ✓ birthWindow against natalChart > mid-latitude Placidus: every cell and switch 413ms
+   ✓ birthWindow against natalChart > Koch just inside the polar circle: every cell and switch 370ms
+   ✓ birthWindow against natalChart > Regiomontanus in the south polar region: every cell and switch 321ms
+   ✓ birthWindow against natalChart > Porphyry at 78°: every cell and switch 303ms
+   ✓ birthWindow against natalChart > Alcabitius near the pole: every cell and switch 390ms
+   ✓ birthWindow against natalChart > Campanus near the pole: every cell and switch 317ms
+   ✓ birthWindow against natalChart > Topocentric at 69°: every cell and switch 346ms
+   ✓ birthWindow against natalChart > a whole day in six systems, at five-minute samples and every switch 2577ms
+   ✓ stations near a sign boundary > a station just inside a boundary: Uranus turns 0.0017° short of Leo 2278ms
+   ✓ stations near a sign boundary > a station just past a boundary: Mercury enters Aquarius by 0.0034° and returns 1957ms
+   ✓ stations near a sign boundary > the polar ascendant turning 0.001° inside Scorpio's end jumps once 303ms
+   ✓ stations near a sign boundary > the polar ascendant turning 0.001° past it crosses, jumps and recrosses 335ms
+   ✓ Placidus and Koch at the polar circle > switches between the requested system and its whole-sign fallback where the obliquity crosses 90° − |φ| 711ms
+   ✓ the true node's jitter > reports, and natalChart confirms, each change of a jittering node's house 1265ms
+   ✓ Placidus just below the polar limit > keeps Placidus through the review's reproduction, where the iteration alone fell back 1913ms
+   ✓ the ΔT model's seam > agrees with natalChart at every millisecond across the Moon's and the node's steps 1396ms
+   ✓ the ΔT model's seam > steps the Sun at the same millisecond, not one light time later, and agrees with natalChart there 1086ms
+   ✓ the steps of the time basis > reports a switch at the leap second of 2016-12-31, where the angles step, and agrees with natalChart around it 1235ms
+   ✓ the steps of the time basis > reports a switch at 1972-01-01, where the leap seconds begin, where the angles step, and agrees with natalChart around it 1179ms
+   ✓ the steps of the time basis > reports a switch at the end of the IERS table, where the angles step, and agrees with natalChart around it 1367ms
+   ✓ sign ingresses of the true node > resolves every flicker of a fast ingress, where natalChart confirms each 3075ms
+   ✓ sign ingresses of the true node > leaves a slow ingress unresolved, and flags it, rather than run out of budget 435ms
+ ✓ src/de440-header.test.ts (35 tests) 55ms
+ ✓ src/receipt-time-basis.test.ts (53 tests) 291ms
+ ✓ src/geo/host-zone-check.test.ts (25 tests) 525ms
+   ✓ every span (property) > flags 20 instants inside each span on a disagreeing host and none on a pinned host 398ms
+ ✓ src/vedic/ayanamsa.test.ts (24 tests) 133ms
+ ✓ src/houses-extra.test.ts (24 tests) 5019ms
+   ✓ the entry's angles are the root's > puts the root's cusps at whole house positions, for every system, in and out of the polar circle 779ms
+   ✓ the entry's angles are the root's > orders ecliptic points between the cusps: positions rise with longitude, once round 315ms
+   ✓ the entry's angles are the root's > gives whole sign, Equal, Vehlow, Equal from the midheaven, Porphyry and Morinus by longitude alone 533ms
+   ✓ house circles through a body off the ecliptic > Koch: the body is on the horizon of the sidereal time its position names, within the house circles 301ms
+   ✓ where a system defines no position > Placidus follows Otto Ludwig for circumpolar bodies: 10th to 12th house east, 7th to 9th west 937ms
+   ✓ speeds > agree with a central difference of the root's own cusps and angles 854ms
+   ✓ speeds > differentiates the cusps of every other system inside the polar circle, away from their jumps 419ms
+ ✓ src/declination.test.ts (25 tests) 198ms
+ ✓ src/geo/calendar.test.ts (30 tests) 356ms
+ ✓ src/true-lilith.test.ts (14 tests) 3818ms
+   ✓ chartPoints' True Black Moon Lilith > swings about the mean apogee, Black Moon Lilith, by under 32 degrees from 1800 to 2200 3418ms
+ ✓ src/crossings.test.ts (55 tests) 67ms
+ ✓ src/timing/profections.test.ts (16 tests) 671ms
+   ✓ dated profections > place a date in the same year and month profectionYear lists 305ms
+ ✓ src/receipt-ids.test.ts (25 tests) 191ms
+ ✓ src/configured-aspects.test.ts (52 tests) 204ms
+ ✓ src/geo/birthplace.test.ts (44 tests) 154ms
+ ✓ src/house-systems.test.ts (1903 tests) 497ms
+ ✓ src/time-scale-continuous.test.ts (22 tests) 307ms
+ ✓ src/geo/fold-choice.test.ts (29 tests) 178ms
+ ✓ scripts/root-isolation.test.mjs (16 tests) 72ms
+ ✓ src/input-flags.test.ts (67 tests) 170ms
+ ✓ src/time.test.ts (10 tests) 560ms
+   ✓ @zodiacs/engine/time > turns astronomy-engine's vectors to natalChart's longitudes, bit for bit (T5's method) 314ms
+ ✓ src/calc-time-basis-2.1.1.test.ts (33 tests) 191ms
+ ✓ src/calc-bounds.test.ts (9 tests) 3827ms
+   ✓ the barycentric Sun's bounds > rest on the barycentre's error, which a daily scan of 1800 to 2200 against the full Newtonian barycentre and Horizons bear out 3718ms
+ ✓ src/calc-delta-t.test.ts (12 tests) 134ms
+ ✓ src/geo/zone-history.test.ts (24 tests | 1 skipped) 148ms
+ ✓ src/public-input.test.ts (99 tests) 977ms
+   ✓ public birth settings > refuses a calendar date with no time unless the birth time is declared unknown 495ms
+   ✓ near-miss birth keys > ignores 500 random keys that are neither a field nor a near-miss name (fixed seed) 406ms
+ ✓ src/sect.test.ts (20 tests) 229ms
+ ✓ src/vedic/dasha.test.ts (17 tests) 963ms
+   ✓ Vimshottari > finds each period from its own start and end: boundaries round-trip through the ISO strings 760ms
+ ✓ src/geo/calendar-unknown.test.ts (10 tests) 178ms
+ ✓ src/geo/tzdb-2026f.test.ts (31 tests) 58ms
+ ✓ src/geo/geonames-schema.test.ts (67 tests) 81ms
+ ✓ src/timing/solar-arc.test.ts (16 tests) 270ms
+ ✓ src/ephemeris-fallback.test.ts (35 tests) 4330ms
+   ✓ an instant outside the shipped pack's coverage > is flagged on positions, transits, moonPhase and a search that leaves the pack 318ms
+ ✓ src/migration-2.0.test.ts (23 tests) 441ms
+ ✓ src/points.test.ts (15 tests) 71ms
+ ✓ src/timing/firdaria.test.ts (12 tests) 544ms
+ ✓ src/de440.test.ts (19 tests) 93ms
+ ✓ src/timing/planetary-returns.test.ts (36 tests) 3288ms
+   ✓ consistency with a plain scan of the engine's own longitudes > 'Sun': the same returns as a fine plain scan over the fixture's window 393ms
+   ✓ consistency with a plain scan of the engine's own longitudes > 'Pluto': the same returns as a fine plain scan over the fixture's window 1186ms
+ ✓ src/de440-default.test.ts (9 tests) 319ms
+ ✓ src/crossings-ephemeris.test.ts (11 tests) 2632ms
+   ✓ the audit's s2 cases, with the site's answers > matches an hourly scan of the 2,600-day Moon window, crossing by crossing 780ms
+   ✓ the audit's s2 cases, with the site's answers > returns Saturn's crossings of 0° from 1900 to 2100 at a 5-day step, and a daily scan agrees 1024ms
+ ✓ src/timing/shared.test.ts (9 tests) 907ms
+ ✓ src/receipt-continuous-utc.test.ts (14 tests) 167ms
+ ✓ src/geo/birthplace-clock.test.ts (28 tests) 3010ms
+   ✓ the birthplace clock at each change of its shipped history before 1970 > America/New_York: New York 318ms
+   ✓ the birthplace clock on its zone's own meridian > matches the zone clock at every such era end 840ms
+ ✓ src/de440-format.test.ts (9 tests) 182ms
+ ✓ scripts/lite-entry.test.mjs (13 tests) 536ms
+   ✓ this checkout's build of the lite entry > passes L8 at run time and in its declarations 481ms
+ ✓ src/techniques/dignities.test.ts (18 tests) 36ms
+ ✓ src/vedic/jyotish.test.ts (14 tests) 131ms
+ ✓ src/geo/flags.test.ts (48 tests) 129ms
+ ✓ src/calc-stations-lunations-adversarial.test.ts (25 tests) 4110ms
+   ✓ event search on astronomy-engine > partitions complete 'Mercury' events at generated endpoints on the TT grid 660ms
+   ✓ event search on astronomy-engine > partitions complete 'Pluto' events at generated endpoints on the TT grid 1169ms
+   ✓ selects one labelled source for the full TT window and its probes at either pack handoff 378ms
+ ✓ src/time-bands.test.ts (5 tests) 134ms
+ ✓ src/polar-angles.test.ts (43 tests) 4059ms
+   ✓ "polar-angles": the angles inside the polar circle > is on each minute of a day at 70° N, through both half-circle turns of the ascendant 964ms
+   ✓ "polar-angles": the angles inside the polar circle > keeps the nutation in obliquity under 10" over the ephemeris span, inside the 0.003-degree (10.8") margin 2220ms
+ ✓ src/speed.test.ts (24 tests) 633ms
+ ✓ src/placidus-limit.test.ts (3 tests) 3046ms
+   ✓ the Placidus limit against the ERFA arbiter (brief v1 rule 1h) > computes Placidus exactly where the arbiter's limit allows it 414ms
+   ✓ Placidus just below the polar limit > keeps Placidus at every millisecond of the review's reproduction, where the iteration alone fell back 1324ms
+   ✓ Placidus just below the polar limit > solves every cusp within 1e-6° of the limit, at the sidereal times where the iteration alone fails 1307ms
+ ✓ src/ephemeris-fallback-techniques.test.ts (7 tests) 2055ms
+   ✓ the techniques and internal entries on the shipped DE440 pack > name jpl-de440 on each result and element of the twelve functions, and flag none 341ms
+   ✓ the techniques and internal entries at 2230-06-01T12:00:00Z, outside the pack > flag outside-de440-span and name astronomy-engine on each result and element of the twelve functions 341ms
+   ✓ the techniques and internal entries after setDefaultEphemeris("astronomy-engine"), the caller's own choice > name astronomy-engine and flag no fallback, inside the pack's years and outside them 546ms
+ ✓ src/engine.test.ts (24 tests) 136ms
+ ✓ src/geo/day-number.test.ts (18 tests) 655ms
+ ✓ src/progressions.test.ts (21 tests) 74ms
+ ✓ src/calc-event-search.test.ts (12 tests) 1195ms
+   ✓ station and lunation search > matches independent DE440s quarters and outer stations on astronomy-engine 481ms
+   ✓ station and lunation search > owns the returned TT millisecond once across adjacent windows on both searches 308ms
+ ✓ src/nutation.test.ts (10 tests) 73ms
+ ✓ src/techniques/returns.test.ts (81 tests) 453ms
+ ✓ src/receipt-major-readers.test.ts (708 tests) 1273ms
+ ✓ scripts/build-tz-shards.test.mjs (13 tests) 48ms
+ ✓ src/window-de440.test.ts (15 tests) 6607ms
+   ✓ birthWindow on the shipped DE440 pack, against natalChart on it > mid-latitude Placidus: every cell and switch, and the pack named 315ms
+   ✓ birthWindow on the shipped DE440 pack, against natalChart on it > a whole day in three systems, at five-minute samples and every switch 1036ms
+   ✓ birthWindow on the shipped DE440 pack, against natalChart on it > gives the same switches as natalChart's Moon ingress on the pack, not astronomy-engine's 419ms
+   ✓ the pack's record boundaries inside a window > leave a window of 1805 that holds them equal to natalChart at every millisecond around each 748ms
+   ✓ the pack's record boundaries inside a window > leave a window of 1990 that holds them equal to natalChart at every millisecond around each 986ms
+   ✓ the pack's record boundaries inside a window > leave a window of 2031 that holds them equal to natalChart at every millisecond around each 881ms
+   ✓ the pack's record boundaries inside a window > leave a window of 2195 that holds them equal to natalChart at every millisecond around each 891ms
+   ✓ a planet passing behind the Sun, where the pack's reduction stops bending its light at the limb > is partitioned as natalChart has it across the centre and each limb, with no bound broken 371ms
+ ✓ src/techniques/aspect-patterns.test.ts (23 tests) 72ms
+ ✓ src/deltat-chart.test.ts (11 tests) 80ms
+ ✓ scripts/root-unchanged.test.mjs (4 tests) 2896ms
+   ✓ the root entry against the carried archive of 3.0.0 > computes from this checkout's source exactly what the archive computes 747ms
+   ✓ the root entry against the carried archive of 3.0.0 > computes from this checkout's build exactly what the archive computes 1227ms
+ ✓ scripts/api-report.test.mjs (12 tests) 14524ms
+   ✓ the API report > writes one file for each public entry point and none for the internal ones 1063ms
+   ✓ the API report > gives the exported declarations without comments, sorted by name, and what they refer to 845ms
+   ✓ the API report > names the entry points that do export a referenced declaration, and an export under another name 1108ms
+   ✓ the API report > changes when the API changes 4417ms
+   ✓ the API report > does not change when only a comment or the order of declarations changes 1738ms
+   ✓ the API report > keeps the two release tags, and only them, from the comments 1213ms
+   ✓ the API report > keeps a release tag on a member, and on an export under another name 1985ms
+   ✓ the API report > leaves out comments the source keeps between a declaration's tokens, and keeps a namespace member's tags 480ms
+   ✓ the API report > follows a type written as import("…") 953ms
+   ✓ the API report > refuses declarations that do not compile 691ms
+ ✓ src/sky/hours.test.ts (8 tests) 150ms
+ ✓ scripts/dist-purity.test.mjs (8 tests) 70ms
+ ✓ src/porphyry.test.ts (14 tests) 73ms
+ ✓ src/de440-opt-in.test.ts (8 tests) 1002ms
+ ✓ src/calc-bounds-de440.test.ts (4 tests) 128ms
+ ✓ src/receipt-nutation.test.ts (6 tests) 91ms
+ ✓ src/techniques/relationship.test.ts (12 tests) 82ms
+ ✓ src/techniques/moon-sign.test.ts (13 tests) 116ms
+ ✓ src/geo/geonames.test.ts (10 tests) 49ms
+ ✓ src/deltat.test.ts (12 tests) 114ms
+ ↓ src/de440-kernel.test.ts (3 tests | 3 skipped)
+ ✓ src/window-ranges.test.ts (7 tests) 1653ms
+   ✓ oblique longitude ranges > contains, and closely bounds, the ascendant and the circle cusps 1556ms
+ ✓ src/ephemeris-fallback-root.test.ts (9 tests) 1169ms
+ ✓ src/replay-time-basis.test.ts (3 tests) 60ms
+ ✓ src/techniques/void-of-course.test.ts (8 tests) 1005ms
+   ✓ the void-of-course Moon > misses no aspect: a sweep every 30 minutes finds a reported one in every crossing 842ms
+ ✓ src/calc-fixtures.test.ts (68 tests) 238ms
+ ✓ src/de440-pack.test.ts (6 tests) 274ms
+ ✓ src/sky/riseset.test.ts (8 tests) 98ms
+ ✓ src/geo/geonames-search.test.ts (12 tests) 46ms
+ ✓ src/reference-span.test.ts (7 tests) 113ms
+ ✓ src/returns-bounds.test.ts (19 tests) 94ms
+ ✓ scripts/minor-bodies/build-pack-data.test.mjs (5 tests) 49ms
+ ✓ src/geo.test.ts (40 tests) 56ms
+ ✓ src/receipt-conventions.test.ts (6 tests) 60ms
+ ✓ src/de440-behind-sun.test.ts (3 tests) 326ms
+ ✓ src/de440-sources.test.ts (8 tests) 68ms
+ ✓ scripts/verify-release-archive.test.mjs (10 tests) 1873ms
+   ✓ verify-release-archive > passes every archive carried in this repository 1161ms
+ ✓ src/calc-delta-t-de440.test.ts (3 tests) 374ms
+ ✓ src/semver.test.ts (22 tests) 152ms
+ ✓ src/signs.test.ts (20 tests) 57ms
+ ✓ src/exact.test.ts (5 tests) 1118ms
+   ✓ exact sums of binary64 terms > round once to the nearest double, ties to even, and give the exact sign 1053ms
+ ✓ src/receipt-json.test.ts (88 tests) 43ms
+ ✓ src/ephemeris-unknown-body.test.ts (32 tests) 19ms
+ ✓ scripts/verify-no-dashes.test.mjs (4 tests) 101ms
+ ✓ scripts/evidence-compare-conformance.test.mjs (3 tests) 120ms
+ ✓ src/equator.test.ts (2 tests) 43ms
+ ✓ src/receipt-versions.test.ts (13 tests) 258ms
+ ✓ src/houses-regression.test.ts (6 tests) 151ms
+ ✓ scripts/require-esm.test.mjs (4 tests) 452ms
+ ✓ src/aspects.test.ts (12 tests) 6644ms
+   ✓ findAspects applying flags against the engine's own motion > match the sign of the orb's rate, measured over ±1 s, every 30 minutes in the first quarter of 2024 6546ms
+ ✓ src/geo/timezone-precision.test.ts (17 tests) 85ms
+ ✓ bots/astrologer/facts/dedash.test.ts (9 tests) 50ms
+ ✓ scripts/build-host-zone-probes.test.mjs (7 tests) 42ms
+ ✓ src/returns-crossings.test.ts (16 tests) 11ms
+ ✓ scripts/build-time-scales.test.mjs (4 tests) 164ms
+ ✓ src/time-scale-near-end.test.ts (3 tests) 143ms
+ ✓ src/techniques/site-parity.test.ts (6 tests) 5423ms
+   ✓ parity with the site's code > returns: every instant and chart of R-SI, R-SM, R-SC, R-LI and R-LC 2861ms
+   ✓ parity with the site's code > void-of-course windows and status 2042ms
+ ✓ src/ephemeris-span.test.ts (6 tests) 116ms
+ ✓ src/de440-ingress.test.ts (2 tests) 106ms
+ ✓ src/first-millisecond.test.ts (8 tests) 40ms
+ ✓ src/public-tables.test.ts (5 tests) 45ms
+ ✓ src/positions-flags.test.ts (3 tests) 123ms
+ ✓ src/vedic/boundaries.test.ts (21 tests) 50ms
+ ✓ src/readme-snippets.test.ts (2 tests) 43ms
+ ✓ src/body-label.test.ts (15 tests) 42ms
+ ✓ src/angles-erfa.test.ts (12 tests) 98ms
+ ✓ src/ephemeris-errors.test.ts (6 tests) 59ms
+ ✓ src/lite.test.ts (2 tests) 534ms
+   ✓ the lite entry's source > exports the 51 names of L8, 27 values and 24 types 516ms
+ ✓ src/receipt-growth.test.ts (3 tests) 57ms
+ ✓ src/geo/local-birth-time-known.test.ts (4 tests) 52ms
+ ✓ scripts/build-de440-pack.test.mjs (3 tests) 94ms
+ ✓ src/de440/sha256.test.ts (3 tests) 100ms
+ ✓ src/timing/solar-years.test.ts (1 test) 1394ms
+   ✓ solar-return years > stay within hours of the mean tropical year, far inside the three days the solver searches 1393ms
+ ✓ src/sky/published.test.ts (1 test) 78ms
+ ✓ scripts/minor-bodies/fetch-horizons.test.mjs (1 test) 165ms
+ ✓ src/window-table-end.test.ts (2 tests) 4719ms
+   ✓ the end of the IERS table in a birth window on UTC input > is a seam: the search evaluates the last millisecond of the table and the two after it 4714ms
+ ✓ src/configured-aspects-isolation.test.ts (1 test) 38ms
+ ✓ scripts/typedoc-entry-points.test.mjs (1 test) 26ms
+ ✓ scripts/versioning-entry-points.test.mjs (1 test) 26ms
+ ✓ src/sign-rulers.test.ts (1 test) 3ms
+ ✓ src/geo/roundtrip.test.ts (18 tests) 28994ms
+   ✓ resolveLocalToUtc on the shipped zone clock, around every offset change, 1850-2037 > round-trips zone group 1 of 12 2533ms
+   ✓ resolveLocalToUtc on the shipped zone clock, around every offset change, 1850-2037 > round-trips zone group 2 of 12 2325ms
+   ✓ resolveLocalToUtc on the shipped zone clock, around every offset change, 1850-2037 > round-trips zone group 3 of 12 2319ms
+   ✓ resolveLocalToUtc on the shipped zone clock, around every offset change, 1850-2037 > round-trips zone group 4 of 12 2322ms
+   ✓ resolveLocalToUtc on the shipped zone clock, around every offset change, 1850-2037 > round-trips zone group 5 of 12 2463ms
+   ✓ resolveLocalToUtc on the shipped zone clock, around every offset change, 1850-2037 > round-trips zone group 6 of 12 2338ms
+   ✓ resolveLocalToUtc on the shipped zone clock, around every offset change, 1850-2037 > round-trips zone group 7 of 12 2299ms
+   ✓ resolveLocalToUtc on the shipped zone clock, around every offset change, 1850-2037 > round-trips zone group 8 of 12 2383ms
+   ✓ resolveLocalToUtc on the shipped zone clock, around every offset change, 1850-2037 > round-trips zone group 9 of 12 2275ms
+   ✓ resolveLocalToUtc on the shipped zone clock, around every offset change, 1850-2037 > round-trips zone group 10 of 12 2586ms
+   ✓ resolveLocalToUtc on the shipped zone clock, around every offset change, 1850-2037 > round-trips zone group 11 of 12 2491ms
+   ✓ resolveLocalToUtc on the shipped zone clock, around every offset change, 1850-2037 > round-trips zone group 12 of 12 2402ms
+
+ Test Files  153 passed | 1 skipped (154)
+      Tests  6024 passed | 4 skipped (6028)
+   Start at  18:20:43
+   Duration  111.52s (transform 4.03s, setup 553ms, collect 15.77s, tests 253.19s, environment 37ms, prepare 6.23s)
+
+JSON report written to /home/user/engine/.cache/vitest-report.json

@@ -1,0 +1,100 @@
+TAP version 13
+# Subtest: cardinal points use known independent wheel geometry and supplied ascendant
+ok 1 - cardinal points use known independent wheel geometry and supplied ascendant
+  ---
+  duration_ms: 2.628492
+  type: 'test'
+  ...
+# Subtest: every supplied position, house, angle, aspect and flag has a text counterpart
+ok 2 - every supplied position, house, angle, aspect and flag has a text counterpart
+  ---
+  duration_ms: 1.251786
+  type: 'test'
+  ...
+# Subtest: untimed model has no invented houses or angles
+ok 3 - untimed model has no invented houses or angles
+  ---
+  duration_ms: 0.399774
+  type: 'test'
+  ...
+# Subtest: explicit sidereal label and supplied longitudes are preserved
+ok 4 - explicit sidereal label and supplied longitudes are preserved
+  ---
+  duration_ms: 0.237797
+  type: 'test'
+  ...
+# Subtest: model validation rejects malformed, duplicate, unbounded and contradictory data
+ok 5 - model validation rejects malformed, duplicate, unbounded and contradictory data
+  ---
+  duration_ms: 0.509464
+  type: 'test'
+  ...
+# Subtest: SVG text is escaped and unsafe or missing id prefixes are refused
+ok 6 - SVG text is escaped and unsafe or missing id prefixes are refused
+  ---
+  duration_ms: 1.017176
+  type: 'test'
+  ...
+# Subtest: natal adapter copies display data and omits time and coordinates
+ok 7 - natal adapter copies display data and omits time and coordinates
+  ---
+  duration_ms: 0.223801
+  type: 'test'
+  ...
+# Subtest: Node import and standalone SVG need no document or network, and the source reads neither
+ok 8 - Node import and standalone SVG need no document or network, and the source reads neither
+  ---
+  duration_ms: 1.660881
+  type: 'test'
+  ...
+# Subtest: engine 3.0.0 chart with minor bodies and points: 22 objects, labels, motion and flags
+ok 9 - engine 3.0.0 chart with minor bodies and points: 22 objects, labels, motion and flags
+  ---
+  duration_ms: 1.421304
+  type: 'test'
+  ...
+# Subtest: crowded markers and labels stay apart, in order, with ticks at the exact longitudes
+ok 10 - crowded markers and labels stay apart, in order, with ticks at the exact longitudes
+  ---
+  duration_ms: 10.213318
+  type: 'test'
+  ...
+# Subtest: clusters that meet across the cut move only the markers that crowd, and a full circle is spaced evenly
+ok 11 - clusters that meet across the cut move only the markers that crowd, and a full circle is spaced evenly
+  ---
+  duration_ms: 4.372177
+  type: 'test'
+  ...
+# Subtest: SVG is well-formed XML with caller text escaped in every field
+ok 12 - SVG is well-formed XML with caller text escaped in every field
+  ---
+  duration_ms: 2.63178
+  type: 'test'
+  ...
+# Subtest: other names are marked with their first two characters, a space after the first dropped, numbered where that repeats a label
+ok 13 - other names are marked with their first two characters, a space after the first dropped, numbered where that repeats a label
+  ---
+  duration_ms: 0.6535
+  type: 'test'
+  ...
+# Subtest: require() and import() load both entries through the package exports
+ok 14 - require() and import() load both entries through the package exports
+  ---
+  duration_ms: 2.868377
+  type: 'test'
+  ...
+# Subtest: npm pack --dry-run lists exactly the files of a public, dependency-free package
+ok 15 - npm pack --dry-run lists exactly the files of a public, dependency-free package
+  ---
+  duration_ms: 182.333542
+  type: 'test'
+  ...
+1..15
+# tests 15
+# suites 0
+# pass 15
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 221.012345

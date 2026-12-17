@@ -1,0 +1,92 @@
+{
+  "about": "Largest absolute differences of dist/relocation.js from independent references, arcseconds, rounded up at the sixth decimal. Written by docs/evidence/relocation-2026-12-14/tools/measure.mjs.",
+  "engineVersion": "3.2.0-dev.relocation.0",
+  "node": "v22.23.5",
+  "reference": {
+    "sky": "src/fixtures/relocation-reference.json (JPL Horizons DE441 places, ERFA 2.0.1 sidereal time and obliquity, 24 TT instants from 1851 to 2149)",
+    "angles": "conformance/vectors/L2-houses-angles.json (ERFA arbiters)"
+  },
+  "tolerancesArcsec": {
+    "skyZenithArcsec": 0.05,
+    "skyDerivedArcsec": 0.2,
+    "skySiderealTimeArcsec": 0.004,
+    "skyObliquityArcsec": 0.002,
+    "skyAstronomyEngineArcsec": 60
+  },
+  "skyOnTheShippedDe440Pack": {
+    "ephemeris": [
+      "jpl-de440 51428874d9a47213abc0ff42cbcec65f338624eaa2d8831f0e6ddc3654bf1fa7"
+    ],
+    "cases": 240,
+    "largestArcsec": {
+      "siderealTime": 0.001185,
+      "obliquity": 0.00148,
+      "rightAscension": 0.012884,
+      "declination": 0.003593,
+      "zenithLongitude": 0.012928,
+      "zenithOnTheSphere": 0.012689,
+      "rising": 0.015621,
+      "setting": 0.010234,
+      "altitude": 0.008502,
+      "azimuth": 0.010816
+    }
+  },
+  "skyOnAstronomyEngine": {
+    "ephemeris": [
+      "astronomy-engine 2.1.19"
+    ],
+    "cases": 240,
+    "largestArcsec": {
+      "siderealTime": 0.001185,
+      "obliquity": 0.00148,
+      "rightAscension": 18.871418,
+      "declination": 18.887244,
+      "zenithLongitude": 18.871918,
+      "zenithOnTheSphere": 19.038548,
+      "rising": 21.889082,
+      "setting": 18.818759,
+      "altitude": 18.234737,
+      "azimuth": 36.224012
+    }
+  },
+  "onTheGround": {
+    "about": "Metres on the equator, rounded up at the second decimal, for a longitude difference in arcseconds; equatorial radius 6,378,137 m (WGS84).",
+    "metresPerArcsecond": 30.93,
+    "mcLineOnThePack": 0.4,
+    "mcLineOnAstronomyEngine": 583.56
+  },
+  "relocatedChart": {
+    "counts": {
+      "angles": 60,
+      "points": 10,
+      "cuspVectors": 70,
+      "cusps": 840,
+      "undefinedThere": 10
+    },
+    "largestArcsec": {
+      "ascendant": 0.018961,
+      "mc": 0.008146,
+      "vertex": 0.013371,
+      "eastPoint": 0.006794,
+      "cusp": 0.071158
+    }
+  },
+  "vertices": {
+    "instants": 24,
+    "astrocartography": {
+      "step": 1,
+      "bodies": 10,
+      "lines": 4,
+      "mostVertices": 10562,
+      "bound": 14680,
+      "defaultAllowance": 20000
+    },
+    "localSpace": {
+      "step": 1,
+      "bodies": 10,
+      "mostVertices": 6518,
+      "bound": 7280,
+      "defaultAllowance": 20000
+    }
+  }
+}

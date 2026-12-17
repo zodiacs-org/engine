@@ -63,7 +63,7 @@ declarations.
   [configurable aspects](#configurable-aspects),
   [declinations and parallels](#declinations-and-parallels),
   [house systems](#house-systems), [points](#points),
-  [minor bodies](#minor-bodies),
+  [minor bodies](#minor-bodies), [relocation](#relocation),
   [input flag compatibility](#input-flag-compatibility),
   [longitude crossings](#longitude-crossings),
   [birth-time windows](#birth-time-windows) and
@@ -192,6 +192,9 @@ for (const aspect of today.aspects) {
 - `@zodiacs/engine/minor-bodies`, new in 3.0.0, places Chiron, Ceres, Pallas,
   Juno and Vesta from 1800 to 2200 TT, from tables fitted to NASA JPL
   Horizons (see *Minor bodies*).
+- `@zodiacs/engine/relocation`, after 3.0.0 and in no release yet, gives the
+  chart of a birth at another place, its astrocartography lines, its local
+  space lines and where a path crosses the lines (see *Relocation*).
 - `@zodiacs/engine/window` partitions a birth-time window into cells within
   which the chart's signs, houses and aspects are constant (see *Birth-time
   windows*).
@@ -706,6 +709,25 @@ centuries from 2000) and depart from that line by at most 0.119″. Measured on
 zlib of Node 22.22.2 from nodejs.org), an application of the root's
 `natalChart` grows by 14,125 bytes gzipped with Chiron alone and by 115,981
 with all five.
+
+### Relocation
+
+```js
+import { astrocartography, relocatedChart } from "@zodiacs/engine/relocation";
+
+const birth = { utc: "1987-03-14T09:26:00Z", latitude: 44.43, longitude: 26.1 }; // synthetic
+relocatedChart(birth, { latitude: 35.68, longitude: 139.69 }); // the same instant, the new place's angles and houses
+astrocartography(birth, { step: 2 }).lines; // each body's ASC, DSC, MC and IC line as polylines
+```
+
+`@zodiacs/engine/relocation` (after 3.0.0, in no release yet) computes the
+chart of a birth at another place, the astrocartography lines of its bodies
+on a latitude and longitude grid, its local space lines, and where a
+great-circle path crosses the lines. The lines are cut at the antimeridian,
+end where a body stops rising and setting, and a call knows the most vertices
+it can give before it reads the ephemeris. Every result names the ephemeris
+it was computed on. [`relocation.md`](relocation.md) is the guide, with what
+was measured against what.
 
 ### Input flag compatibility
 
@@ -1341,7 +1363,7 @@ bundle boundary intact. They are not covered by semantic-versioning guarantees;
 third-party code must use the documented entry points: the root, `/calc`,
 `/geo`, `/houses`, `/sky`, `/techniques`, `/timing`, `/vedic`, `/window`,
 `/receipt`, `/conventions`, `/crossings`, `/deltat`, `/time`, `/lite`,
-`/core`, `/de440`, `/de440/pack` and `/minor-bodies`.
+`/core`, `/de440`, `/de440/pack`, `/minor-bodies` and `/relocation`.
 
 ## GeoNames request recovery
 

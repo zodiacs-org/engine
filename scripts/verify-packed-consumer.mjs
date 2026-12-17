@@ -249,6 +249,39 @@ const firstSpec: MinorBodySpec | undefined = MINOR_BODIES[0];
 const chironName: MinorBodyName = chiron.name;
 const spanEnd: number = MINOR_BODIES_SPAN.toJdTt + chironPlace.speed + chiron.table.maxFitResidualKm;
 void namedPlaces; void firstSpec; void chironName; void spanEnd;
+import {
+  ACG_ANGLES, DEFAULT_MAX_VERTICES, MAX_STEP, MAX_VERTICES, RELOCATION_BODIES, RELOCATION_CONVENTIONS, RelocationBudgetError,
+  angleLongitude, angleLongitudeDetailed, astrocartography, localSpace, pathCrossings, relocatedChart,
+  type AcgAngle, type AcgBody, type AcgLine, type Astrocartography, type AstrocartographyOptions, type GeoPlace, type LineOptions,
+  type LocalSpace, type LocalSpaceLine, type LocalSpaceOptions, type PathCrossing, type PathCrossings, type PathCrossingsOptions,
+  type DetailedResult as MovedDetail, type RelocationLabel, type RelocationOptions, type RelocationProjection
+} from "@zodiacs/engine/relocation";
+import type { Chart as MovedChart, ChartFlag as MovedFlag } from "@zodiacs/engine";
+const movedBirth = { utc: "2000-01-01T12:00:00Z", latitude: 10, longitude: 20 };
+const there: GeoPlace = { latitude: 60, longitude: -150 };
+const movedChart: MovedChart = relocatedChart(movedBirth, there);
+const lineOptions: AstrocartographyOptions & LineOptions & RelocationOptions = { bodies: ["Sun", "North Node"], lines: ["MC", "ASC"], step: 5, projection: "zodiacal", maxVertices: 2_000 };
+const acg: Astrocartography = astrocartography(movedBirth, lineOptions);
+const acgLabel: RelocationLabel = acg;
+const acgBody: AcgBody | undefined = acg.bodies[0];
+const acgLine: AcgLine | undefined = acg.lines[0];
+const firstVertex: GeoPlace | undefined = acgLine?.segments[0]?.[0];
+const acgAngle: AcgAngle | undefined = ACG_ANGLES[0];
+const acgProjection: RelocationProjection = acg.projection;
+const onParallel: number | null = angleLongitude(movedChart, "Moon", "DSC", 45, { projection: "mundo" });
+const onParallelDetailed: MovedDetail<number | null, MovedFlag> = angleLongitudeDetailed(movedBirth, "Moon", "DSC", 45);
+const localOptions: LocalSpaceOptions = { origin: there, length: 90, step: 10 };
+const local: LocalSpace = localSpace(movedBirth, localOptions);
+const localLine: LocalSpaceLine | undefined = local.lines[0];
+const bearing: number | null | undefined = localLine?.azimuth;
+const pathOptions: PathCrossingsOptions = { lines: ["IC"], step: 15 };
+const crossed: PathCrossings = pathCrossings(movedBirth, movedBirth, there, pathOptions);
+const crossing: PathCrossing | undefined = crossed.crossings[0];
+const overBudget = (error: unknown): number | null => (error instanceof RelocationBudgetError ? error.required - error.maxVertices : null);
+const relocationLimits: number = DEFAULT_MAX_VERTICES + MAX_VERTICES + MAX_STEP + RELOCATION_BODIES.length;
+const relocationConventionId: "zodiacs-relocation/1" = RELOCATION_CONVENTIONS.id;
+void acgLabel; void acgBody; void firstVertex; void acgAngle; void acgProjection; void onParallel; void onParallelDetailed; void bearing; void crossing; void overBudget;
+void relocationLimits; void relocationConventionId;
 `
 );
 // An explicit project: "types": [] keeps @types packages in parent directories
@@ -825,6 +858,7 @@ import { bodyLongitude, bodyLongitudeDetailed } from "@zodiacs/engine/internal";
 import { createNatalEnvelope, parseNatalEnvelope, serializeNatalEnvelope } from "@zodiacs/engine/receipt";
 import { useDe440 } from "@zodiacs/engine/de440/pack";
 import * as minor from "@zodiacs/engine/minor-bodies";
+import * as relocation from "@zodiacs/engine/relocation";
 const expectUnavailable = process.argv[2] !== "whole";
 // From 3.0.0 the shipped pack is the default after useDe440(), which throws where the pack cannot be opened and
 // leaves the default on it; "not-loaded" asks for the pack with setDefaultEphemeris("de440") alone.
@@ -871,6 +905,21 @@ for (const place of [minor.minorBodyPosition(minor.ceres, birth.utc), ...minor.m
   assert.deepEqual(place.flags, flags);
   assert.equal(place.ephemeris.name, name);
 }
+// The relocation entry: every result names what its bodies were read from, of a birth and of a supplied chart, and a
+// relocated chart labels itself as any chart does.
+for (const natalSource of [birth, natal]) {
+  for (const result of [
+    relocation.astrocartography(natalSource, { step: 10 }),
+    relocation.localSpace(natalSource, { step: 10 }),
+    relocation.pathCrossings(natalSource, { latitude: 51.5, longitude: -0.12 }, { latitude: 35.7, longitude: 139.7 }, { step: 10 }),
+    relocation.angleLongitudeDetailed(natalSource, "Moon", "ASC", 30),
+    relocation.relocatedChart(natalSource, { latitude: 35.7, longitude: 139.7 })
+  ]) {
+    assert.deepEqual(result.flags, flags);
+    assert.equal(result.ephemeris.name, name);
+  }
+}
+assert(relocation.relocatedChart(birth, { latitude: 35.7, longitude: 139.7 }).bodies.every((row) => row.ephemeris === name && row.fallback === flags[0]));
 assert.deepEqual(root.searchLongitudeCrossings("Sun", 30, "1990-01-01T00:00:00Z", "1991-01-01T00:00:00Z").flags, flags);
 for (const body of ["Sun", "Moon", "Pluto", "North Node"]) {
   const position = calc({ body, time: birth.utc });

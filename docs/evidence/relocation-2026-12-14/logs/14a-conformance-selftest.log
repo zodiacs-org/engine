@@ -1,0 +1,94 @@
+TAP version 13
+# Subtest: longitudes compare on the circle, in the rule unit
+ok 1 - longitudes compare on the circle, in the rule unit
+  ---
+  duration_ms: 0.764122
+  type: 'test'
+  ...
+# Subtest: arrays compare element by element and report the worst residual
+ok 2 - arrays compare element by element and report the worst residual
+  ---
+  duration_ms: 0.155504
+  type: 'test'
+  ...
+# Subtest: exact fields, missing fields and non-numbers fail
+ok 3 - exact fields, missing fields and non-numbers fail
+  ---
+  duration_ms: 0.181507
+  type: 'test'
+  ...
+# Subtest: validation accepts a conforming file and names each problem in a bad one
+ok 4 - validation accepts a conforming file and names each problem in a bad one
+  ---
+  duration_ms: 2.972841
+  type: 'test'
+  ...
+# Subtest: from 0.2.0 each vector names its kind and arbiter as registry ids, and 0.1.0 is as released
+ok 5 - from 0.2.0 each vector names its kind and arbiter as registry ids, and 0.1.0 is as released
+  ---
+  duration_ms: 0.497107
+  type: 'test'
+  ...
+# Subtest: a release holds the vectors released before it, and nothing else differs
+ok 6 - a release holds the vectors released before it, and nothing else differs
+  ---
+  duration_ms: 0.207701
+  type: 'test'
+  ...
+# Subtest: the committed vector files conform to SPEC.md, and this version holds each earlier release's vectors
+ok 7 - the committed vector files conform to SPEC.md, and this version holds each earlier release's vectors
+  ---
+  duration_ms: 51.318799
+  type: 'test'
+  ...
+# Subtest: 0.3.0 changes no released vector: its L1 to L3 files are 0.2.0's but for the suite version
+ok 8 - 0.3.0 changes no released vector: its L1 to L3 files are 0.2.0's but for the suite version
+  ---
+  duration_ms: 1.476303
+  type: 'test'
+  ...
+# Subtest: L4's event kinds: each shape, window, tolerance and direction is checked
+ok 9 - L4's event kinds: each shape, window, tolerance and direction is checked
+  ---
+  duration_ms: 11.395226
+  type: 'test'
+  ...
+# Subtest: an L4 instant moved by twice its tolerance fails against the engine's committed answer
+ok 10 - an L4 instant moved by twice its tolerance fails against the engine's committed answer
+  ---
+  duration_ms: 2.112026
+  type: 'test'
+  ...
+# Subtest: the engine's adapter: ingresses, stations and lunations within tolerance, and no answer for an empty window
+ok 11 - the engine's adapter: ingresses, stations and lunations within tolerance, and no answer for an empty window
+  ---
+  duration_ms: 138.564939
+  type: 'test'
+  ...
+# Subtest: core L4 replies name astronomy-engine and match its explicit selection
+ok 12 - core L4 replies name astronomy-engine and match its explicit selection
+  ---
+  duration_ms: 3388.503755
+  type: 'test'
+  ...
+# Subtest: the protocol: a handshake, then one response per request, in order
+ok 13 - the protocol: a handshake, then one response per request, in order
+  ---
+  duration_ms: 28.307211
+  type: 'test'
+  ...
+# Subtest: the protocol: a missing handshake or an answer out of order is refused
+ok 14 - the protocol: a missing handshake or an answer out of order is refused
+  ---
+  duration_ms: 65.429787
+  type: 'test'
+  ...
+1..14
+# tests 14
+# suites 0
+# pass 14
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3741.626796
