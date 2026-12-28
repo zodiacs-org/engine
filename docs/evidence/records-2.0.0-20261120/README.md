@@ -51,12 +51,18 @@ and C the continuous-UTC basis under set 7. Each preserved its writer and
 conventions, and each replay succeeded. Earlier writers' rows and fixtures
 stay as they were written, as for 3.1.0-rc.1.
 
+The 3.1.0-rc.3 reader replayed all 188 envelopes from the 38 carried
+archives on Node 22.22.2. The new writer supplied inputs A to E on
+astronomy-engine. Their bytes, digests and outcomes come from the
+3.1.0-rc.3 archive. Earlier fixtures and result rows keep their original
+bytes, digests and attribution.
+
 The [runner](tools/later-reader.mjs) verifies each carried archive against
 its SHA-256 in [the archive manifest](../../../artifacts/archives.json).
 It unpacks the archive outside the checkout, links the installed
 `astronomy-engine` dependency, and uses the archive's own `natalChart`,
 `createNatalEnvelope`, and `serializeNatalEnvelope`. The reader comes
-from the checkout's `dist/receipt.js`. Rows through 2.0.0-rc.4 were loaded on Node 24.22.1; the 2.0.0-rc.5 row was loaded on Node 22.23.3; the 2.0.0-rc.6 and 2.0.0 rows were loaded on Node 22.22.2, and so were the rows from 2.1.0-rc.1 through 3.1.0-rc.2. The withdrawn 1.1.0-rc.8 had no archive to run.
+from the checkout's `dist/receipt.js`. Rows through 2.0.0-rc.4 were loaded on Node 24.22.1; the 2.0.0-rc.5 row was loaded on Node 22.23.3; the 2.0.0-rc.6 and 2.0.0 rows were loaded on Node 22.22.2, and so were the rows from 2.1.0-rc.1 through 3.1.0-rc.3. The withdrawn 1.1.0-rc.8 had no archive to run.
 
 The inputs use arbitrary full instants and coordinates of public places.
 A requests Placidus, B requests whole-sign houses early in the IERS table,
@@ -109,7 +115,7 @@ checks each writer's TypeScript declarations before running an input.
 For C, writers before 0.1.1-rc.15 omit the time basis. From 0.1.1-rc.15
 through 2.0.0-rc.2 the record carries the `delta-t` basis and the
 `fallback` source for UT1 minus UTC. The 2.0.0-rc.3, 2.0.0-rc.4, 2.0.0-rc.5,
-2.0.0-rc.6 and 2.0.0 records, and the later ones through 3.1.0-rc.2, carry
+2.0.0-rc.6 and 2.0.0 records, and the later ones through 3.1.0-rc.3, carry
 `continuous-utc` and `model`. For D, 1.1.0 records `polar-fallback`.
 From 2.0.0-rc.1 it also records `polar-angles`. The
 [results](results/later-reader.json) identify each decoded conventions set
@@ -133,7 +139,7 @@ The original codec was restored and the focused test reran.
 ## Reproduce
 
 Run from the checkout with the recorded Node version. Compare every replay
-outcome and the full 3.1.0-rc.2 row. Earlier writers' byte counts and hashes
+outcome and the full 3.1.0-rc.3 row. Earlier writers' byte counts and hashes
 identify the original fixtures, which the fixture test checks directly.
 
 ```sh
@@ -142,7 +148,7 @@ npm run build
 mkdir -p /tmp/later-reader
 evidence=docs/evidence/records-2.0.0-20261120
 TMPDIR=/tmp/later-reader node "$evidence/tools/later-reader.mjs" > /tmp/later.json
-outcomes='del(.archives[] | select(.version != "3.1.0-rc.2") | .inputs[]? | (.bytes, .sha256))'
+outcomes='del(.archives[] | select(.version != "3.1.0-rc.3") | .inputs[]? | (.bytes, .sha256))'
 jq -S "$outcomes" /tmp/later.json > /tmp/later-outcomes.json
 jq -S "$outcomes" "$evidence/results/later-reader.json" | diff /tmp/later-outcomes.json -
 npx vitest run src/receipt-major-readers.test.ts

@@ -1,0 +1,12 @@
+{
+  "archive": "zodiacs-engine-3.1.0-rc.3.tgz",
+  "version": "3.1.0-rc.3",
+  "sha256": "14ff7c59be73586c824ea78b3e913983c26ee753cb77eec572a0de46a6078cda",
+  "bytes": 2900963,
+  "files": 108,
+  "unpackedBytes": 4942516,
+  "de440PackBase64Bytes": 3319552,
+  "minorBodyTablesBase64Bytes": 170000,
+  "restBytes": 1452964,
+  "cap": 1463000
+}
