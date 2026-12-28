@@ -5,16 +5,18 @@
 ### Fixed
 
 - `houseOf` now follows the order of the cusps when they run backwards,
-  as they can inside the polar circle. A cusp starts its own house.
-  Comparing longitudes directly also keeps points just beside a cusp on
-  the correct side in either direction. This can change the houses in
-  `birthWindow` and the times it reports a house change. In the synthetic
-  polar Campanus example the Sun moves from house 1 to house 9. In the
-  control it stays in house 4. The positions and cusps are unchanged.
-  See [the comparison](docs/evidence/3.1.0-rc.3-20261228/README.md).
+  as they can inside the polar circle. On an ordered circle a cusp starts
+  its own house. Comparing longitudes directly also keeps points just
+  beside a cusp on the correct side in either direction. This can change
+  the houses in `birthWindow` and the times it reports a house change.
+  In the synthetic polar Campanus example the Sun moves from house 1 to
+  house 9. In the control it stays in house 4. Positions and cusps are
+  unchanged.
+  See the comparison in `docs/evidence/3.1.0-rc.3-20261228/`.
 - For overlapping arcs the lookup still takes the first forward match.
-  The separate `housePosition` calculation, which takes a body's latitude,
-  is unchanged.
+  A nonfinite cusp now throws `RangeError` even when an earlier interval
+  matches. The separate `housePosition` calculation, which takes a body's
+  latitude, is unchanged.
 
 ### Development
 
