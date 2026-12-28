@@ -1,0 +1,47 @@
+{
+  "versions": [
+    "3.1.0-rc.2",
+    "3.1.0-rc.3"
+  ],
+  "groups": {
+    "campanus/ascending": {
+      "circles": 11278,
+      "labels": 270672,
+      "differences": [
+        0,
+        0
+      ]
+    },
+    "regiomontanus/ascending": {
+      "circles": 11278,
+      "labels": 270672,
+      "differences": [
+        0,
+        0
+      ]
+    },
+    "campanus/descending": {
+      "circles": 1322,
+      "labels": 31728,
+      "differences": [
+        31728,
+        0
+      ]
+    },
+    "regiomontanus/descending": {
+      "circles": 1322,
+      "labels": 31728,
+      "differences": [
+        31728,
+        0
+      ]
+    }
+  },
+  "totals": {
+    "labels": 604800,
+    "differences": [
+      63456,
+      0
+    ]
+  }
+}

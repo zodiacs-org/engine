@@ -127,6 +127,7 @@ runs, so CI starts the check with node directly.
 | 3.0.0 | `0addb2f4d39ea4d8e87f54ad82a033a16a94859c78845f055d2208e04259a9a3` | 2,891,330 | 107 | `2e4310ff42d4bc85cb5e33a5a4d9f3295fd36322` | "Carry the packed 3.0.0 tarball" | Candidate for 3.0.0, awaiting the owner's review; not tagged or published |
 | 3.1.0-rc.1 | `39764df0471fa78001731ac2376aad9d9e7bc60c65851f65b15708a47a01b475` | 2,898,586 | 107 | `7f87a65efe931d0a9630a23c42e50d00c6011eaf` | "Carry the packed 3.1.0-rc.1 tarball" | Draft candidate for 3.1.0 (pull request 162), superseded by 3.1.0-rc.2 on the same pull request; never tagged or published. Still this file |
 | 3.1.0-rc.2 | `15faa40c3f83c5b8adb5c116a7fd6490ff9c7befd1db1209d279adf5fa76d7bc` | 2,900,642 | 108 | `29e3736cfc65c69c3342c6f201355994cdcb9dde` | "Carry the packed 3.1.0-rc.2 tarball" | Draft candidate for 3.1.0 (pull request 162); not tagged or published |
+| 3.1.0-rc.3 | `14ff7c59be73586c824ea78b3e913983c26ee753cb77eec572a0de46a6078cda` | 2,900,963 | 108 | `a75ff9ccca7fc632b77a3c0100f2c3b2fc95ede6` | "Carry the packed 3.1.0-rc.3 tarball" | Repository candidate for ordered house assignments. Unpublished, no tag. See `docs/evidence/3.1.0-rc.3-20261228/`. |
 
 1.1.0-rc.9, 1.1.0-rc.10, 1.1.0-rc.11, 1.1.0-rc.12 and 1.1.0-rc.13 are five cuts of one draft, pull request 101.
 1.1.0-rc.9 was carried on 2026-11-14 and reviewed in draft; the owner then

@@ -722,9 +722,15 @@ function makesTableHere(node, context) {
   const callee = calleeOf(node);
   return ts.isIdentifier(callee) && !bindingOf(callee) && tableFunctionNamed(callee.text, context);
 }
+/** Record negative answers while finding the module's table functions (tableFunctions, below). */
+function knownTableFunction(name, context) {
+  if (context.tableFunctions.has(name)) return true;
+  context.missing?.add(name);
+  return false;
+}
 /** Whether a name of the module names a function of it that makes a table, directly or through a const bound to its name. */
 function tableFunctionNamed(name, context, seen = new Set()) {
-  if (context.tableFunctions.has(name)) return true;
+  if (knownTableFunction(name, context)) return true;
   const value = context.constants.get(name);
   if (!value || seen.has(name)) return false;
   seen.add(name);
@@ -927,7 +933,7 @@ const runsTableMaking = (root, context, seen = new Set()) => runs(root, context,
  * module by its name, or one code declares, looked at once in a question.
  */
 function makesTableFunction(fn, context, seen = new Set()) {
-  for (const [name, body] of context.functions) if (body.parent === fn) return context.tableFunctions.has(name);
+  for (const [name, body] of context.functions) if (body.parent === fn) return knownTableFunction(name, context);
   if (seen.has(fn)) return false;
   seen.add(fn);
   return runsTableMaking(fn, context, seen);
@@ -1407,12 +1413,21 @@ function tableFunctions(statements, context) {
       }
     }
   }
+  // Only tableFunctions changes in this loop, and only by adding names. A failed walk
+  // has the same answers until a name it asked about is added. Keep the order of
+  // discovery, including calls through aliases and callbacks, for the profiles below.
+  const waiting = new Map();
   for (let grew = true; grew;) {
     grew = false;
     for (const [name, body] of context.functions) {
-      if (!context.tableFunctions.has(name) && runsTableMaking(body.parent, context)) {
+      if (context.tableFunctions.has(name)) continue;
+      if (waiting.get(name)?.every((callee) => !context.tableFunctions.has(callee))) continue;
+      const missing = new Set();
+      if (runsTableMaking(body.parent, { ...context, missing })) {
         context.tableFunctions.add(name);
         grew = true;
+      } else {
+        waiting.set(name, [...missing]);
       }
     }
   }
