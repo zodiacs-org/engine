@@ -111,6 +111,7 @@ checks each writer's TypeScript declarations before running an input.
 | 3.0.0 | A, B, C, D, E | A, B, C, D, E | None |
 | 3.1.0-rc.1 | A, B, C, D, E | A, B, C, D, E | None |
 | 3.1.0-rc.2 | A, B, C, D, E | A, B, C, D, E | None |
+| 3.1.0-rc.3 | A, B, C, D, E | A, B, C, D, E | None |
 
 For C, writers before 0.1.1-rc.15 omit the time basis. From 0.1.1-rc.15
 through 2.0.0-rc.2 the record carries the `delta-t` basis and the
