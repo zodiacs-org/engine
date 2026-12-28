@@ -515,7 +515,7 @@ interface LeapSeconds {
 // exported by @zodiacs/engine (TimeScale), @zodiacs/engine/calc (TimeScale), @zodiacs/engine/core (TimeScale), @zodiacs/engine/time (TimeScale)
 interface TimeScale {
     input: TimeScaleName;
-    basis: "iers" | "continuous-utc" | "delta-t" | "pinned";
+    basis: "iers" | "leap-utc-model-ut1" | "continuous-utc" | "delta-t" | "pinned";
     ut1MinusUtc: Ut1MinusUtc | null;
     leapSeconds: LeapSeconds | null;
 }

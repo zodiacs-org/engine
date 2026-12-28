@@ -27,6 +27,7 @@ import {
   serializeNatalEnvelope
 } from "./receipt.js";
 import type { NatalEnvelope, NatalEnvelopeErrorCode } from "./receipt.js";
+import { UT1_DATA } from "./time-scale.js";
 
 const RC15 = readFileSync(new URL("./fixtures/receipt-rc15.json", import.meta.url), "utf8");
 const ONE_ZERO = readFileSync(new URL("./fixtures/receipt-1.0.0.json", import.meta.url), "utf8");
@@ -72,7 +73,7 @@ describe("the nutation set, which 0.1.1-rc.16 to 1.0.0 wrote", () => {
     const envelope = current();
     expect(envelope.receipt.conventions).toEqual(NATAL_RECEIPT_CONVENTION_SETS[0]);
     expect(NATAL_RECEIPT_CONVENTION_SETS[0]).toMatchObject(set);
-    expect(envelope.receipt.engine.version).toBe("3.0.0");
+    expect(envelope.receipt.engine.version).toBe("3.1.0-rc.2");
     expect(verdict(envelope)).toBe("ok");
   });
 
@@ -129,7 +130,10 @@ describe("a receipt written by 0.1.1-rc.15 (the time-basis set)", () => {
     // The same time basis: only the nutation differs, by at most 0.27″ in a
     // longitude, and so in the angles and the cusps.
     expect(chart.timeScale).toEqual(stored.timeScale);
-    expect(chart.deltaT).toEqual(stored.deltaT);
+    // The same ΔT to the bit; from 3.1.0-rc.1 the UT1 table has another digest (its 1972 left it, and its knots
+    // from 1973-01-02 did not move), and the replay names the table that gave it.
+    expect({ ...chart.deltaT, tableDigest: stored.deltaT!.tableDigest }).toEqual(stored.deltaT);
+    expect([stored.deltaT!.tableDigest, chart.deltaT.tableDigest]).toEqual(["064d98b4a531053a", UT1_DATA.digest]);
     const arcsec = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180) * 3600;
     let moved = 0;
     for (const body of stored.bodies) {

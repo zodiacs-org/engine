@@ -114,7 +114,8 @@ export {
 export type { LotInputs } from "./points.js";
 
 export { DELTA_T_MODEL, DELTA_T_TABLE, deltaT, deltaTAt } from "./deltat.js";
-export { DELTA_T_IERS_MODEL } from "./time-scale.js";
+export { DELTA_T_IERS_MODEL, TIME_SCALE_DATA } from "./time-scale.js";
+export type { TimeScaleData } from "./time-scale.js";
 export type { DeltaT, DeltaTSegment, DeltaTTable } from "./deltat.js";
 
 export { EPHEMERIS_SPAN, REFERENCE_SPAN, outsideReferenceSpan } from "./reference-span.js";

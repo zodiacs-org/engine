@@ -299,13 +299,15 @@ assert.equal("chartBodyDeclinations" in engine, false, "the chart-only declinati
 
 // The time entry gives the clock and the frame of date the root's charts are
 // computed on, without the ephemeris: its own names, none of them the root's
-// but the span and the model name, which are the root's own values.
+// but the span, the model name and, from 3.1.0-rc.2, the time-scale data's
+// dates, which are the root's own values.
+const SHARED_WITH_ROOT = ["DELTA_T_IERS_MODEL", "EPHEMERIS_SPAN", "TIME_SCALE_DATA"];
 assert.deepEqual(Object.keys(time), [
-  "DELTA_T_IERS_MODEL", "EPHEMERIS_SPAN", "TIME_SCALE_NAMES", "eclipticFrame", "eclipticOfDate", "elapsedDays", "meanEcliptic", "tilt", "timeBands",
-  "timeBasis"
+  "DELTA_T_IERS_MODEL", "EPHEMERIS_SPAN", "TIME_SCALE_DATA", "TIME_SCALE_NAMES", "eclipticFrame", "eclipticOfDate", "elapsedDays", "meanEcliptic",
+  "tilt", "timeBands", "timeBasis"
 ], "the time entry's runtime exports changed");
 for (const name of Object.keys(time)) {
-  if (name === "EPHEMERIS_SPAN" || name === "DELTA_T_IERS_MODEL") assert.equal(time[name], engine[name], `root and time entry disagree: ${name}`);
+  if (SHARED_WITH_ROOT.includes(name)) assert.equal(time[name], engine[name], `root and time entry disagree: ${name}`);
   else assert.equal(name in engine, false, `time leaked into root: ${name}`);
 }
 assert.ok(Object.isFrozen(time.TIME_SCALE_NAMES), "TIME_SCALE_NAMES must be frozen");

@@ -119,9 +119,9 @@ describe("station and lunation search", () => {
       expect(search.events.length).toBeGreaterThan(0);
       expect(search.flags.includes("delta-t-extrapolated")).toBe(year === 2050);
       for (const event of search.events) {
-        // 1965 uses UT1 as the calendar label. In 1972 C04 contributes
-        // 1.9 ms plus the table's 0.79 ms. After the table only UT1 depends on extrapolated ΔT.
-        const ut1 = year === 1972 ? 0.00269 : deltaTAt(event.jdUt1 - 2451545).sigma!;
+        // 1965 uses UT1 as the calendar label. In 1972 UT1 comes from the ΔT model, with its observed
+        // band, 0.03 s (from 3.1.0-rc.1). After the table only UT1 depends on extrapolated ΔT.
+        const ut1 = year === 1972 ? 0.03 : deltaTAt(event.jdUt1 - 2451545).sigma!;
         expect(ut1).toBeGreaterThan(0);
         expect(event.band.utc).toBe(year === 1965 ? 0.03 : 0);
         expect(event.band.ut1).toBeCloseTo(ut1, 10);

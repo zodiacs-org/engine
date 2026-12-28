@@ -1,0 +1,82 @@
+{
+ "rule": "Held out: |ΔT(model) − USNO| at the half years 1962.5 to 1972.5, which are not knots. The model's whole-year knots from 1941.0 to 1973.0 are the whole-year rows of this same file, rounded to 0.01 s (scripts/build-deltat-table.mjs); these are the rows between them, so they test the model's linear interpolation between those knots against the same series, not against an independent reference.",
+ "year": "The file's decimal year, read on the model's years: y = 2000 + ut / 365.25 (src/deltat.ts).",
+ "source": {
+  "file": "historic_deltat.data",
+  "url": "https://maia.usno.navy.mil/ser7/historic_deltat.data",
+  "lastModified": "Thu, 18 Jun 2026 17:26:25 GMT",
+  "bytes": 30345,
+  "sha256": "9f43514119060601a00624a5d9287a91b0b1f5e12bec5209bbabda90b392b70b",
+  "copy": "scripts/time-scale-sources/historic_deltat.data",
+  "licence": "United States Naval Observatory, a work of the US Government"
+ },
+ "columns": "Year, TDT − UT1 (s), its error (s), LOD (ms), its error (ms), as the file gives them",
+ "values": [
+  {
+   "year": 1962.5,
+   "ttMinusUt1": 34.24,
+   "error": 0.001,
+   "sourceRow": "1962.500     34.240    0.001     1.23     0.03"
+  },
+  {
+   "year": 1963.5,
+   "ttMinusUt1": 34.731,
+   "error": 0.001,
+   "sourceRow": "1963.500     34.731    0.001     1.41     0.05"
+  },
+  {
+   "year": 1964.5,
+   "ttMinusUt1": 35.4,
+   "error": 0.001,
+   "sourceRow": "1964.500     35.400    0.001     1.82     0.03"
+  },
+  {
+   "year": 1965.5,
+   "ttMinusUt1": 36.147,
+   "error": 0.001,
+   "sourceRow": "1965.500     36.147    0.001     2.30     0.02"
+  },
+  {
+   "year": 1966.5,
+   "ttMinusUt1": 36.995,
+   "error": 0.001,
+   "sourceRow": "1966.500     36.995    0.001     2.38     0.03"
+  },
+  {
+   "year": 1967.5,
+   "ttMinusUt1": 37.879,
+   "error": 0.001,
+   "sourceRow": "1967.500     37.879    0.001     2.36     0.02"
+  },
+  {
+   "year": 1968.5,
+   "ttMinusUt1": 38.753,
+   "error": 0.001,
+   "sourceRow": "1968.500     38.753    0.001     2.64     0.03"
+  },
+  {
+   "year": 1969.5,
+   "ttMinusUt1": 39.707,
+   "error": 0.001,
+   "sourceRow": "1969.500     39.707    0.001     2.66     0.02"
+  },
+  {
+   "year": 1970.5,
+   "ttMinusUt1": 40.706,
+   "error": 0.001,
+   "sourceRow": "1970.500     40.706    0.001     2.64     0.02"
+  },
+  {
+   "year": 1971.5,
+   "ttMinusUt1": 41.686,
+   "error": 0.001,
+   "sourceRow": "1971.500     41.686    0.001     3.10     0.03"
+  },
+  {
+   "year": 1972.5,
+   "ttMinusUt1": 42.825,
+   "error": 0.001,
+   "sourceRow": "1972.500     42.825    0.001     3.19     0.02"
+  }
+ ]
+}

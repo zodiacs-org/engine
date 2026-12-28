@@ -24,8 +24,8 @@ export type { Tilt } from "./nutation.js";
 export { EPHEMERIS_SPAN } from "./reference-span.js";
 export { timeBands } from "./time-bands.js";
 export type { TimeBands } from "./time-bands.js";
-export { DELTA_T_IERS_MODEL, TIME_SCALE_NAMES } from "./time-scale.js";
-export type { LeapSeconds, TimeBasis, TimeScale, TimeScaleName, Ut1MinusUtc } from "./time-scale.js";
+export { DELTA_T_IERS_MODEL, TIME_SCALE_DATA, TIME_SCALE_NAMES } from "./time-scale.js";
+export type { LeapSeconds, TimeBasis, TimeScale, TimeScaleData, TimeScaleName, Ut1MinusUtc } from "./time-scale.js";
 
 /** Throws RangeError unless `value` is a finite number. */
 function finite(value: number, name: string): void {

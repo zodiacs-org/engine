@@ -255,6 +255,20 @@ export function defaultSourceText(engine) {
   return `the default source: jpl-de440 from the sealed pack the package ships, SHA-256 ${de440.version}, for instants from ${de440.fromTtDays} to ${de440.toTtDays} days of TT from J2000.0; ${engine.EPHEMERIS.name} ${engine.EPHEMERIS.version} outside them`;
 }
 
+/**
+ * The time basis an engine computes on, as its own chart of 1972 shows it:
+ * from 3.1.0-rc.1 UT1 there comes from the ΔT model (the basis
+ * "leap-utc-model-ut1"); up to 3.0.0 it came from IERS, as after 1972. The
+ * handshake describes the engine it loaded, so that this adapter run on an
+ * earlier build describes that build.
+ */
+export function timeBasisText(engine) {
+  const basis = engine.natalChart({ utc: '1972-06-01T00:00:00Z', timeKnown: false }).timeScale?.basis;
+  return basis === 'leap-utc-model-ut1'
+    ? 'from 1972 to 2027-10-02, TT from the leap seconds, with UT1 from the ΔT model in 1972 and from IERS UT1 − UTC from 1973-01-02; the ΔT model otherwise'
+    : 'from 1972 to 2027-10-02, TT from the leap seconds and UT1 from IERS UT1 − UTC; the ΔT model otherwise';
+}
+
 /** Whether this file is the program being run, rather than a module another one imports. */
 function runAsScript() {
   const argv = globalThis.process?.argv;
@@ -339,7 +353,7 @@ if (runAsScript()) {
           ? `positions from ${de440Source.ephemeris.name}, a sealed pack the caller supplies (@zodiacs/engine/de440), SHA-256 ${de440Source.ephemeris.version}, through withEphemeris; ${engine.EPHEMERIS.name} ${engine.EPHEMERIS.version} is not used for them`
           : mode === 'default' ? defaultSourceText(engine) : `${engine.EPHEMERIS.name} ${engine.EPHEMERIS.version}`,
         deltaTModel: engine.DELTA_T_MODEL,
-        timeBasis: 'from 1972 to 2027-10-02, TT from the leap seconds and UT1 from IERS UT1 − UTC; the ΔT model otherwise',
+        timeBasis: timeBasisText(engine),
         timeZones: `before 1970 the shipped tzdb ${geo.TZDB.version} history (${geo.TZDB.form}), loaded with prepareLocalTime; from 1970 the host's Intl time zone data (Node ${process.versions.node}, ICU ${process.versions.icu}, tz ${process.versions.tz})`,
         positions: de440Source
           ? 'natalChart with timeScale "tt" inside withEphemeris: the requested instant is read as TT; Mars to Pluto are system barycentres, as the vectors are'

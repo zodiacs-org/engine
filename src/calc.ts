@@ -42,7 +42,8 @@ import { EPHEMERIS_SPAN, REFERENCE_SPAN } from "./reference-span.js";
 import { normalizeLongitude } from "./signs.js";
 import { timeBands } from "./time-bands.js";
 import type { TimeBands } from "./time-bands.js";
-import { TIME_SCALE_NAMES, elapsedDays, timeBasis } from "./time-scale.js";
+import { LEAP_SECONDS_FROM, TIME_SCALE_NAMES, elapsedDays, timeBasis } from "./time-scale.js";
+import { UT1_FROM_MS } from "./time-scale-data.js";
 import type { TimeBasis, TimeScale, TimeScaleName } from "./time-scale.js";
 import { ENGINE_VERSION, EPHEMERIS } from "./types.js";
 import type { Angles, BodyName, Chart, ChartFlag, ChartInput, EphemerisFallback, HouseSystem, PositionSource, SourceBody } from "./types.js";
@@ -94,7 +95,7 @@ export const CALC_FRAMES: readonly CalcFrame[] = Object.freeze([...FRAMES]);
  * basis, as positions() and natalChart() read one; or a Julian date on a
  * named time scale. `deltaT` fixes ΔT = TT − UT1, seconds, in place of the
  * time basis's: UT1 still comes from the instant (UTC plus IERS UT1 − UTC
- * from 1972), and TT = UT1 + ΔT.
+ * from 1973-01-02 to the end of the IERS table), and TT = UT1 + ΔT.
  */
 export type CalcTime =
   | string
@@ -585,9 +586,10 @@ function withAyanamsa(b: CalcBound, add: { readonly value: number; readonly basi
 
 /**
  * The instant's time basis, as positions() and natalChart() build one
- * (src/time-scale.ts): UTC through the leap seconds and IERS UT1 − UTC from
- * 1972 to the end of the IERS table, and read as UT1 with the ΔT model
- * outside it; or a pinned ΔT. Null unless its UT1 and its TT both lie in the
+ * (src/time-scale.ts): UTC through the leap seconds from 1972, with UT1 from
+ * the ΔT model in 1972 and IERS UT1 − UTC from 1973-01-02 to the end of the
+ * IERS table, and the ΔT model before 1972 and after the table; or a pinned
+ * ΔT. Null unless its UT1 and its TT both lie in the
  * span.
  */
 function resolve(time: TimeInput): TimeBasis | null {
@@ -639,15 +641,40 @@ const TIME_BASIS_ID = "delta-t-model-otherwise";
  * chooses its set by the chart's basis.
  */
 const TIME_BASIS_ID_CONTINUOUS_UTC = "tt-utc-plus-69.184s-and-ut1-from-delta-t-model-after;delta-t-model-before-1972";
+/**
+ * The whole time basis from 3.1.0-rc.1 (docs/time.md), as the natal receipt's
+ * sets for the 1972 bridge name it: carried where any of a receipt's instants
+ * lies in 1972 on the "leap-utc-model-ut1" basis. It names every piece, the
+ * continuous-UTC rule's too, so a receipt with instants on both reads by it.
+ */
+const TIME_BASIS_ID_LEAP_UTC_MODEL_UT1 =
+  "tt-from-leap-seconds-and-ut1-from-delta-t-model-1972-01-01-to-1973-01-01;tt-from-leap-seconds-and-ut1-from-iers-1973-01-02-to-table-end;" +
+  TIME_BASIS_ID_CONTINUOUS_UTC;
 
-/** A result's receipt; one whose result carries bands from the time basis (`banded`) names their rule last. */
+/**
+ * Whether a search window, its two ends on UTC (the civil time read as UT1
+ * before 1972), reaches the 1972 bridge: an event inside it can lie there
+ * though neither end does.
+ */
+function spansBridge(ends: readonly CalcInstant[]): boolean {
+  const times = ends.map((at) => Date.parse(at.utc));
+  return Math.min(...times) < UT1_FROM_MS && Math.max(...times) >= LEAP_SECONDS_FROM;
+}
+
+/**
+ * A result's receipt; one whose result carries bands from the time basis
+ * (`banded`) names their rule last. A search's (`window`) instants are its
+ * window's ends, and it names the bridge's time basis where the window
+ * reaches 1972, unpinned.
+ */
 function receipt<Request>(
   request: Request,
   instants: CalcInstant[],
   ids: string[],
   pin?: number,
   banded = true,
-  ephemeris: { readonly name: string; readonly version: string } = EPHEMERIS
+  ephemeris: { readonly name: string; readonly version: string } = EPHEMERIS,
+  window = false
 ): CalcReceipt<Request> {
   return {
     schema: CALC_RECEIPT_SCHEMA,
@@ -657,8 +684,10 @@ function receipt<Request>(
       ...ids,
       `ephemeris:${ephemeris.name}@${ephemeris.version}`,
       pin === undefined ? "deltat:time-basis" : "deltat:pinned",
-      "time:tt-from-leap-seconds-and-ut1-from-iers-1972-to-table-end;" +
-        (instants.some((at) => at.timeScale.basis === "continuous-utc") ? TIME_BASIS_ID_CONTINUOUS_UTC : TIME_BASIS_ID),
+      instants.some((at) => at.timeScale.basis === "leap-utc-model-ut1") || (window && pin === undefined && spansBridge(instants))
+        ? `time:${TIME_BASIS_ID_LEAP_UTC_MODEL_UT1}`
+        : "time:tt-from-leap-seconds-and-ut1-from-iers-1972-to-table-end;" +
+          (instants.some((at) => at.timeScale.basis === "continuous-utc") ? TIME_BASIS_ID_CONTINUOUS_UTC : TIME_BASIS_ID),
       ...(banded ? ["time-band:first-order"] : [])
     ],
     engine: { name: "@zodiacs/engine", version: ENGINE_VERSION, ephemeris: { name: ephemeris.name, version: ephemeris.version } }
@@ -1499,17 +1528,23 @@ const DELTA_T_STEP_UT1_DAYS = (Date.UTC(1940, 11, 31, 18) - J2000_MS) / DAY_MS;
 /**
  * Where the time basis steps back between two ends whose conversion came out
  * reversed: the end of the IERS table (2027-10-02), for UT1 input, whose UT1
- * turns there from the IERS values to the ΔT model; 1972-01-01, where the ΔT
- * model gives way to the leap seconds; a leap second, where UTC reads one
- * second of TT twice; or the ΔT model's own step at 1941.0. Elsewhere, the
- * time basis in general.
+ * turns there from the IERS values to the ΔT model; 1973-01-02, for UT1
+ * input, whose UT1 turns there from the ΔT model to the IERS values;
+ * 1972-01-01, where the ΔT model gives way to the leap seconds; a leap
+ * second, where UTC reads one second of TT twice; or the ΔT model's own step
+ * at 1941.0. Elsewhere, the time basis in general.
  */
 function stepBetween(scale: TimeScaleName, start: TimeBasis, end: TimeBasis): string {
   const bases = [start.timeScale.basis, end.timeScale.basis];
   if (scale === "ut1" && bases.includes("iers") && bases.includes("continuous-utc")) {
     return "at the end of the IERS table, 2027-10-02, where UT1 turns from the IERS values to the ΔT model";
   }
-  if (bases.includes("delta-t") && bases.includes("iers")) return "at 1972-01-01, where the ΔT model gives way to the leap seconds";
+  if (scale === "ut1" && bases.includes("leap-utc-model-ut1") && bases.includes("iers")) {
+    return "at 1973-01-02, where UT1 turns from the ΔT model to finals2000A";
+  }
+  if (bases.includes("delta-t") && (bases.includes("leap-utc-model-ut1") || bases.includes("iers"))) {
+    return "at 1972-01-01, where the ΔT model gives way to the leap seconds";
+  }
   const [before, after] = [start.timeScale.leapSeconds?.taiMinusUtc, end.timeScale.leapSeconds?.taiMinusUtc];
   if (before !== undefined && after !== undefined && before !== after) {
     const later = after > before ? end : start;
@@ -1648,7 +1683,8 @@ export function events(request: EventsRequest): EventsResult | CalcRefusal {
         ],
         undefined,
         true,
-        chosen.ephemeris
+        chosen.ephemeris,
+        true
       )
     };
   }
@@ -1795,7 +1831,7 @@ function searchTimed<S extends { body: StationBody } | { phaseDegrees: LunationA
   conventions.add(phase ? "event:moon-minus-sun" : "event:station-central-difference-1h");
   return {
     status: "ok", events, samples: scan.samples, ephemeris: chosen.ephemeris, flags: [...flags],
-    receipt: receipt(recorded, [instant(start), instant(end)], [...conventions], undefined, true, chosen.ephemeris)
+    receipt: receipt(recorded, [instant(start), instant(end)], [...conventions], undefined, true, chosen.ephemeris, true)
   };
 }
 

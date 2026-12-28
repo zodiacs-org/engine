@@ -23,15 +23,15 @@ import type { EclipticFrame, TimeBasis } from "./time.js";
 
 const DAY = 86_400_000;
 const RAD = 180 / Math.PI;
-/** R1: the entry's runtime exports, with P1.M3c's default timeBands. */
+/** R1: the entry's runtime exports, with P1.M3c's default timeBands, and from 3.1.0-rc.2 TIME_SCALE_DATA. */
 const VALUES = [
-  "DELTA_T_IERS_MODEL", "EPHEMERIS_SPAN", "TIME_SCALE_NAMES", "eclipticFrame", "eclipticOfDate", "elapsedDays", "meanEcliptic", "tilt",
-  "timeBands", "timeBasis"
+  "DELTA_T_IERS_MODEL", "EPHEMERIS_SPAN", "TIME_SCALE_DATA", "TIME_SCALE_NAMES", "eclipticFrame", "eclipticOfDate", "elapsedDays",
+  "meanEcliptic", "tilt", "timeBands", "timeBasis"
 ];
-/** R1: its declarations, the ten values and the types they take and give. */
+/** R1: its declarations, the eleven values and the types they take and give, TimeScaleData among them. */
 const DECLARED = [
-  ...VALUES, "DeltaT", "DeltaTSegment", "EclipticFrame", "LeapSeconds", "Tilt", "TimeBands", "TimeBasis", "TimeScale", "TimeScaleName",
-  "Ut1MinusUtc"
+  ...VALUES, "DeltaT", "DeltaTSegment", "EclipticFrame", "LeapSeconds", "Tilt", "TimeBands", "TimeBasis", "TimeScale", "TimeScaleData",
+  "TimeScaleName", "Ut1MinusUtc"
 ].sort();
 const SCALES: TimeScaleName[] = ["utc", "ut1", "tt"];
 const PINS = [undefined, 69.184, -1.5];
@@ -68,11 +68,11 @@ const ERFA = JSON.parse(readFileSync(new URL("./fixtures/nutation-erfa.json", im
 };
 
 describe("@zodiacs/engine/time", () => {
-  it("exports exactly the ten values of R1, timeBands with P1.M3c's default", () => {
+  it("exports exactly the ten values of R1, timeBands with P1.M3c's default, and TIME_SCALE_DATA", () => {
     expect(Object.keys(time).sort()).toEqual(VALUES);
   });
 
-  it("declares exactly R1's twenty names in api/time.api.md, TimeBands and timeBands with P1.M3c's default", () => {
+  it("declares exactly R1's twenty names in api/time.api.md, TimeBands and timeBands with P1.M3c's default, and TIME_SCALE_DATA and TimeScaleData", () => {
     const report = readFileSync(new URL("../api/time.api.md", import.meta.url), "utf8");
     const block = /## Exported \((\d+)\)\n\n```ts\n([\s\S]*?)\n```/u.exec(report);
     expect(block?.[1]).toBe(String(DECLARED.length));
@@ -139,6 +139,7 @@ describe("@zodiacs/engine/time", () => {
     expect(time.EPHEMERIS_SPAN).toBe(EPHEMERIS_SPAN);
     expect(time.DELTA_T_IERS_MODEL).toBe(engineTime.DELTA_T_IERS_MODEL);
     expect(time.TIME_SCALE_NAMES).toBe(engineTime.TIME_SCALE_NAMES);
+    expect(time.TIME_SCALE_DATA).toBe(engineTime.TIME_SCALE_DATA);
     expect(Object.isFrozen(time.TIME_SCALE_NAMES) && time.TIME_SCALE_NAMES.join()).toBe("utc,ut1,tt");
   });
 

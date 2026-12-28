@@ -1,0 +1,146 @@
+{
+  "committed": "src/techniques/fixtures/site-parity",
+  "files": {
+    "returns": {
+      "changed": true,
+      "RSI": {
+        "cases": 300,
+        "machineDiffersFromCommitted": 0,
+        "changedByCandidate": 6,
+        "replaced": [
+          11,
+          26,
+          60,
+          66,
+          145,
+          197
+        ],
+        "unconfirmed": []
+      },
+      "RSM": {
+        "cases": 300,
+        "machineDiffersFromCommitted": 0,
+        "changedByCandidate": 6,
+        "replaced": [
+          4,
+          43,
+          60,
+          185,
+          262,
+          294
+        ],
+        "unconfirmed": []
+      },
+      "RSC": {
+        "cases": 60,
+        "machineDiffersFromCommitted": 24,
+        "changedByCandidate": 2,
+        "replaced": [],
+        "unconfirmed": [
+          14,
+          56
+        ]
+      },
+      "RLI": {
+        "cases": 300,
+        "machineDiffersFromCommitted": 0,
+        "changedByCandidate": 2,
+        "replaced": [
+          34,
+          178
+        ],
+        "unconfirmed": []
+      },
+      "RLC": {
+        "cases": 60,
+        "machineDiffersFromCommitted": 18,
+        "changedByCandidate": 4,
+        "replaced": [
+          16,
+          52,
+          56
+        ],
+        "unconfirmed": [
+          48
+        ]
+      },
+      "RE": {
+        "cases": 40,
+        "machineDiffersFromCommitted": 0,
+        "changedByCandidate": 0,
+        "replaced": [],
+        "unconfirmed": []
+      }
+    },
+    "void-of-course": {
+      "changed": true,
+      "VW": {
+        "cases": 20,
+        "machineDiffersFromCommitted": 3,
+        "changedByCandidate": 1,
+        "replaced": [
+          16
+        ],
+        "unconfirmed": []
+      },
+      "VS": {
+        "cases": 40,
+        "machineDiffersFromCommitted": 0,
+        "changedByCandidate": 0,
+        "replaced": [],
+        "unconfirmed": []
+      }
+    },
+    "moon-sign": {
+      "changed": false,
+      "MZ": {
+        "cases": 1542,
+        "machineDiffersFromCommitted": 0,
+        "changedByCandidate": 0,
+        "replaced": [],
+        "unconfirmed": []
+      },
+      "MP": {
+        "cases": 500,
+        "machineDiffersFromCommitted": 0,
+        "changedByCandidate": 0,
+        "replaced": [],
+        "unconfirmed": []
+      }
+    },
+    "composite": {
+      "changed": false,
+      "cases": {
+        "cases": 400,
+        "machineDiffersFromCommitted": 0,
+        "changedByCandidate": 0,
+        "replaced": [],
+        "unconfirmed": []
+      }
+    },
+    "aspect-patterns": {
+      "changed": false,
+      "cases": {
+        "cases": 630,
+        "machineDiffersFromCommitted": 0,
+        "changedByCandidate": 0,
+        "replaced": [],
+        "unconfirmed": []
+      }
+    },
+    "dignities": {
+      "changed": false,
+      "cases": {
+        "cases": 144,
+        "machineDiffersFromCommitted": 0,
+        "changedByCandidate": 0,
+        "replaced": [],
+        "unconfirmed": []
+      }
+    }
+  },
+  "machine": {
+    "node": "v24.13.0",
+    "tz": "2025b"
+  }
+}
