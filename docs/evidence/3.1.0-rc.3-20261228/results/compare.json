@@ -1,0 +1,48 @@
+{
+  "versions": [
+    "3.1.0-rc.2",
+    "3.1.0-rc.3"
+  ],
+  "cases": [
+    {
+      "ephemeris": "astronomy-engine",
+      "latitude": 70,
+      "labels": [
+        1,
+        9
+      ],
+      "expected": 9,
+      "preservedBytesAndAttribution": true
+    },
+    {
+      "ephemeris": "astronomy-engine",
+      "latitude": 40,
+      "labels": [
+        4,
+        4
+      ],
+      "expected": 4,
+      "preservedBytesAndAttribution": true
+    },
+    {
+      "ephemeris": "jpl-de440",
+      "latitude": 70,
+      "labels": [
+        1,
+        9
+      ],
+      "expected": 9,
+      "preservedBytesAndAttribution": true
+    },
+    {
+      "ephemeris": "jpl-de440",
+      "latitude": 40,
+      "labels": [
+        4,
+        4
+      ],
+      "expected": 4,
+      "preservedBytesAndAttribution": true
+    }
+  ]
+}

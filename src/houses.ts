@@ -232,11 +232,11 @@ export function placidusCusps(input: AngleInput, angles: Angles): number[] | nul
     return (low + high) / 2;
   }
 
-  const cusp11 = iterate(30, 1 / 3);
-  const cusp12 = iterate(60, 2 / 3);
-  const cusp2 = iterate(120, 2 / 3);
-  const cusp3 = iterate(150, 1 / 3);
+  return atAngles(angles, iterate(30, 1 / 3), iterate(60, 2 / 3), iterate(120, 2 / 3), iterate(150, 1 / 3));
+}
 
+/** Complete the four angles with the intermediate cusps and their opposites. */
+function atAngles(angles: Angles, cusp11: number, cusp12: number, cusp2: number, cusp3: number): number[] {
   return [
     angles.asc,
     cusp2,
@@ -262,24 +262,13 @@ export function porphyryCusps(angles: Angles): number[] {
   // the midheaven, so the two quadrant arcs are positive and sum to 180°.
   const upper = normalizeLongitude(angles.asc - angles.mc);
   const lower = normalizeLongitude(angles.ic - angles.asc);
-  const cusp11 = normalizeLongitude(angles.mc + upper / 3);
-  const cusp12 = normalizeLongitude(angles.mc + (2 * upper) / 3);
-  const cusp2 = normalizeLongitude(angles.asc + lower / 3);
-  const cusp3 = normalizeLongitude(angles.asc + (2 * lower) / 3);
-  return [
-    angles.asc,
-    cusp2,
-    cusp3,
-    angles.ic,
-    normalizeLongitude(cusp11 + 180),
-    normalizeLongitude(cusp12 + 180),
-    angles.dsc,
-    normalizeLongitude(cusp2 + 180),
-    normalizeLongitude(cusp3 + 180),
-    angles.mc,
-    cusp11,
-    cusp12
-  ];
+  return atAngles(
+    angles,
+    normalizeLongitude(angles.mc + upper / 3),
+    normalizeLongitude(angles.mc + (2 * upper) / 3),
+    normalizeLongitude(angles.asc + lower / 3),
+    normalizeLongitude(angles.asc + (2 * lower) / 3)
+  );
 }
 
 /** Equal houses: thirty degrees each, the first beginning at the ascendant. */
@@ -517,13 +506,27 @@ export function computeHouses(
 
 export function houseOf(longitude: number, cusps: readonly number[]): HouseNumber {
   if (cusps.length !== 12) throw new RangeError("House cusps must contain 12 longitudes.");
-  for (let index = 0; index < 12; index += 1) {
-    const start = cusps[index];
-    const end = cusps[(index + 1) % 12];
-    if (start === undefined || end === undefined) continue;
-    const span = normalizeLongitude(end - start);
-    const offset = normalizeLongitude(longitude - start);
-    if (offset < span || span === 0) return (index + 1) as HouseNumber;
+  // Keep the signed remainder until it is at least half a turn from zero.
+  // The shift by one turn is then exact, even for neighbours of a cusp.
+  const wrap = (v: number | undefined) => {
+    if (v === undefined) return NaN;
+    if (!Number.isFinite(v)) return normalizeLongitude(v);
+    if (v <= -360 || v >= 360) v %= 360;
+    return v < -180 ? v + 360 : v >= 180 ? v - 360 : v;
+  };
+  const x = wrap(longitude ?? NaN);
+  let a = wrap(cusps[0]);
+  let falls = 0, first = 0, reverse = 0;
+  // Compare both ways in one pass. A cusp belongs to the house it starts.
+  // In a mixed list take the first forward match, including a whole turn
+  // for coincident endpoints. Skip a missing endpoint as before.
+  for (let i = 1; i <= 12; i++) {
+    const b = wrap(cusps[i % 12]);
+    if (a > b) falls++;
+    if ((a <= x && x < b) || (a >= b && (a <= x || x < b))) first ||= i;
+    if (a > b ? a >= x && x > b : a >= x || x > b) reverse = i;
+    a = b;
   }
-  return 12;
+  // Eleven strict falls and a single rise are a strictly descending circle.
+  return (falls === 11 ? reverse : first || 12) as HouseNumber;
 }
